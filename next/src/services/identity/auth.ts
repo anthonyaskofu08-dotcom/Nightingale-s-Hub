@@ -4,21 +4,40 @@ import { requireSupabase } from '../supabase/client';
 export type AccountRole = 'independent_student' | 'institutional_student' | 'tutor' | 'institution_admin';
 export type AcademicChoice = { programmeId: string; learningLevelId: string };
 
+
 export async function registerIndependentStudent(input: { name: string; email: string; password: string } & AcademicChoice) {
   const client = requireSupabase();
+
   const { data, error } = await client.auth.signUp({
-    email: input.email.trim(), password: input.password,
-    options: { data: { display_name: input.name.trim(), registration_path: 'independent_student', programme_id: input.programmeId, learning_level_id: input.learningLevelId } },
+    email: input.email.trim(),
+    password: input.password,
+    options: {
+      emailRedirectTo: `${window.location.origin}/`,
+      data: {
+        display_name: input.name.trim(),
+        registration_path: 'independent_student',
+        programme_id: input.programmeId,
+        learning_level_id: input.learningLevelId
+      }
+    },
   });
+
   if (error) throw error;
+
   if (data.user && data.session) {
     const { error: profileError } = await client.functions.invoke('complete-independent-registration', {
-      body: { programmeId: input.programmeId, learningLevelId: input.learningLevelId },
+      body: {
+        programmeId: input.programmeId,
+        learningLevelId: input.learningLevelId
+      },
     });
+
     if (profileError) throw profileError;
   }
+
   return data;
 }
+
 
 export async function registerInstitutionApplicant(input: { institutionName: string; institutionType: string; location: string; officialContact: string; applicantName: string; email: string; password: string }) {
   const client = requireSupabase();

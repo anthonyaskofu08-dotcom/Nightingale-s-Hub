@@ -1,34 +1,316 @@
-import { useEffect, useState } from 'react';
-import type { FormEvent } from 'react';
+
+import { useState } from 'react';
+import type { FormEvent, ChangeEvent } from 'react';
 import type { ScreenId, StudentPathway } from '../../data/models';
 import { Button, Card, Eyebrow } from '../../components/ui/Primitives';
-import { requireSupabase } from '../../services/supabase/client';
 
-type Enrollment = { id: string; year_of_study: string | null; status: string; institution_id: string | null; programmes: { name: string }[]; learning_levels: { name: string }[]; institutions: { name: string }[] };
-type Note = { id: string; title: string; content: string; created_at: string; updated_at: string };
-export default function StudentAccountScreens({ screen, pathway, displayName, notify }: { screen: ScreenId; pathway: StudentPathway; displayName: string; notify: (message: string) => void }) {
+type Note = {
+  id: string;
+  title: string;
+  content: string;
+  updatedAt: string;
+};
+
+export default function StudentAccountScreens({
+  screen,
+  pathway,
+  displayName,
+  notify,
+}: {
+  screen: ScreenId;
+  pathway: StudentPathway;
+  displayName: string;
+  notify: (message: string) => void;
+}) {
   const [profileName, setProfileName] = useState(displayName);
-  const [enrolments, setEnrolments] = useState<Enrollment[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
-  const [busy, setBusy] = useState(false); const [error, setError] = useState(''); const [message, setMessage] = useState('');
-  const client = requireSupabase();
-  const reloadEnrolments = async () => { const { data, error: queryError } = await client.from('student_enrolments').select('id,year_of_study,status,institution_id,programmes(name),learning_levels(name),institutions(name)').order('created_at'); if (queryError) throw queryError; setEnrolments(data ?? []); };
-  const reloadNotes = async () => { const { data, error: queryError } = await client.from('study_workspace_notes').select('id,title,content,created_at,updated_at').order('updated_at', { ascending: false }); if (queryError) throw queryError; setNotes(data ?? []); };
-  useEffect(() => {
-    if (screen === 'overview' || screen === 'activity') void reloadEnrolments().catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Your academic record could not be loaded.'));
-    if (screen === 'workspace') void reloadNotes().catch((cause: unknown) => setError(cause instanceof Error ? cause.message : 'Your workspace could not be loaded.'));
-    if (screen === 'profile') void client.from('profiles').select('display_name').single().then(({ data, error: queryError }) => { if (queryError) setError(queryError.message); else setProfileName(data.display_name); });
-  }, [screen]);
-  const createNote = async (event: FormEvent) => { event.preventDefault(); const form = event.currentTarget as HTMLFormElement; const values = new FormData(form); setBusy(true); setError(''); setMessage(''); try { const { data: auth } = await client.auth.getUser(); if (!auth.user) throw new Error('Sign in to save your work.'); const result = await client.from('study_workspace_notes').insert({ owner_id: auth.user.id, title: String(values.get('title') ?? '').trim(), content: String(values.get('content') ?? '') }); if (result.error) throw result.error; form.reset(); await reloadNotes(); notify('Private workspace note saved.'); } catch (cause) { setError(cause instanceof Error ? cause.message : 'The note could not be saved.'); } finally { setBusy(false); } };
-  const removeNote = async (noteId: string) => { setBusy(true); try { const { error: deleteError } = await client.from('study_workspace_notes').delete().eq('id', noteId); if (deleteError) throw deleteError; await reloadNotes(); notify('Workspace note deleted.'); } catch (cause) { setError(cause instanceof Error ? cause.message : 'The note could not be deleted.'); } finally { setBusy(false); } };
-  const saveProfile = async (event: FormEvent) => { event.preventDefault(); setBusy(true); setError(''); setMessage(''); try { const user = await client.auth.getUser(); if (!user.data.user) throw new Error('Sign in to update your profile.'); const { error: updateError } = await client.from('profiles').update({ display_name: profileName.trim() }).eq('id', user.data.user.id); if (updateError) throw updateError; setMessage('Profile updated.'); notify('Profile updated.'); } catch (cause) { setError(cause instanceof Error ? cause.message : 'Profile could not be updated.'); } finally { setBusy(false); } };
-  const title = screen === 'overview' ? 'Student dashboard' : screen === 'workspace' ? 'Academic workspace' : screen === 'profile' ? 'My profile' : 'Learning activity';
-  return <><Eyebrow>{pathway === 'independent' ? 'INDEPENDENT LEARNER' : 'INSTITUTIONAL STUDENT'}</Eyebrow><h1>{title}</h1>{error && <div className="identity-error" role="alert">{error}</div>}{message && <div className="identity-success" role="status">{message}</div>}
-    {screen === 'overview' && <><p className="muted">Your academic pathway and enrollment are linked to your account.</p><Card className="welcome-card"><div><Eyebrow>YOUR ACCOUNT</Eyebrow><h2>Welcome, {profileName || 'student'}</h2><p>{pathway === 'independent' ? 'Independent access is active. You can study without joining an institution.' : 'Institutional enrollment is attached to your account.'}</p></div><div className="programme-mark">{pathway === 'independent' ? 'Independent' : 'Institutional'}</div></Card><Card><h2>Programme and academic level</h2>{enrolments.length === 0 ? <p className="muted">No academic enrollment is recorded yet.</p> : enrolments.map((item) => <div className="list-row" key={item.id}><div><b>{item.programmes[0]?.name ?? 'Programme'}</b><small>{item.learning_levels[0]?.name ?? 'Academic level'}{item.year_of_study ? ` · Year ${item.year_of_study}` : ''}{item.institutions[0]?.name ? ` · ${item.institutions[0].name}` : ''}</small></div><span className="status-chip">{item.status}</span></div>)}</Card><Card><h2>Personal workspace</h2><p>Your notes are private to this signed-in account and remain with you if you later join an institution.</p></Card></>}
-    {screen === 'workspace' && <><Card><h2>Private study notes</h2><p>These notes are stored with your account. They are not visible to your institution or tutors.</p><form onSubmit={(e) => void createNote(e)}><Field name="title" label="Note title" required/><label className="field-label">Note<textarea name="content" rows={5} maxLength={20000} placeholder="Add a personal study note…"/></label><Button variant="primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save private note'}</Button></form></Card>{notes.map((note) => <Card key={note.id}><div className="section-heading"><div><h2>{note.title}</h2><p className="muted">Updated {new Date(note.updated_at).toLocaleString()}</p></div><Button disabled={busy} onClick={() => void removeNote(note.id)}>Delete</Button></div><p className="workspace-note">{note.content || 'No note text.'}</p></Card>)}</>}
-    {screen === 'profile' && <Card><h2>Profile details</h2><form onSubmit={(e) => void saveProfile(e)}><Field name="displayName" label="Display name" value={profileName} onChange={(e) => setProfileName(e.target.value)} required/><Button variant="primary" type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save profile'}</Button></form><p className="identity-small">Your institution and account pathway are managed by verified account records.</p></Card>}
-    {screen === 'activity' && <Card><h2>Learning activity</h2><p>Persistent activity tracking is not connected to learning resources yet.</p><div className="callout">The learning catalogue and sample activities are still demonstration content. This page will show real activity after those modules are connected.</div></Card>}
-  </>;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+
+  const title =
+    screen === 'overview'
+      ? 'Student dashboard'
+      : screen === 'workspace'
+        ? 'Academic workspace'
+        : screen === 'profile'
+          ? 'My profile'
+          : 'Learning activity';
+
+  const createNote = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const noteTitle = String(values.get('title') ?? '').trim();
+    const content = String(values.get('content') ?? '').trim();
+
+    if (!noteTitle || !content) {
+      setError('Enter a title and some note content before saving.');
+      return;
+    }
+
+    setBusy(true);
+    setError('');
+    setMessage('');
+
+    const note: Note = {
+      id: `${Date.now()}-${notes.length}`,
+      title: noteTitle,
+      content,
+      updatedAt: new Date().toISOString(),
+    };
+
+    setNotes((current) => [note, ...current]);
+    form.reset();
+    setBusy(false);
+    setMessage('Your note has been added to this workspace.');
+    notify('Study note added.');
+  };
+
+  const removeNote = (noteId: string) => {
+    setNotes((current) => current.filter((note) => note.id !== noteId));
+    setMessage('The note has been removed from this workspace.');
+    setError('');
+    notify('Study note removed.');
+  };
+
+  const saveProfile = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    const cleanedName = profileName.trim();
+
+    if (!cleanedName) {
+      setError('Enter your display name.');
+      return;
+    }
+
+    setProfileName(cleanedName);
+    setMessage('Your display name has been updated in this session.');
+    setError('');
+    notify('Display name updated.');
+  };
+
+  return (
+    <>
+      <Eyebrow>
+        {pathway === 'independent'
+          ? 'INDEPENDENT LEARNER'
+          : 'INSTITUTIONAL STUDENT'}
+      </Eyebrow>
+
+      <h1>{title}</h1>
+
+      {error && (
+        <div className="identity-error" role="alert">
+          {error}
+        </div>
+      )}
+
+      {message && (
+        <div className="identity-success" role="status">
+          {message}
+        </div>
+      )}
+
+      {screen === 'overview' && (
+        <>
+          <p className="muted">
+            Your learning account and academic pathway.
+          </p>
+
+          <Card className="welcome-card">
+            <div>
+              <Eyebrow>YOUR ACCOUNT</Eyebrow>
+              <h2>Welcome, {profileName || 'student'}</h2>
+              <p>
+                {pathway === 'independent'
+                  ? 'Your independent learning pathway is active. You can access learning without joining an institution.'
+                  : 'Your account is set up for institutional learning.'}
+              </p>
+            </div>
+
+            <div className="programme-mark">
+              {pathway === 'independent' ? 'Independent' : 'Institutional'}
+            </div>
+          </Card>
+
+          <Card>
+            <h2>Programme and academic level</h2>
+            <p className="muted">
+              Your programme, academic level, year of study and institution
+              will appear here once your academic records are connected.
+            </p>
+          </Card>
+
+          <Card>
+            <h2>Personal workspace</h2>
+            <p>
+              Use your Academic Workspace to organise personal study notes
+              and keep track of your learning work.
+            </p>
+          </Card>
+        </>
+      )}
+
+      {screen === 'workspace' && (
+        <>
+          <Card>
+            <h2>My study notes</h2>
+            <p>
+              Create and organise personal notes while studying. These
+              workspace notes are separate from institution-owned learning
+              materials and central library contributions.
+            </p>
+
+            <form onSubmit={createNote}>
+              <Field
+                name="title"
+                label="Note title"
+                required
+              />
+
+              <label className="field-label">
+                Note content
+                <textarea
+                  name="content"
+                  rows={6}
+                  maxLength={20000}
+                  placeholder="Write your personal study notes here..."
+                  required
+                />
+              </label>
+
+              <Button
+                variant="primary"
+                type="submit"
+                disabled={busy}
+              >
+                {busy ? 'Saving...' : 'Add study note'}
+              </Button>
+            </form>
+          </Card>
+
+          <div className="section-heading">
+            <div>
+              <h2>Your notes</h2>
+              <p className="muted">
+                {notes.length} {notes.length === 1 ? 'note' : 'notes'} in
+                this session
+              </p>
+            </div>
+          </div>
+
+          {notes.length === 0 ? (
+            <Card>
+              <h2>No study notes yet</h2>
+              <p className="muted">
+                Your notes will appear here when you create them.
+              </p>
+            </Card>
+          ) : (
+            notes.map((note) => (
+              <Card key={note.id}>
+                <div className="section-heading">
+                  <div>
+                    <h2>{note.title}</h2>
+                    <p className="muted">
+                      Updated {new Date(note.updatedAt).toLocaleString()}
+                    </p>
+                  </div>
+
+                  <Button onClick={() => removeNote(note.id)}>
+                    Delete
+                  </Button>
+                </div>
+
+                <p className="workspace-note">{note.content}</p>
+              </Card>
+            ))
+          )}
+
+          <p className="identity-small">
+            Notes currently remain in this open session. Persistent private
+            storage will be connected during the backend integration stage.
+          </p>
+        </>
+      )}
+
+      {screen === 'profile' && (
+        <Card>
+          <h2>Profile details</h2>
+
+          <form onSubmit={saveProfile}>
+            <Field
+              name="displayName"
+              label="Display name"
+              value={profileName}
+              onChange={(event) => setProfileName(event.target.value)}
+              required
+            />
+
+            <Button
+              variant="primary"
+              type="submit"
+              disabled={busy}
+            >
+              Save profile
+            </Button>
+          </form>
+
+          <p className="identity-small">
+            Your verified account details and academic pathway will be
+            connected to your profile during account integration.
+          </p>
+        </Card>
+      )}
+
+      {screen === 'activity' && (
+        <>
+          <Card>
+            <h2>Learning activity</h2>
+            <p>
+              Your learning history will show activity such as resources
+              opened, topics studied, examinations attempted, assignments
+              submitted and learning progress.
+            </p>
+          </Card>
+
+          <Card>
+            <h2>Activity tracking</h2>
+            <p className="muted">
+              Activity records will appear here when the learning modules
+              are connected to the student activity system.
+            </p>
+          </Card>
+        </>
+      )}
+    </>
+  );
 }
 
-function Field(p: { name: string; label: string; required?: boolean; value?: string; onChange?: (event: React.ChangeEvent<HTMLInputElement>) => void }) { return <label className="field-label">{p.label}<input name={p.name} required={p.required} value={p.value} onChange={p.onChange}/></label>; }
+function Field({
+  name,
+  label,
+  required,
+  value,
+  onChange,
+}: {
+  name: string;
+  label: string;
+  required?: boolean;
+  value?: string;
+  onChange?: (event: ChangeEvent<HTMLInputElement>) => void;
+}) {
+  return (
+    <label className="field-label">
+      {label}
+      <input
+        name={name}
+        required={required}
+        value={value}
+        onChange={onChange}
+      />
+    </label>
+  );
+}

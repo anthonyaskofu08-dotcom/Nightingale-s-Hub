@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+﻿import { useEffect, useRef, useState } from 'react';
 import { Sidebar } from '../components/Sidebar';
 import { Topbar } from '../components/Topbar';
 import { HeroCarousel } from '../components/ui/HeroCarousel';
@@ -62,10 +62,10 @@ export default function App() {
   }, [session]);
 
   if (session && location.pathname === '/invitation') return <LinkInstitutionInvitation session={session} onLinked={() => location.replace('/')}/>;
-  if (session && !roleReady && !accessError) return <main className="identity-page"><p>Loading your secure account permissions…</p></main>;
+  if (session && !roleReady && !accessError) return <main className="identity-page"><p>Loading your secure account permissionsâ€¦</p></main>;
   if (session && !accessError) return <DemoApp key={`${portal}-${pathway}`} authenticated displayName={String(session.user.user_metadata?.display_name ?? session.user.email ?? 'My account')} onLogout={() => { void signOut(); }} initialPortal={portal} initialPathway={pathway}/>;
   if (demo) return <DemoApp onLogout={() => setDemo(false)} initialPortal="student" initialPathway="independent"/>;
-  if (!ready) return <main className="identity-page"><p>Loading secure account session…</p></main>;
+  if (!ready) return <main className="identity-page"><p>Loading secure account sessionâ€¦</p></main>;
   if (session && accessError) return <main className="identity-page"><div className="identity-card"><h1>{session.user.user_metadata?.registration_path === 'institution_applicant' ? 'Application pending review' : 'Account access'}</h1><p>{session.user.user_metadata?.registration_path === 'institution_applicant' ? 'Your email-confirmed institution application is submitted for review. No institution administrator access is active until verification and approval.' : accessError}</p><button className="button" onClick={() => void signOut()}>Log out</button></div></main>;
   return <AuthScreens onSession={(nextSession) => setSession(nextSession)} onDemo={() => setDemo(true)}/>;
 }
@@ -132,7 +132,7 @@ function DemoApp({ authenticated = false, displayName, onLogout, initialPortal, 
     <main className="main-content" inert={mobile && menuOpen}>
       <Topbar portal={portal} pathway={pathway} title={labels[screen]} titleRef={titleRef} menuOpen={menuOpen} menuButtonRef={menuButtonRef} onMenuToggle={() => setMenuOpen((value) => !value)} onPortalChange={changePortal} onPathwayChange={setPathway} demoMode={!authenticated} onLogout={onLogout}/>
       <div className="content">
-        <div className="preview-banner"><span className="preview-dot"/><div><b>{authenticated ? 'Account access is connected' : 'Interactive frontend demonstration'}</b><small>{authenticated ? 'Learning content and most workspace actions remain sample data and are not persisted.' : 'Sample records and local-only actions · No account, database or file storage is connected'}</small></div></div>
+
         {screen === 'overview' && <HeroCarousel />}
         {hasModuleWorkspace(screen) && <ModuleWorkspace screen={screen} onNavigate={navigate}/>}
         {!hasModuleWorkspace(screen) && portal === 'student' && authenticated && ['overview','workspace','profile','activity'].includes(screen) && <StudentAccountScreens screen={screen} pathway={pathway} displayName={displayName ?? 'Student'} notify={notify}/>}
@@ -142,7 +142,7 @@ function DemoApp({ authenticated = false, displayName, onLogout, initialPortal, 
         {!hasModuleWorkspace(screen) && portal === 'admin' && ['records','invitations','students','lecturers'].includes(screen) && <InstitutionalRecords mode={screen as 'records' | 'invitations' | 'students' | 'lecturers'} notify={notify}/>}
         {!hasModuleWorkspace(screen) && portal === 'admin' && ['overview','profile','programmes','academics'].includes(screen) && <InstitutionAdministration screen={screen} notify={notify}/>}
         {!hasModuleWorkspace(screen) && portal === 'global_admin' && <GlobalAdminScreens screen={screen} notify={notify}/>}
-        {!hasModuleWorkspace(screen) && portal === 'admin' && (!authenticated || !['overview','profile','programmes','students','lecturers','academics','records','invitations'].includes(screen)) && <AdminScreens screen={screen} notify={notify} programmes={demoProgrammes} addProgramme={(name) => setDemoProgrammes((items) => [...items, { name, award: 'Unspecified demo award', learners: '0', status: 'Demo draft' }])} students={demoStudents} addStudent={(name) => setDemoStudents((items) => [...items, { name, id: `DEMO-${items.length + 1}`, programme: 'Not assigned', level: 'Unassigned', status: 'Demo only' }])} codes={demoCodes} addCode={() => setDemoCodes((items) => [...items, { code: `PREVIEW-${String(items.length + 1).padStart(2, '0')}`, programme: 'Unassigned demo programme', places: '0 / 0', expiry: 'Not set', status: 'Not valid' }])} revokeCode={(code) => { setDemoCodes((items) => items.map((item) => item.code === code ? { ...item, status: 'Revoked locally · demo' } : item)); notify('Code marked revoked in this preview only; it was never a valid access code.'); }}/>}
+        {!hasModuleWorkspace(screen) && portal === 'admin' && (!authenticated || !['overview','profile','programmes','students','lecturers','academics','records','invitations'].includes(screen)) && <AdminScreens screen={screen} notify={notify} programmes={demoProgrammes} addProgramme={(name) => setDemoProgrammes((items) => [...items, { name, award: 'Unspecified demo award', learners: '0', status: 'Demo draft' }])} students={demoStudents} addStudent={(name) => setDemoStudents((items) => [...items, { name, id: `DEMO-${items.length + 1}`, programme: 'Not assigned', level: 'Unassigned', status: 'Demo only' }])} codes={demoCodes} addCode={() => setDemoCodes((items) => [...items, { code: `PREVIEW-${String(items.length + 1).padStart(2, '0')}`, programme: 'Unassigned demo programme', places: '0 / 0', expiry: 'Not set', status: 'Not valid' }])} revokeCode={(code) => { setDemoCodes((items) => items.map((item) => item.code === code ? { ...item, status: 'Revoked locally Â· demo' } : item)); notify('Code marked revoked in this preview only; it was never a valid access code.'); }}/>}
       </div>
     </main>
     {toast && <div className="toast" role="status" aria-live="polite">{toast}</div>}

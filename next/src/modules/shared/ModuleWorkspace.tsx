@@ -1,3 +1,8 @@
+﻿
+import { useState } from 'react';
+import AssignmentWorkspace from './AssignmentWorkspace';
+import KnowledgeEngineReviewWorkspace from './KnowledgeEngineWorkspace';
+import StudentMaterialsWorkspace from '../student/StudentMaterialsWorkspace';
 import type { ScreenId } from '../../data/models';
 import { Button, Card, EmptyState, Eyebrow } from '../../components/ui/Primitives';
 import '../../styles/module-workspace.css';
@@ -11,58 +16,585 @@ type ModuleSpec = {
   next?: { label: string; screen: ScreenId }[];
 };
 
+function StudentModule({ screen }: { screen: ScreenId }) {
+  const [search, setSearch] = useState('');
+  const [category, setCategory] = useState('All');
+  const [question, setQuestion] = useState('');
+  const [goal, setGoal] = useState('');
+
+  const definitions: Partial<Record<ScreenId, {
+    title: string;
+    area: string;
+    description: string;
+    sections: { title: string; description: string }[];
+  }>> = {
+    exams: {
+      title: 'Examination Centre',
+      area: 'ASSESSMENT AND REVISION',
+      description: 'Prepare for examinations, practise questions and review your assessment history.',
+      sections: [
+        { title: 'Available examinations', description: 'Published examinations assigned to your programme and academic level.' },
+        { title: 'Practice assessments', description: 'Practice questions and revision assessments made available to you.' },
+        { title: 'My examination history', description: 'Your submitted attempts, marks, feedback and examination records.' },
+        { title: 'Revision materials', description: 'Approved revision materials and examination preparation resources.' },
+      ],
+    },
+    'case-studies': {
+      title: 'Clinical Case Studies',
+      area: 'CLINICAL LEARNING',
+      description: 'Develop clinical reasoning through structured nursing scenarios and guided reflection.',
+      sections: [
+        { title: 'Available case studies', description: 'Reviewed clinical scenarios organised by programme, subject and topic.' },
+        { title: 'My case study work', description: 'Your saved assessments, observations and completed case exercises.' },
+        { title: 'Clinical reflection', description: 'Organise your learning reflections and identify areas for further study.' },
+        { title: 'Completed cases', description: 'Review your completed case studies and learning feedback.' },
+      ],
+    },
+    'ai-tutor': {
+      title: 'AI Nursing Tutor',
+      area: 'PERSONALISED LEARNING',
+      description: 'Get learning support grounded in approved nursing educational resources.',
+      sections: [
+        { title: 'Ask a learning question', description: 'Explore a nursing topic, concept or academic question.' },
+        { title: 'Study explanations', description: 'Review explanations linked to approved learning materials.' },
+        { title: 'Study summaries', description: 'Organise key concepts into structured revision summaries.' },
+        { title: 'Previous conversations', description: 'Your saved tutor conversations and learning history.' },
+      ],
+    },
+    progress: {
+      title: 'Student Progress Centre',
+      area: 'ACADEMIC DEVELOPMENT',
+      description: 'Review your learning activity, assessment outcomes and academic development.',
+      sections: [
+        { title: 'Learning progress', description: 'Your completed learning activities and progress by subject.' },
+        { title: 'Assessment performance', description: 'Your examination and assessment results.' },
+        { title: 'Study goals', description: 'Set personal learning goals and monitor your progress.' },
+        { title: 'Learning recommendations', description: 'Identify subjects and topics that need further attention.' },
+      ],
+    },
+    notifications: {
+      title: 'Notifications',
+      area: 'STUDENT INBOX',
+      description: 'Your academic, institutional and account-related updates.',
+      sections: [
+        { title: 'Academic updates', description: 'Assignments, examinations, results and learning announcements.' },
+        { title: 'Institution updates', description: 'Messages and announcements from your institution.' },
+        { title: 'Account updates', description: 'Important information about your account and access.' },
+        { title: 'Saved notifications', description: 'Notifications you choose to keep for later.' },
+      ],
+    },
+    subscription: {
+      title: 'Subscription and Access',
+      area: 'ACCOUNT AND MEMBERSHIP',
+      description: 'Review your learning access, subscription and account entitlements.',
+      sections: [
+        { title: 'My current access', description: 'The learning services and resources available to your account.' },
+        { title: 'Available plans', description: 'Approved subscription options and included services.' },
+        { title: 'Payment history', description: 'Your verified payments, receipts and subscription records.' },
+        { title: 'Billing support', description: 'Get assistance with access and billing enquiries.' },
+      ],
+    },
+    publications: {
+      title: 'Nightingale Publications',
+      area: 'ACADEMIC READING',
+      description: 'Explore approved educational publications and research materials.',
+      sections: [
+        { title: 'Books and textbooks', description: 'Approved nursing and healthcare books.' },
+        { title: 'Research and journals', description: 'Academic articles, journals and research papers.' },
+        { title: 'Featured publications', description: 'Selected publications made available by Nightingale.' },
+        { title: 'My reading list', description: 'Publications saved for your academic reading.' },
+      ],
+    },
+    shorts: {
+      title: 'Nightingale Shorts',
+      area: 'SHORT-FORM LEARNING',
+      description: 'Learn through concise educational videos and short-form learning materials.',
+      sections: [
+        { title: 'Recently published', description: 'Newly approved educational clips.' },
+        { title: 'Browse by subject', description: 'Find short learning materials by academic subject.' },
+        { title: 'My saved clips', description: 'Your bookmarked educational videos.' },
+        { title: 'Continue watching', description: 'Return to learning clips you have previously opened.' },
+      ],
+    },
+  };
+
+  const module = definitions[screen];
+
+  if (!module) return null;
+
+  const visibleSections = module.sections.filter((section) =>
+    `${section.title} ${section.description}`.toLowerCase().includes(search.toLowerCase())
+  );
+
+  return (
+    <>
+      <Eyebrow>{module.area}</Eyebrow>
+      <h1>{module.title}</h1>
+      <p className="muted">{module.description}</p>
+
+      {screen === 'exams' && (
+        <Card>
+          <Eyebrow>EXAMINATION ACCESS</Eyebrow>
+          <h2>Find an examination</h2>
+          <p className="muted">Search examinations made available to your academic programme.</p>
+          <input className="field-input" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search examinations..." />
+        </Card>
+      )}
+
+      {screen === 'case-studies' && (
+        <Card>
+          <Eyebrow>CLINICAL CASE LIBRARY</Eyebrow>
+          <h2>Explore clinical learning</h2>
+          <p className="muted">Find reviewed scenarios and learning exercises.</p>
+          <input className="field-input" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search case studies..." />
+        </Card>
+      )}
+
+      {screen === 'ai-tutor' && (
+        <Card>
+          <Eyebrow>LEARNING ASSISTANT</Eyebrow>
+          <h2>What would you like to understand?</h2>
+          <p className="muted">Enter a nursing or healthcare learning question.</p>
+          <label className="field-label" htmlFor="tutor-question">Your question</label>
+          <textarea id="tutor-question" className="field-input" rows={4} value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Type your learning question here..." />
+          <p className="muted">Your question can be prepared here. Tutor responses will be enabled when the approved AI service is connected.</p>
+          <Button disabled={!question.trim()} onClick={() => setQuestion(question.trim())}>Prepare question</Button>
+        </Card>
+      )}
+
+      {(screen === 'publications' || screen === 'shorts') && (
+        <Card>
+          <Eyebrow>{screen === 'publications' ? 'PUBLICATION LIBRARY' : 'EDUCATIONAL MEDIA'}</Eyebrow>
+          <h2>{screen === 'publications' ? 'Browse publications' : 'Discover learning clips'}</h2>
+          <label className="field-label" htmlFor="student-category">Category</label>
+          <select id="student-category" className="field-input" value={category} onChange={(event) => setCategory(event.target.value)}>
+            <option>All</option>
+            {screen === 'publications' ? (
+              <>
+                <option>Books</option>
+                <option>Journals</option>
+                <option>Research papers</option>
+                <option>Articles</option>
+              </>
+            ) : (
+              <>
+                <option>Fundamentals of Nursing</option>
+                <option>Medical-Surgical Nursing</option>
+                <option>Pharmacology</option>
+                <option>Anatomy and Physiology</option>
+                <option>Clinical Skills</option>
+              </>
+            )}
+          </select>
+          <label className="field-label" htmlFor="student-content-search">Search</label>
+          <input id="student-content-search" className="field-input" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search content..." />
+          <p className="muted">Selected category: {category}</p>
+        </Card>
+      )}
+
+      {screen === 'notifications' && (
+        <Card>
+          <Eyebrow>STUDENT INBOX</Eyebrow>
+          <h2>Find a notification</h2>
+          <input className="field-input" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search notifications..." />
+        </Card>
+      )}
+
+      {screen === 'progress' && (
+        <Card>
+          <Eyebrow>PERSONAL DEVELOPMENT</Eyebrow>
+          <h2>My study goals</h2>
+          <p className="muted">Create a personal learning goal to guide your study.</p>
+          <label className="field-label" htmlFor="study-goal">Study goal</label>
+          <input id="study-goal" className="field-input" value={goal} onChange={(event) => setGoal(event.target.value)} placeholder="Enter a study goal..." />
+          <p className="muted">Your goal is currently held in this screen only. Account persistence will be added with the data integration.</p>
+          <Button disabled={!goal.trim()} onClick={() => setGoal(goal.trim())}>Prepare study goal</Button>
+        </Card>
+      )}
+
+      {screen === 'subscription' && (
+        <Card>
+          <Eyebrow>ACCESS INFORMATION</Eyebrow>
+          <h2>My learning access</h2>
+          <p className="muted">Review the services and learning resources available to your account.</p>
+          <p className="muted">No payment details are collected on this screen.</p>
+        </Card>
+      )}
+
+      <div className="section-heading">
+        <div>
+          <Eyebrow>YOUR WORKSPACE</Eyebrow>
+          <h2>Explore {module.title}</h2>
+        </div>
+      </div>
+
+      <div className="grid two">
+        {visibleSections.map((section) => (
+          <Card key={section.title}>
+            <h3>{section.title}</h3>
+            <p className="muted">{section.description}</p>
+            <EmptyState title="No content available yet">
+              Approved content and records will appear here when they are published and assigned to your account.
+            </EmptyState>
+          </Card>
+        ))}
+      </div>
+
+      {visibleSections.length === 0 && (
+        <EmptyState title="No matching sections">Try another search term.</EmptyState>
+      )}
+    </>
+  );
+}
+
+function KnowledgeEngineWorkspace({
+  onNavigate,
+}: {
+  onNavigate: (screen: ScreenId) => void;
+}) {
+  void onNavigate;
+  return <KnowledgeEngineReviewWorkspace />;
+}
+
 const modules: Partial<Record<ScreenId, ModuleSpec>> = {
-  exams: { title: 'Examination Centre', area: 'STUDENT LEARNING', summary: 'Prepare for assessments, practise against approved question banks and review your own attempt history.', workflow: ['Choose programme, subject and topic', 'Review attempt rules, timing and permitted materials', 'Complete an assessment and receive marking with explanations', 'Review progress and save a learning plan'], boundary: 'Question content, exam attempts and scores are not connected to a backend. No grades are recorded.' },
-  research: { title: 'Assignment Research Centre', area: 'ACADEMIC SUPPORT', summary: 'Organise assignment instructions, research questions, outlines and citations in a private student workspace.', workflow: ['Add assignment instructions and due date', 'Break the brief into research tasks', 'Collect approved sources and verify citations', 'Save an outline and track revision progress'], boundary: 'Document extraction, source retrieval, citation checking and saved assignment records require reviewed services. This page does not generate or submit academic work.' },
-  'case-studies': { title: 'Clinical Case Studies', area: 'CLINICAL LEARNING', summary: 'Practise structured nursing assessment and clinical reasoning using reviewed educational scenarios.', workflow: ['Read the patient presentation and context', 'Record assessment findings and immediate priorities', 'Compare possible explanations and nursing actions', 'Review expert feedback and source references'], boundary: 'Scenarios and feedback require clinical review and must remain educational. They do not provide patient-specific diagnosis or treatment.' },
-  pharmacology: { title: 'Pharmacology Centre', area: 'CLINICAL LEARNING', summary: 'Study medicines by class, mechanism, indication, safety considerations and nursing responsibilities.', workflow: ['Browse the reviewed medicine catalogue', 'Open a medicine or drug-class profile', 'Practise calculations with explicit units', 'Review safety feedback and source version'], boundary: 'No authoritative drug dataset or calculation engine is connected. Clinical content requires qualified review before release.' },
-  'anatomy-lab': { title: 'Anatomy and Physiology Lab', area: 'CLINICAL LEARNING', summary: 'Explore body systems through labelled visual learning, explanations and formative quizzes.', workflow: ['Choose a body system', 'Explore the reviewed diagram and labels', 'Read structure and function explanations', 'Check understanding with a formative quiz'], boundary: 'Current visual assets are illustrative. Interactive models and curriculum-aligned content are not integrated.' },
-  'ai-tutor': { title: 'AI Nursing Tutor', area: 'ACADEMIC SUPPORT', summary: 'A planned source-aware tutor for explanations, study summaries and question practice grounded in reviewed learning materials.', workflow: ['Choose subject, programme and learning goal', 'Retrieve only resources the learner can access', 'Show a concise answer with source references', 'Allow the learner to flag an unsafe or inaccurate response'], boundary: 'No AI provider is connected. Clinical safety review, privacy controls, cost limits and source-grounding evaluation are prerequisites.' },
-  progress: { title: 'Student Progress Centre', area: 'STUDENT LEARNING', summary: 'Bring together learning history and assessment outcomes to help students plan what to study next.', workflow: ['Review completed learning activities', 'Compare assessment results over time', 'Identify topics for further practice', 'Set a private, achievable study goal'], boundary: 'The current dashboard uses demonstration figures. No real progress, grade or recommendation data is available.' },
-  notifications: { title: 'Notifications', area: 'ACCOUNT WORKSPACE', summary: 'A central inbox for account, institutional and learning updates scoped to the signed-in user.', workflow: ['Review unread and archived notices', 'Open the related authorised page', 'Mark an item read or save it for later', 'Manage delivery preferences'], boundary: 'Notification persistence, delivery channels and preference management are not connected.' },
-  subscription: { title: 'Subscription and Access', area: 'ACCOUNT WORKSPACE', summary: 'Show a learner’s access entitlements, renewal dates and payment history with clear billing states.', workflow: ['Review current access and included services', 'Compare owner-approved plans', 'Start a payment through a verified provider', 'Review receipts, renewal and support history'], boundary: 'No prices, payment provider, entitlement rules, refunds or financial records are configured. This screen must not collect payment details.' },
-  publications: { title: 'Nightingale Publications', area: 'READ AND RESEARCH', summary: 'Browse approved books, journals, research papers and articles with clear contributor and licence information.', workflow: ['Browse approved publication categories', 'Check access rights and attribution', 'Open a permitted reader or download', 'Report a correction or rights concern'], boundary: 'The publication catalogue, reader, licensing and subscription entitlements are not connected.' },
-  shorts: { title: 'Nightingale Shorts', area: 'WATCH AND LEARN', summary: 'Explore reviewed short educational media with captions, subject labels and links to further study.', workflow: ['Browse moderated clips by subject', 'Review captions and source credits', 'Open related learning resources', 'Save a clip or report a concern'], boundary: 'No media catalogue, streaming, caption pipeline or engagement service is configured.' },
-  'question-bank': { title: 'Question Bank Management', area: 'TEACHING WORKSPACE', summary: 'Create, review and organise teaching questions within assigned subjects and institutional scope.', workflow: ['Choose an assigned subject and topic', 'Draft a question, options and explanation', 'Tag level, learning objective and source', 'Submit changes for review and versioning'], boundary: 'Question authoring, review permissions and bank persistence are not connected.' },
-  'assessment-prep': { title: 'Examination Preparation', area: 'TEACHING WORKSPACE', summary: 'Prepare practice sets and examination plans from approved, versioned questions.', workflow: ['Select assigned subjects and outcomes', 'Build a draft practice or examination blueprint', 'Review timing, attempt and marking rules', 'Preview the learner experience before release'], boundary: 'No assessment delivery, marking, scheduling or gradebook integration is configured.' },
-  'assignment-support': { title: 'Assignment Support', area: 'TEACHING WORKSPACE', summary: 'Provide learners with assignment guidance, approved resources and progress feedback within assigned classes.', workflow: ['Review assignment briefs and deadlines', 'Share approved teaching resources', 'Respond to learner questions within scope', 'Review activity without exposing private student work'], boundary: 'Class membership, assignment records, feedback and student privacy controls are not connected.' },
-  'teaching-history': { title: 'Teaching Activity History', area: 'TEACHING WORKSPACE', summary: 'A planned view of teaching actions, resource revisions and scoped learner-support activity.', workflow: ['Filter activity by subject and date', 'Review resource changes and publication state', 'Open only records within assigned responsibilities', 'Export an approved activity summary'], boundary: 'There is no teaching activity event store or export workflow yet.' },
-  'academic-years': { title: 'Academic Years', area: 'INSTITUTION ADMINISTRATION', summary: 'Maintain institution-specific academic periods without changing the shared platform catalogue.', workflow: ['Create an academic year with start and end dates', 'Set its active or archived state', 'Associate intakes and offerings', 'Retain historical enrolments when a period closes'], boundary: 'Academic-year schema and workflows are not present in the current migrations.', next: [{ label: 'Manage programme offerings', screen: 'programmes' }] },
-  intakes: { title: 'Intakes and Cohorts', area: 'INSTITUTION ADMINISTRATION', summary: 'Organise student cohorts by approved programme offering and academic period.', workflow: ['Choose a published programme offering', 'Create an intake with dates and capacity rules', 'Link verified student records or access-code batches', 'Review cohort status and retain history'], boundary: 'Intakes, capacities and cohort reporting are not implemented.', next: [{ label: 'Manage official records', screen: 'records' }, { label: 'Manage access codes', screen: 'codes' }] },
-  'institution-subscription': { title: 'Institution Subscription', area: 'INSTITUTION ADMINISTRATION', summary: 'Review institution access, invoices and payment state while keeping financial status separate from compliance status.', workflow: ['View current plan and covered services', 'Review invoices and verified payment records', 'Request renewal or billing support', 'Keep account access changes auditable'], boundary: 'Plans, invoices, payments and entitlement changes are not implemented. Payment failure must not suspend an institution for misconduct.' },
-  'institution-analytics': { title: 'Institution Analytics', area: 'INSTITUTION ADMINISTRATION', summary: 'Provide institution-scoped summaries for programmes, official records and learning activity.', workflow: ['Select an authorised reporting period', 'Review aggregate student and tutor counts', 'Filter by programme or intake', 'Export only approved, minimised reports'], boundary: 'Analytics must be built from permission-checked data and avoid unnecessary student-level disclosure. No analytics service is connected.' },
-  announcements: { title: 'Institution Announcements', area: 'INSTITUTION ADMINISTRATION', summary: 'Draft and distribute institution updates to defined audiences with publication history.', workflow: ['Draft a message and target audience', 'Preview delivery and schedule', 'Publish, edit or withdraw with an audit trail', 'Review delivery results'], boundary: 'No announcement store or email/in-app delivery provider is configured.' },
-  users: { title: 'Platform User Management', area: 'GLOBAL ADMINISTRATION', summary: 'A governance queue for support and account lifecycle actions with narrow, auditable privilege.', workflow: ['Search using minimised identifiers', 'Review account status and scoped role assignments', 'Use approved recovery, suspension or correction workflows', 'Record the reason and operator activity'], boundary: 'Cross-platform user search, suspension and role administration are not implemented as a global console. Existing role grants remain server-controlled.' },
-  institutions: { title: 'Institution Management', area: 'GLOBAL ADMINISTRATION', summary: 'Review published institutions, compliance state and programme visibility across the platform.', workflow: ['Review verified institution profile', 'Approve and publish through separate audited decisions', 'Suspend or reinstate for a documented policy reason', 'Keep compliance and subscription state separate'], boundary: 'The existing registration review and programme catalogue are implemented; institution-wide directory, suspension and reinstatement screens are not.' , next: [{ label: 'Review institution applications', screen: 'registrations' }] },
-  'library-admin': { title: 'Global Academic Library', area: 'CONTENT GOVERNANCE', summary: 'Curate official Nightingale resources with provenance, editorial review and publication control.', workflow: ['Create a resource record and ownership claim', 'Attach versioned files to private storage', 'Review rights, attribution, scope and academic quality', 'Publish, correct, archive or withdraw with history'], boundary: 'Resource tables, storage buckets, scanning and publication workflow are not in current migrations.', next: [{ label: 'Review extracted knowledge', screen: 'knowledge-engine' }, { label: 'Review pending resources', screen: 'resource-review' }] },
-  'knowledge-engine': { title: 'Knowledge Engine', area: 'CONTENT GOVERNANCE', summary: 'A staged document pipeline for safe extraction, classification, provenance and searchable retrieval.', workflow: ['Quarantine and validate uploaded files', 'Extract text or OCR with page-level provenance', 'Classify and detect possible duplicates for human review', 'Index only after permission and rights checks'], boundary: 'No extraction, OCR, similarity, search index or background job service is connected. Similarity signals never determine ownership.' },
-  'resource-review': { title: 'Resource Approval Queue', area: 'CONTENT GOVERNANCE', summary: 'Review institutional teaching materials and proposed official resources before they become visible to others.', workflow: ['Check ownership, licence and attribution evidence', 'Review academic quality and safety', 'Approve, request changes or reject with a reason', 'Publish to the explicitly selected audience'], boundary: 'Review records, rights verification and audience grants are not implemented.' },
-  moderation: { title: 'Content Moderation', area: 'CONTENT GOVERNANCE', summary: 'Review reports, corrections and takedown requests while preserving provenance and appeal history.', workflow: ['Receive a report or correction request', 'Restrict access when an approved policy requires it', 'Review evidence and notify authorised parties', 'Record the outcome, appeal and restoration decision'], boundary: 'No moderation queue or takedown workflow is connected.' },
-  'publications-admin': { title: 'Nightingale Publications Administration', area: 'PUBLISHING', summary: 'Manage contributor submissions, rights evidence, editorial decisions and reader access.', workflow: ['Receive a book or article submission', 'Verify contributor authority and publication rights', 'Complete editorial and clinical review where applicable', 'Publish, revise, withdraw or record a takedown'], boundary: 'Submission, contributor, rights and reader-access workflows are not implemented.' },
-  'shorts-admin': { title: 'Nightingale Shorts Administration', area: 'PUBLISHING', summary: 'Review short educational media for rights, accessibility, academic quality and safe publication.', workflow: ['Receive media and transcript or captions', 'Verify rights and subject metadata', 'Review and moderate before publication', 'Track approved engagement without exposing private learner data'], boundary: 'Media upload, transcoding, captions, moderation and engagement analytics are not connected.' },
-  'platform-analytics': { title: 'Platform Analytics', area: 'GLOBAL ADMINISTRATION', summary: 'Provide privacy-conscious operational and learning service metrics for authorised platform administrators.', workflow: ['Select an approved reporting period', 'Review service, adoption and moderation aggregates', 'Check data quality and retention limits', 'Export an auditable, minimised report'], boundary: 'No analytics pipeline or dashboard exists. Student assessment details must not be exposed by default.' },
-  'audit-log': { title: 'Audit Log', area: 'GLOBAL ADMINISTRATION', summary: 'Review attributable security and governance events without editing immutable history.', workflow: ['Filter by event type, time and institution scope', 'Inspect actor, target and recorded reason', 'Export only under an approved operational policy', 'Escalate suspicious activity through support'], boundary: 'Stage 1 writes selected identity and institution events. A cross-module read-only audit viewer and retention policy are not implemented.' },
-  'system-activity': { title: 'Administrator Activity History', area: 'GLOBAL ADMINISTRATION', summary: 'Review operator actions and administrative access for accountability.', workflow: ['Review recent privileged actions', 'Filter by actor and module', 'Investigate unexpected changes', 'Record follow-up through an approved case'], boundary: 'No administrator activity viewer or alerting workflow is connected.' },
-  'announcements-admin': { title: 'Platform Announcements', area: 'GLOBAL ADMINISTRATION', summary: 'Prepare platform-wide service notices with audience, timing and publication history.', workflow: ['Draft and target the notice', 'Review accessibility and operational impact', 'Schedule or publish through an approved channel', 'Record delivery and corrections'], boundary: 'Announcement persistence and notification delivery are not configured.' },
-  support: { title: 'Support and Exceptional Cases', area: 'GLOBAL ADMINISTRATION', summary: 'Coordinate support cases that need platform-level review while limiting access to sensitive records.', workflow: ['Record a minimal case summary and scope', 'Route to the authorised reviewer', 'Track verification and decision evidence by reference', 'Close or escalate with an audit event'], boundary: 'Stage 1 has an exceptional institutional recovery workflow. General support cases and service-level policies are not implemented.', next: [{ label: 'Open exceptional recovery queue', screen: 'recovery-cases' }] },
-  settings: { title: 'System Configuration', area: 'GLOBAL ADMINISTRATION', summary: 'A future view of reviewed application settings, integration health and operational controls.', workflow: ['Review environment and provider health', 'Change only documented, validated settings', 'Require privileged confirmation for sensitive changes', 'Record configuration history and rollback path'], boundary: 'Configuration changes remain in deployment and provider consoles. This screen intentionally exposes no live settings.' },
+  materials: {
+    title: 'My Study Materials',
+    area: 'PERSONAL LEARNING LIBRARY',
+    summary: 'Upload, organise and privately access your learning materials and the study responses generated from them.',
+    workflow: [
+      'Upload your study materials',
+      'Choose simplified notes or generated questions',
+      'Review your private learning responses',
+      'Return to your saved materials whenever you need them',
+    ],
+    boundary: 'Your uploaded materials and personal learning responses are private to your account.',
+  },
+  research: {
+    title: 'Assignment Research Centre',
+    area: 'ACADEMIC SUPPORT',
+    summary: 'Organise assignment instructions, research questions, outlines and citations in a private student workspace.',
+    workflow: ['Add assignment instructions and due date', 'Break the brief into research tasks', 'Collect approved sources and verify citations', 'Save an outline and track revision progress'],
+    boundary: 'Document extraction, source retrieval, citation checking and saved assignment records require reviewed services.',
+  },
+  exams: {
+    title: 'Examination Centre',
+    area: 'STUDENT LEARNING',
+    summary: 'Prepare for assessments, practise against approved question banks and review your own attempt history.',
+    workflow: ['Choose programme, subject and topic', 'Review attempt rules and timing', 'Complete an assessment', 'Review results and feedback'],
+    boundary: 'Examination delivery and marking data are not connected yet.',
+  },
+  'case-studies': {
+    title: 'Clinical Case Studies',
+    area: 'CLINICAL LEARNING',
+    summary: 'Practise structured nursing assessment and clinical reasoning using reviewed educational scenarios.',
+    workflow: ['Read the patient presentation', 'Record assessment findings', 'Consider nursing priorities', 'Review expert feedback'],
+    boundary: 'Clinical scenarios require qualified review and are educational, not patient-specific medical advice.',
+  },
+  'ai-tutor': {
+    title: 'AI Nursing Tutor',
+    area: 'ACADEMIC SUPPORT',
+    summary: 'A source-aware learning assistant for nursing explanations and study support.',
+    workflow: ['Enter a learning question', 'Retrieve authorised learning materials', 'Present an explanation with references', 'Allow feedback on response quality'],
+    boundary: 'The AI provider and source-grounding service are not connected yet.',
+  },
+  progress: {
+    title: 'Student Progress Centre',
+    area: 'STUDENT LEARNING',
+    summary: 'Review learning activity, academic results and personal study goals.',
+    workflow: ['Review completed learning activities', 'Compare assessment outcomes', 'Identify topics for practice', 'Set study goals'],
+    boundary: 'Progress records will be calculated from real learning and assessment activity.',
+  },
+  notifications: {
+    title: 'Notifications',
+    area: 'ACCOUNT WORKSPACE',
+    summary: 'A central inbox for account, institutional and learning updates.',
+    workflow: ['Review notifications', 'Open related authorised pages', 'Mark items read', 'Manage notification preferences'],
+    boundary: 'Notification persistence and delivery are not connected yet.',
+  },
+  subscription: {
+    title: 'Subscription and Access',
+    area: 'ACCOUNT WORKSPACE',
+    summary: 'Review account access, entitlements and payment history.',
+    workflow: ['Review available access', 'Compare approved plans', 'Review verified payments', 'Request billing support'],
+    boundary: 'Payment and entitlement services are not connected. No payment details are collected here.',
+  },
+  publications: {
+    title: 'Nightingale Publications',
+    area: 'READ AND RESEARCH',
+    summary: 'Browse approved books, journals, research papers and articles.',
+    workflow: ['Browse publication categories', 'Check attribution and access rights', 'Open permitted publications', 'Report corrections'],
+    boundary: 'Publication content and reader access are not connected yet.',
+  },
+  shorts: {
+    title: 'Nightingale Shorts',
+    area: 'WATCH AND LEARN',
+    summary: 'Explore reviewed short educational media.',
+    workflow: ['Browse approved clips', 'Review captions and credits', 'Open related resources', 'Save or report clips'],
+    boundary: 'Media catalogue and streaming are not connected yet.',
+  },
+  'question-bank': {
+    title: 'Question Bank Management',
+    area: 'TEACHING WORKSPACE',
+    summary: 'Create, review and organise teaching questions within assigned subjects.',
+    workflow: ['Choose a subject', 'Draft questions and explanations', 'Tag learning objectives', 'Submit for review'],
+    boundary: 'Question authoring and persistence are not connected.',
+  },
+  'assessment-prep': {
+    title: 'Examination Preparation',
+    area: 'TEACHING WORKSPACE',
+    summary: 'Prepare practice sets and examination plans from approved questions.',
+    workflow: ['Select subjects', 'Build an examination blueprint', 'Review assessment rules', 'Preview the learner experience'],
+    boundary: 'Assessment delivery and marking are not connected.',
+  },
+  'assignment-support': {
+    title: 'Assignment Support',
+    area: 'TEACHING WORKSPACE',
+    summary: 'Provide learners with assignment guidance and feedback.',
+    workflow: ['Review assignments', 'Share approved resources', 'Respond to learner questions', 'Review submissions'],
+    boundary: 'The assignment workflow is connected separately.',
+  },
+  'teaching-history': {
+    title: 'Teaching Activity History',
+    area: 'TEACHING WORKSPACE',
+    summary: 'Review teaching actions and resource revisions.',
+    workflow: ['Filter by subject and date', 'Review resource changes', 'Open authorised records', 'Prepare activity summaries'],
+    boundary: 'The teaching activity viewer is not connected yet.',
+  },
+  'academic-years': {
+    title: 'Academic Years',
+    area: 'INSTITUTION ADMINISTRATION',
+    summary: 'Maintain institution-specific academic periods.',
+    workflow: ['Create an academic year', 'Set its active state', 'Associate intakes', 'Retain historical records'],
+    boundary: 'Academic-year workflows are not connected.',
+    next: [{ label: 'Manage programme offerings', screen: 'programmes' }],
+  },
+  intakes: {
+    title: 'Intakes and Cohorts',
+    area: 'INSTITUTION ADMINISTRATION',
+    summary: 'Organise student cohorts by programme and academic period.',
+    workflow: ['Choose a programme offering', 'Create an intake', 'Link verified student records', 'Review cohort status'],
+    boundary: 'Intake management is not connected.',
+    next: [{ label: 'Manage official records', screen: 'records' }, { label: 'Manage access codes', screen: 'codes' }],
+  },
+  'institution-subscription': {
+    title: 'Institution Subscription',
+    area: 'INSTITUTION ADMINISTRATION',
+    summary: 'Review institution access and billing records.',
+    workflow: ['View current plan', 'Review invoices', 'Request renewal', 'Review access history'],
+    boundary: 'Billing and entitlement workflows are not connected.',
+  },
+  'institution-analytics': {
+    title: 'Institution Analytics',
+    area: 'INSTITUTION ADMINISTRATION',
+    summary: 'Review institution-scoped academic and operational summaries.',
+    workflow: ['Select reporting period', 'Review aggregate counts', 'Filter by programme', 'Export approved reports'],
+    boundary: 'Analytics are not connected.',
+  },
+  announcements: {
+    title: 'Institution Announcements',
+    area: 'INSTITUTION ADMINISTRATION',
+    summary: 'Prepare and distribute institution updates.',
+    workflow: ['Draft a message', 'Choose audience', 'Publish an announcement', 'Review delivery'],
+    boundary: 'Announcement delivery is not connected.',
+  },
+  users: {
+    title: 'Platform User Management',
+    area: 'GLOBAL ADMINISTRATION',
+    summary: 'Review account lifecycle actions with auditable privilege controls.',
+    workflow: ['Search authorised records', 'Review account status', 'Use approved recovery workflows', 'Record administrative actions'],
+    boundary: 'User administration remains server-controlled.',
+  },
+  institutions: {
+    title: 'Institution Management',
+    area: 'GLOBAL ADMINISTRATION',
+    summary: 'Review institution profiles, compliance and programme visibility.',
+    workflow: ['Review institution profile', 'Approve verified applications', 'Manage documented compliance actions', 'Retain decision history'],
+    boundary: 'Institution-wide directory management is not connected.',
+    next: [{ label: 'Review institution applications', screen: 'registrations' }],
+  },
+  'library-admin': {
+    title: 'Global Academic Library',
+    area: 'CONTENT GOVERNANCE',
+    summary: 'Manage central platform learning resources and approved publications.',
+    workflow: ['Create a resource record', 'Attach files', 'Review rights and academic quality', 'Publish or archive resources'],
+    boundary: 'Resource management and storage are not connected.',
+    next: [{ label: 'Review extracted knowledge', screen: 'knowledge-engine' }, { label: 'Review pending resources', screen: 'resource-review' }],
+  },
+  'knowledge-engine': {
+    title: 'Knowledge Engine',
+    area: 'CONTENT GOVERNANCE',
+    summary: 'Manage document extraction, classification and searchable knowledge.',
+    workflow: ['Validate uploaded files', 'Extract text', 'Review classification', 'Approve permitted indexing'],
+    boundary: 'The knowledge processing service is not connected.',
+  },
+  'resource-review': {
+    title: 'Resource Approval Queue',
+    area: 'CONTENT GOVERNANCE',
+    summary: 'Review teaching materials and proposed official resources.',
+    workflow: ['Check ownership', 'Review academic quality', 'Approve or reject', 'Publish to the approved audience'],
+    boundary: 'Resource review is not connected.',
+  },
+  moderation: {
+    title: 'Content Moderation',
+    area: 'CONTENT GOVERNANCE',
+    summary: 'Review content reports, corrections and rights concerns.',
+    workflow: ['Receive a report', 'Review evidence', 'Record a decision', 'Handle appeals'],
+    boundary: 'Moderation workflow is not connected.',
+  },
+  'publications-admin': {
+    title: 'Nightingale Publications Administration',
+    area: 'PUBLISHING',
+    summary: 'Manage publication submissions, rights and editorial decisions.',
+    workflow: ['Receive submissions', 'Verify contributor rights', 'Complete review', 'Publish or withdraw'],
+    boundary: 'Publication administration is not connected.',
+  },
+  'shorts-admin': {
+    title: 'Nightingale Shorts Administration',
+    area: 'PUBLISHING',
+    summary: 'Review educational media before publication.',
+    workflow: ['Receive media', 'Verify rights', 'Review captions and quality', 'Publish approved content'],
+    boundary: 'Media catalogue and streaming are not connected.',
+  },
+  'platform-analytics': {
+    title: 'Platform Analytics',
+    area: 'GLOBAL ADMINISTRATION',
+    summary: 'Review privacy-conscious platform metrics.',
+    workflow: ['Select a period', 'Review aggregates', 'Check data quality', 'Export approved reports'],
+    boundary: 'Analytics are not connected.',
+  },
+  'audit-log': {
+    title: 'Audit Log',
+    area: 'GLOBAL ADMINISTRATION',
+    summary: 'Review attributable security and governance events.',
+    workflow: ['Filter events', 'Inspect authorised records', 'Review recorded reasons', 'Escalate suspicious activity'],
+    boundary: 'A complete audit viewer is not connected.',
+  },
+  'system-activity': {
+    title: 'Administrator Activity History',
+    area: 'GLOBAL ADMINISTRATION',
+    summary: 'Review administrative activity for accountability.',
+    workflow: ['Review recent actions', 'Filter by actor', 'Investigate changes', 'Record follow-up'],
+    boundary: 'The activity viewer is not connected.',
+  },
+  'announcements-admin': {
+    title: 'Platform Announcements',
+    area: 'GLOBAL ADMINISTRATION',
+    summary: 'Prepare platform-wide service notices.',
+    workflow: ['Draft a notice', 'Choose an audience', 'Publish or schedule', 'Review delivery'],
+    boundary: 'Announcement delivery is not connected.',
+  },
+  support: {
+    title: 'Support and Exceptional Cases',
+    area: 'GLOBAL ADMINISTRATION',
+    summary: 'Coordinate support cases requiring platform-level review.',
+    workflow: ['Record a case', 'Route it to an authorised reviewer', 'Review evidence', 'Close or escalate'],
+    boundary: 'General support cases are not connected.',
+    next: [{ label: 'Open exceptional recovery queue', screen: 'recovery-cases' }],
+  },
+  settings: {
+    title: 'System Configuration',
+    area: 'GLOBAL ADMINISTRATION',
+    summary: 'Review application settings and operational controls.',
+    workflow: ['Review provider health', 'Validate configuration', 'Require privileged confirmation', 'Record changes'],
+    boundary: 'Configuration remains in deployment and provider consoles.',
+  },
 };
 
-export function hasModuleWorkspace(screen: ScreenId) { return Boolean(modules[screen]); }
+export function hasModuleWorkspace(screen: ScreenId) {
+  return Boolean(modules[screen]);
+}
 
-export default function ModuleWorkspace({ screen, onNavigate }: { screen: ScreenId; onNavigate: (screen: ScreenId) => void }) {
+export default function ModuleWorkspace({
+  screen,
+  onNavigate,
+}: {
+  screen: ScreenId;
+  onNavigate: (screen: ScreenId) => void;
+}) {
+  if (screen === 'research') {
+    return <AssignmentWorkspace role="student" />;
+  }
+
+  if (screen === 'assignment-support') {
+    return <AssignmentWorkspace role="lecturer" />;
+  }
+
+  if (screen === 'materials') {
+    return <StudentMaterialsWorkspace />;
+  }
+
+  const studentScreens: ScreenId[] = [
+    'exams',
+    'case-studies',
+    'ai-tutor',
+    'progress',
+    'notifications',
+    'subscription',
+    'publications',
+    'shorts',
+  ];
+
+  if (studentScreens.includes(screen)) {
+    return <StudentModule screen={screen} />;
+  }
+
+  if (screen === 'knowledge-engine') {
+    return <KnowledgeEngineWorkspace onNavigate={onNavigate} />;
+  }
+
   const spec = modules[screen];
+
   if (!spec) return null;
-  return <>
-    <Eyebrow>{spec.area} · SKELETON CREATED</Eyebrow>
-    <h1>{spec.title}</h1>
-    <p className="muted">{spec.summary}</p>
-    <Card className="module-status"><span className="status-chip">Frontend skeleton · Integration pending</span><p>{spec.boundary}</p></Card>
-    <div className="grid two module-workflow">
-      <Card><h2>Planned workflow</h2><ol>{spec.workflow.map((step) => <li key={step}>{step}</li>)}</ol></Card>
-      <Card><h2>Workspace state</h2><EmptyState title="No connected records">This module has no live records in the current build. Sample data is not shown as real activity.</EmptyState></Card>
-    </div>
-    {spec.next?.length ? <Card><h2>Related workspaces</h2><div className="button-row">{spec.next.map((action) => <Button key={action.screen} onClick={() => onNavigate(action.screen)}>{action.label}</Button>)}</div></Card> : null}
-    <Card className="callout-card"><h2>Access and data handling</h2><p>Navigation follows the selected portal. The authenticated user's role and database policies must enforce access again on the server before this module can read or change data.</p></Card>
-  </>;
+
+  return (
+    <>
+      <Eyebrow>{spec.area} · WORKSPACE</Eyebrow>
+      <h1>{spec.title}</h1>
+      <p className="muted">{spec.summary}</p>
+
+      <Card className="module-status">
+        <p>{spec.boundary}</p>
+      </Card>
+
+      <div className="grid two module-workflow">
+        <Card>
+          <h2>Workflow</h2>
+          <ol>
+            {spec.workflow.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+        </Card>
+
+        <Card>
+          <h2>Workspace state</h2>
+          <EmptyState title="No records available">
+            Records will appear here when they are created and made available
+            within your authorised workspace.
+          </EmptyState>
+        </Card>
+      </div>
+
+      {spec.next?.length ? (
+        <Card>
+          <h2>Related workspaces</h2>
+          <div className="button-row">
+            {spec.next.map((action) => (
+              <Button key={action.screen} onClick={() => onNavigate(action.screen)}>
+                {action.label}
+              </Button>
+            ))}
+          </div>
+        </Card>
+      ) : null}
+
+      <Card className="callout-card">
+        <h2>Access and data handling</h2>
+        <p>
+          Account permissions must be enforced by the server before any
+          workspace data can be accessed or changed.
+        </p>
+      </Card>
+    </>
+  );
 }

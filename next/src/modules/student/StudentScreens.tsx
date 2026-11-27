@@ -1,74 +1,821 @@
-import { useState } from 'react';
-import { resources, subjectsByProgramme, programmes } from '../../data/demo/catalogue';
-import { illustrations, photos } from '../../data/demo/media';
-import type { ProgrammeId, ScreenId } from '../../data/models';
-import { Button, Card, DemoTag, EmptyState, Eyebrow } from '../../components/ui/Primitives';
-import { MediaImage } from '../../components/ui/MediaImage';
 
-type Props = { screen: ScreenId; programme: ProgrammeId; pathway: 'independent' | 'institutional'; bookmarks: string[]; selected: string; setProgramme: (id: ProgrammeId) => void; setScreen: (id: ScreenId) => void; openResource: (id: string) => void; toggleBookmark: (id: string) => void; notify: (message: string) => void; fileName: string; setFileName: (name: string) => void };
+import { useEffect, useMemo, useState } from 'react';
+import type { FormEvent, ChangeEvent } from 'react';
+import type { ProgrammeId, ScreenId } from '../../data/models';
+import {
+  programmes,
+  resources,
+  subjectsByProgramme,
+} from '../../data/demo/catalogue';
+import {
+  Card,
+  EmptyState,
+  Eyebrow,
+} from '../../components/ui/Primitives';
+import {
+  listStudentMaterials,
+  uploadStudentMaterial,
+  deleteStudentMaterial,
+  type StudentMaterial,
+} from '../../services/supabase/studentMaterials';
+
+type Props = {
+  screen: ScreenId;
+  programme: ProgrammeId;
+  pathway: 'independent' | 'institutional';
+  bookmarks: string[];
+  selected: string;
+  setProgramme: (id: ProgrammeId) => void;
+  setScreen: (id: ScreenId) => void;
+  openResource: (id: string) => void;
+  toggleBookmark: (id: string) => void;
+  notify: (message: string) => void;
+  fileName: string;
+  setFileName: (name: string) => void;
+};
 
 export default function StudentScreens(p: Props) {
-  const [subjectFilter, setSubjectFilter] = useState('');
-  const [topicFilter, setTopicFilter] = useState('');
-  const [catalogueQuery, setCatalogueQuery] = useState('');
-  const programme = programmes.find((item) => item.id === p.programme)!;
-  const scopedResources = resources.filter((item) => item.programmeId === p.programme);
-  const visibleResources = scopedResources.filter((item) => (!subjectFilter || item.subject === subjectFilter) && (!topicFilter || item.topic === topicFilter) && `${item.title} ${item.subject} ${item.topic} ${item.subtopic}`.toLowerCase().includes(catalogueQuery.toLowerCase()));
-  const chosen = resources.find((item) => item.id === p.selected) ?? scopedResources[0];
-  const heading = p.pathway === 'independent' ? 'your independent learning space' : 'your institution learning space';
-  const pathLabel = p.pathway === 'independent' ? 'Independent Student' : 'Institutional Student';
-  const photoFor = (visual?: 'anatomy' | 'pharmacology' | 'clinical') => visual === 'anatomy' ? photos.learning : visual === 'pharmacology' ? photos.assessment : photos.simulation;
-  const resourceCard = (item: typeof resources[number]) => <Card className="resource-card" key={item.id}>
-    <div className="resource-photo"><MediaImage asset={photoFor(item.visual)} sizes="(max-width: 700px) 100vw, 45vw"/><span>Photo: {photoFor(item.visual).creator} · Pexels</span></div>
-    <div className="resource-topline"><span className="resource-type">{item.kind} · {item.duration}</span><DemoTag /></div>
-    <h3>{item.title}</h3><p className="muted">{item.description}</p>
-    <p className="crumb">{item.discipline} / {itemProgramme(item.programmeId)} / {item.level} / {item.subject} / {item.topic} / {item.subtopic}</p>
-    <div className="button-row"><Button variant="primary" onClick={() => p.openResource(item.id)}>Open resource</Button><Button onClick={() => p.toggleBookmark(item.id)} aria-pressed={p.bookmarks.includes(item.id)}>{p.bookmarks.includes(item.id) ? '★ Saved' : '☆ Save'}</Button></div>
-  </Card>;
+  const [search, setSearch] = useState('');
+  const [selectedSubject, setSelectedSubject] = useState('All');
+  const [selectedLevel, setSelectedLevel] = useState('All');
 
-  if (p.screen === 'overview') return <>
-    <Eyebrow>STUDENT PORTAL · {pathLabel.toUpperCase()} · DEMO DATA</Eyebrow><h1>Welcome to {heading}.</h1><p className="muted">A focused place to explore nursing learning materials and keep track of your study.</p>
-    <div className="stats"><Stat label="Topics explored" value="12" /><Stat label="Study resources" value={String(scopedResources.length)} /><Stat label="Study time" value="8h 40m" /></div>
-    <Card className="welcome-card"><div><Eyebrow>YOUR CURRENT PROGRAMME</Eyebrow><h2>{programme.name}</h2><p>{programme.level} learning materials are shown in your catalogue. Content for other programmes is kept separate.</p><Button variant="primary" onClick={() => p.setScreen('catalogue')}>Browse {programme.level} catalogue →</Button></div><div className="programme-mark">{programme.level}</div></Card>
-    {p.pathway === 'institutional' && <Card><Eyebrow>INSTITUTION CONTEXT · DEMO</Eyebrow><h3>Lakeview College of Nursing</h3><p className="muted">Institution details and enrolment shown here are sample data only.</p></Card>}
-    <div className="section-heading"><div><Eyebrow>CONTINUE LEARNING</Eyebrow><h2>{scopedResources[0].topic}</h2><p className="muted">{scopedResources[0].subject} · {programme.level}</p></div><Button onClick={() => p.openResource(scopedResources[0].id)}>Continue →</Button></div>
-    <div className="grid two">{scopedResources.slice(0, 2).map(resourceCard)}</div>
-  </>;
+  const [materialTitle, setMaterialTitle] = useState('');
+  const [materialCategory, setMaterialCategory] = useState('Study notes');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [materials, setMaterials] = useState<StudentMaterial[]>([]);
+  const [materialError, setMaterialError] = useState('');
+  const [isUploading, setIsUploading] = useState(false);
+  const [isLoadingMaterials, setIsLoadingMaterials] = useState(false);
+  const [deletingMaterialId, setDeletingMaterialId] = useState<string | null>(null);
 
-  if (p.screen === 'catalogue') return <>
-    <Eyebrow>LEARNING CENTRE · DEMO CATALOGUE</Eyebrow><h1>Nursing Catalogue</h1><p className="muted">Choose a programme, then browse its subjects, topics, subtopics and resources.</p>
-    <div className="subject-photo-grid">{subjectsByProgramme[p.programme].map((subject) => { const photo = subject.includes('Anatomy') ? photos.learning : subject.includes('Pharmacology') ? photos.assessment : subject.includes('Medical-Surgical') ? photos.simulation : photos.bedside; return <button type="button" className={`subject-photo-card${subjectFilter === subject ? ' active' : ''}`} key={subject} onClick={() => { setSubjectFilter(subjectFilter === subject ? '' : subject); setTopicFilter(''); }} aria-pressed={subjectFilter === subject}><MediaImage asset={photo} sizes="(max-width: 600px) 90vw, 30vw"/><span className="subject-photo-shade"/><span className="subject-photo-label">{subject}<small>{programme.level} · Browse topics</small></span></button>; })}</div>
-    <Card><label className="field-label" htmlFor="programme-select">Programme and academic level</label><select id="programme-select" value={p.programme} onChange={(e) => p.setProgramme(e.target.value as ProgrammeId)}>{programmes.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.level}</option>)}</select><div className="hierarchy" aria-label="Academic hierarchy">Discipline <b>Nursing</b><span>›</span> Programme <b>{programme.name}</b><span>›</span> Academic level <b>{programme.level}</b></div></Card>
-    <div className="section-heading"><div><Eyebrow>SUBJECTS · {programme.level.toUpperCase()}</Eyebrow><h2>Browse subjects and topics</h2></div><DemoTag>FICTITIOUS PREVIEW DATA</DemoTag></div>
-    <div className="filter-bar"><label className="sr-only" htmlFor="catalogue-search">Search this programme catalogue</label><input id="catalogue-search" type="search" placeholder={`Search ${programme.level} resources`} value={catalogueQuery} onChange={(e) => setCatalogueQuery(e.target.value)}/><Button onClick={() => { setSubjectFilter(''); setTopicFilter(''); setCatalogueQuery(''); }}>Clear filters</Button></div>
-    {subjectsByProgramme[p.programme].map((subject) => { const topics = Array.from(new Set(scopedResources.filter((r) => r.subject === subject).map((r) => r.topic))); return <Card key={subject} className={`subject-group${subjectFilter === subject ? ' selected' : ''}`}><button className="subject-select" aria-pressed={subjectFilter === subject} onClick={() => { setSubjectFilter(subjectFilter === subject ? '' : subject); setTopicFilter(''); }}><h3>{subject}</h3><span>{subjectFilter === subject ? 'Selected' : `${topics.length} topics`}</span></button>{subjectFilter === subject && <div className="topic-chips">{topics.length ? topics.map((topic) => <button className={`topic-chip${topicFilter === topic ? ' selected' : ''}`} aria-pressed={topicFilter === topic} key={topic} onClick={() => setTopicFilter(topicFilter === topic ? '' : topic)}>{topic}</button>) : <span className="muted">Topics are not populated in this preview.</span>}</div>}</Card>; })}
-    {subjectFilter && <div className="section-heading"><div><Eyebrow>SUBTOPICS · {topicFilter || subjectFilter}</Eyebrow><h2>Choose a learning resource</h2></div></div>}
-    {visibleResources.length ? <div className="grid two">{visibleResources.map(resourceCard)}</div> : <EmptyState title="No matching demo resources">Try another subject or clear the search filters.</EmptyState>}
-  </>;
+  const isIndependent = p.pathway === 'independent';
+  const heading = isIndependent
+    ? 'Independent learning space'
+    : 'Institution learning space';
 
-  if (p.screen === 'learning') return chosen ? <>
-    <button className="text-button" onClick={() => p.setScreen('catalogue')}>← Back to catalogue</button><Eyebrow>LEARNING RESOURCE · {chosen.level.toUpperCase()} · DEMO</Eyebrow><h1>{chosen.title}</h1><p className="muted">{chosen.description}</p><div className="hierarchy">{chosen.discipline} › {itemProgramme(chosen.programmeId)} › {chosen.level} › {chosen.subject} › {chosen.topic} › {chosen.subtopic}</div>
-    <Card className="lesson">
-      <div className="resource-topline"><span className="resource-type">{chosen.kind} · {chosen.duration}</span><DemoTag /></div>
-      <h2>{chosen.subtopic}</h2><p>This learning page is illustrative preview content. It is provided to demonstrate how a resource can be organised under the academic catalogue.</p>
-      <div className="learning-visuals">
-        <figure><img src={illustrations[chosen.visual ?? 'clinical'].src} alt={illustrations[chosen.visual ?? 'clinical'].alt} loading="lazy" decoding="async" width="720" height="420"/><figcaption>Illustrative preview only · not a clinical or medication reference.</figcaption></figure>
-        <figure><MediaImage asset={photoFor(chosen.visual)} sizes="(max-width: 700px) 100vw, 40vw"/><figcaption>Photo: {photoFor(chosen.visual).creator} · Pexels</figcaption></figure>
-      </div>
-      <h3>Learning focus</h3><ul><li>Review the key concepts for this subtopic.</li><li>Connect assessment findings to nursing priorities.</li><li>Summarise the main points in your own study notes.</li></ul>
-      <div className="callout">This sample is not an authoritative clinical reference. Reviewed educational content will be added in a later stage.</div>
-      <div className="button-row"><Button variant="primary" onClick={() => p.notify('Marked complete in this preview session only.')}>Mark as studied</Button><Button onClick={() => p.toggleBookmark(chosen.id)}>{p.bookmarks.includes(chosen.id) ? '★ Saved resource' : '☆ Save resource'}</Button></div>
-    </Card>
-  </> : <EmptyState title="Resource unavailable">Select a resource from the catalogue.</EmptyState>;
+  const availableProgrammes = programmes;
 
-  if (p.screen === 'saved') return <><Eyebrow>PERSONAL LIBRARY · DEMO</Eyebrow><h1>Saved Resources</h1><p className="muted">Bookmarks stay in this browser preview session only.</p>{p.bookmarks.length ? <div className="grid two">{resources.filter((r) => p.bookmarks.includes(r.id) && r.programmeId === p.programme).map(resourceCard)}</div> : <EmptyState title="No saved resources yet">Save a resource from your {programme.level} catalogue to find it here.</EmptyState>}</>;
+  const availableResources = useMemo(
+    () =>
+      resources.filter(
+        (resource) =>
+          resource.programmeId === p.programme &&
+          resource.status === 'Published'
+      ),
+    [p.programme]
+  );
 
-  if (p.screen === 'materials' || p.screen === 'workspace') return <><Eyebrow>PERSONAL WORKSPACE · DEMO ONLY</Eyebrow><h1>{p.screen === 'materials' ? 'My Study Materials' : 'Academic Workspace'}</h1><p className="muted">Private study space preview. Files are not uploaded, stored or sent anywhere.</p><div className="grid two"><Card><Eyebrow>LOCAL FILE PICKER</Eyebrow><h2>Add a study material</h2><p className="muted">Choose a file to display its name in this session. No file transfer occurs.</p><label className="field-label" htmlFor="demo-file">Choose a file</label><input id="demo-file" type="file" accept=".pdf,.doc,.docx,.ppt,.pptx" onChange={(e) => p.setFileName(e.target.files?.[0]?.name ?? '')} /><div className="callout">{p.fileName ? `${p.fileName} selected locally. Not uploaded.` : 'Demo only · Local selection, no upload or persistence.'}</div></Card><Card><Eyebrow>MY MATERIALS</Eyebrow><h2>Study notes</h2>{p.fileName ? <div className="list-row"><span>▤ {p.fileName}</span><DemoTag>LOCAL ONLY</DemoTag></div> : <EmptyState title="Your workspace is ready">No demo materials selected yet.</EmptyState>}<Button className="top-gap" onClick={() => p.notify('Study notes editor is not available in this preview.')}>Create a study note</Button></Card></div></>;
+  const subjects = subjectsByProgramme[p.programme] ?? [];
 
-  if (p.screen === 'activity') return <><Eyebrow>LEARNING ACTIVITY · SAMPLE DATA</Eyebrow><h1>Learning Activity & Progress</h1><p className="muted">Illustrative activity summaries. These are not saved learner records.</p><div className="stats"><Stat label="Topics explored" value="12" /><Stat label="Resources opened" value="24" /><Stat label="Study sessions" value="8" /></div><Card><h2>Recent activity</h2>{[['Today', 'Heart Failure: Nursing Care', 'Resource opened'], ['Yesterday', 'Fluid Balance Observation', 'Marked studied'], ['6 Nov', 'Medication Safety', 'Resource opened']].map((row) => <div className="activity-row" key={row[1]}><span className="activity-dot"/><div><b>{row[1]}</b><small>{row[0]} · {row[2]}</small></div><DemoTag /></div>)}</Card></>;
+  const filteredResources = useMemo(() => {
+    return availableResources.filter((resource) => {
+      const matchesSearch = [
+        resource.title,
+        resource.description,
+        resource.subject,
+        resource.topic,
+        resource.subtopic,
+      ]
+        .join(' ')
+        .toLowerCase()
+        .includes(search.toLowerCase());
 
-  return <><Eyebrow>ACCOUNT · DEMONSTRATION PROFILE</Eyebrow><h1>My Profile</h1><p className="muted">This profile is a static demonstration and has no account connection.</p><Card className="profile-card"><div className="avatar large">AL</div><div><h2>Alex Learner</h2><p className="muted">{pathLabel} · Demo account</p></div></Card><div className="grid two"><Card><h3>Learning pathway</h3><p><b>Programme:</b> {programme.name}</p><p><b>Academic level:</b> {programme.level}</p><p><b>Account type:</b> {pathLabel}</p></Card><Card><h3>Contact details</h3><p>alex.learner@example.test</p><Button onClick={() => p.notify('Profile editing is not connected in this demo.')}>Edit profile</Button></Card></div></>;
+      const matchesSubject =
+        selectedSubject === 'All' ||
+        resource.subject === selectedSubject;
+
+      const matchesLevel =
+        selectedLevel === 'All' ||
+        resource.level === selectedLevel;
+
+      return matchesSearch && matchesSubject && matchesLevel;
+    });
+  }, [availableResources, search, selectedSubject, selectedLevel]);
+
+  const savedResources = resources.filter(
+    (resource) =>
+      p.bookmarks.includes(resource.id) &&
+      resource.status === 'Published'
+  );
+
+  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0] ?? null;
+    setMaterialError('');
+
+    if (!file) {
+      setSelectedFile(null);
+      p.setFileName('');
+      return;
+    }
+
+    const allowedExtensions = /\.(pdf|doc|docx|ppt|pptx|txt)$/i;
+
+    if (!allowedExtensions.test(file.name)) {
+      setMaterialError(
+        'Choose a PDF, Word, PowerPoint or text document.'
+      );
+      event.target.value = '';
+      setSelectedFile(null);
+      p.setFileName('');
+      return;
+    }
+
+    if (file.size > 25 * 1024 * 1024) {
+      setMaterialError('The maximum file size is 25 MB.');
+      event.target.value = '';
+      setSelectedFile(null);
+      p.setFileName('');
+      return;
+    }
+
+    setSelectedFile(file);
+    p.setFileName(file.name);
+
+    if (!materialTitle.trim()) {
+      setMaterialTitle(file.name.replace(/\.[^/.]+$/, ''));
+    }
+  };
+
+  const addMaterial = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setMaterialError('');
+
+    if (!selectedFile) {
+      setMaterialError('Select a document first.');
+      return;
+    }
+
+    if (!materialTitle.trim()) {
+      setMaterialError('Enter a title for this material.');
+      return;
+    }
+
+    if (isUploading) return;
+
+    const file = selectedFile;
+    const title = materialTitle.trim();
+    const category = materialCategory;
+    const form = event.currentTarget;
+
+    setIsUploading(true);
+
+    try {
+      const savedMaterial = await uploadStudentMaterial(
+        file,
+        title,
+        category
+      );
+
+      setMaterials((current) => [
+        savedMaterial,
+        ...current.filter((item) => item.id !== savedMaterial.id),
+      ]);
+
+      setMaterialTitle('');
+      setMaterialCategory('Study notes');
+      setSelectedFile(null);
+      p.setFileName('');
+      form.reset();
+
+      p.notify(
+        'Your document has been securely saved to your study library and added to the knowledge processing queue.'
+      );
+    } catch (error) {
+      console.error('Student material upload failed:', error);
+
+      setMaterialError(
+        error instanceof Error
+          ? error.message
+          : 'The document could not be uploaded. Please try again.'
+      );
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const removeMaterial = async (material: StudentMaterial) => {
+    if (deletingMaterialId) return;
+
+    const confirmed = window.confirm(
+      `Are you sure you want to permanently delete "${material.title}"?`
+    );
+
+    if (!confirmed) return;
+
+    setDeletingMaterialId(material.id);
+    setMaterialError('');
+
+    try {
+      await deleteStudentMaterial(material);
+
+      setMaterials((current) =>
+        current.filter((item) => item.id !== material.id)
+      );
+
+      p.notify('Study material permanently deleted.');
+    } catch (error) {
+      console.error('Student material deletion failed:', error);
+
+      setMaterialError(
+        error instanceof Error
+          ? error.message
+          : 'The material could not be deleted. Please try again.'
+      );
+    } finally {
+      setDeletingMaterialId(null);
+    }
+  };
+
+  useEffect(() => {
+    if (p.screen !== 'materials') return;
+
+    let active = true;
+
+    const loadMaterials = async () => {
+      setIsLoadingMaterials(true);
+      setMaterialError('');
+
+      try {
+        const savedMaterials = await listStudentMaterials();
+
+        if (active) {
+          setMaterials(savedMaterials);
+        }
+      } catch (error) {
+        console.error('Could not load student materials:', error);
+
+        if (active) {
+          setMaterialError(
+            error instanceof Error
+              ? error.message
+              : 'Your study materials could not be loaded.'
+          );
+        }
+      } finally {
+        if (active) {
+          setIsLoadingMaterials(false);
+        }
+      }
+    };
+
+    void loadMaterials();
+
+    return () => {
+      active = false;
+    };
+  }, [p.screen]);
+
+  if (p.screen === 'overview') {
+    return (
+      <>
+        <Eyebrow>STUDENT LEARNING SPACE</Eyebrow>
+        <h1>Welcome to your learning space.</h1>
+        <p className="muted">
+          {heading}. Access your academic resources, study materials and
+          learning activities from one place.
+        </p>
+
+        <div className="grid two">
+          <Card>
+            <Eyebrow>ACADEMIC LEARNING</Eyebrow>
+            <h2>Nursing Catalogue</h2>
+            <p className="muted">
+              Browse the academic programmes and learning resources made
+              available to your account.
+            </p>
+            <button
+              className="button button-primary"
+              onClick={() => p.setScreen('catalogue')}
+            >
+              Open Nursing Catalogue
+            </button>
+          </Card>
+
+          <Card>
+            <Eyebrow>PERSONAL LIBRARY</Eyebrow>
+            <h2>Saved Resources</h2>
+            <p className="muted">
+              Access learning resources you have saved to your account.
+            </p>
+            <button
+              className="button"
+              onClick={() => p.setScreen('saved')}
+            >
+              Open Saved Resources
+            </button>
+          </Card>
+
+          <Card>
+            <Eyebrow>STUDY MATERIALS</Eyebrow>
+            <h2>My Study Materials</h2>
+            <p className="muted">
+              Organise your personal documents, notes and learning materials.
+            </p>
+            <button
+              className="button"
+              onClick={() => p.setScreen('materials')}
+            >
+              Open My Study Materials
+            </button>
+          </Card>
+
+          <Card>
+            <Eyebrow>ACADEMIC WORK</Eyebrow>
+            <h2>Academic Workspace</h2>
+            <p className="muted">
+              Manage your personal academic notes and study work.
+            </p>
+            <button
+              className="button"
+              onClick={() => p.setScreen('workspace')}
+            >
+              Open Academic Workspace
+            </button>
+          </Card>
+        </div>
+      </>
+    );
+  }
+
+  if (p.screen === 'catalogue') {
+    return (
+      <>
+        <Eyebrow>ACADEMIC LEARNING</Eyebrow>
+        <h1>Nursing Catalogue</h1>
+        <p className="muted">
+          Explore programmes, academic levels, subjects, units and
+          published learning resources available to your learning pathway.
+        </p>
+
+        <Card>
+          <Eyebrow>YOUR LEARNING PATHWAY</Eyebrow>
+          <h2>Select an academic programme</h2>
+
+          {availableProgrammes.length > 0 ? (
+            <div className="field">
+              <label className="field-label" htmlFor="catalogue-programme">
+                Programme
+              </label>
+              <select
+                id="catalogue-programme"
+                className="field-input"
+                value={p.programme}
+                onChange={(event) => {
+                  p.setProgramme(event.target.value as ProgrammeId);
+                  setSelectedSubject('All');
+                  setSelectedLevel('All');
+                }}
+              >
+                {availableProgrammes.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {item.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <EmptyState title="No programme available">
+              Programmes will appear here when they have been configured
+              and published for your learning pathway.
+            </EmptyState>
+          )}
+        </Card>
+
+        {availableProgrammes.length > 0 && (
+          <>
+            <Card>
+              <Eyebrow>CATALOGUE FILTERS</Eyebrow>
+              <h2>Find learning content</h2>
+
+              <label className="field-label" htmlFor="catalogue-search">
+                Search catalogue
+              </label>
+              <input
+                id="catalogue-search"
+                className="field-input"
+                type="search"
+                placeholder="Search titles, subjects, topics or units..."
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+
+              <label className="field-label" htmlFor="catalogue-subject">
+                Subject
+              </label>
+              <select
+                id="catalogue-subject"
+                className="field-input"
+                value={selectedSubject}
+                onChange={(event) =>
+                  setSelectedSubject(event.target.value)
+                }
+              >
+                <option value="All">All subjects</option>
+                {subjects.map((subject) => (
+                  <option key={subject} value={subject}>
+                    {subject}
+                  </option>
+                ))}
+              </select>
+
+              <label className="field-label" htmlFor="catalogue-level">
+                Academic level
+              </label>
+              <select
+                id="catalogue-level"
+                className="field-input"
+                value={selectedLevel}
+                onChange={(event) =>
+                  setSelectedLevel(event.target.value)
+                }
+              >
+                <option value="All">All levels</option>
+                {[...new Set(availableResources.map((item) => item.level))].map(
+                  (level) => (
+                    <option key={level} value={level}>
+                      {level}
+                    </option>
+                  )
+                )}
+              </select>
+            </Card>
+
+            <div className="section-heading">
+              <div>
+                <Eyebrow>PUBLISHED LEARNING MATERIALS</Eyebrow>
+                <h2>Available resources</h2>
+              </div>
+              <span>{filteredResources.length} resources</span>
+            </div>
+
+            {filteredResources.length > 0 ? (
+              <div className="grid two">
+                {filteredResources.map((resource) => (
+                  <Card key={resource.id}>
+                    <Eyebrow>{resource.kind}</Eyebrow>
+                    <h3>{resource.title}</h3>
+                    <p className="muted">{resource.description}</p>
+                    <p className="muted">
+                      {resource.subject} · {resource.topic}
+                    </p>
+                    <div className="button-row">
+                      <button
+                        className="button button-primary"
+                        onClick={() => p.openResource(resource.id)}
+                      >
+                        Open resource
+                      </button>
+                      <button
+                        className="button"
+                        onClick={() => p.toggleBookmark(resource.id)}
+                      >
+                        {p.bookmarks.includes(resource.id)
+                          ? 'Remove saved'
+                          : 'Save resource'}
+                      </button>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            ) : (
+              <EmptyState title="No published resources found">
+                There are currently no matching published resources for
+                this programme and your selected filters.
+              </EmptyState>
+            )}
+          </>
+        )}
+      </>
+    );
+  }
+
+  if (p.screen === 'learning') {
+    return (
+      <>
+        <button
+          className="text-button"
+          onClick={() => p.setScreen('catalogue')}
+        >
+          ← Back to Nursing Catalogue
+        </button>
+        <Eyebrow>LEARNING RESOURCE</Eyebrow>
+        <h1>Learning Resource</h1>
+        <EmptyState title="Resource not available">
+          This resource could not be loaded. Return to the Nursing Catalogue
+          and select an available resource.
+        </EmptyState>
+      </>
+    );
+  }
+
+  if (p.screen === 'saved') {
+    return (
+      <>
+        <Eyebrow>PERSONAL LIBRARY</Eyebrow>
+        <h1>Saved Resources</h1>
+        <p className="muted">
+          Resources you have bookmarked for later study.
+        </p>
+
+        {savedResources.length > 0 ? (
+          <div className="grid two">
+            {savedResources.map((resource) => (
+              <Card key={resource.id}>
+                <Eyebrow>{resource.kind}</Eyebrow>
+                <h2>{resource.title}</h2>
+                <p className="muted">{resource.description}</p>
+                <p className="muted">
+                  {resource.subject} · {resource.topic}
+                </p>
+                <div className="button-row">
+                  <button
+                    className="button button-primary"
+                    onClick={() => p.openResource(resource.id)}
+                  >
+                    Open resource
+                  </button>
+                  <button
+                    className="button"
+                    onClick={() => p.toggleBookmark(resource.id)}
+                  >
+                    Remove saved
+                  </button>
+                </div>
+              </Card>
+            ))}
+          </div>
+        ) : (
+          <Card>
+            <EmptyState title="No saved resources yet">
+              Open the Nursing Catalogue and select Save Resource on
+              materials you want to revisit.
+            </EmptyState>
+          </Card>
+        )}
+      </>
+    );
+  }
+
+  if (p.screen === 'materials') {
+    return (
+      <>
+        <Eyebrow>PERSONAL STUDY LIBRARY</Eyebrow>
+        <h1>My Study Materials</h1>
+        <p className="muted">
+          Upload your study documents into one organised library.
+          Nightingale’s Hub automatically saves your documents and adds
+          them to the knowledge-processing queue.
+        </p>
+
+        <Card>
+          <Eyebrow>ADD A DOCUMENT</Eyebrow>
+          <h2>Add to your study library</h2>
+
+          <form onSubmit={addMaterial}>
+            <label className="field-label" htmlFor="material-title">
+              Material title
+            </label>
+            <input
+              id="material-title"
+              className="field-input"
+              value={materialTitle}
+              onChange={(event) =>
+                setMaterialTitle(event.target.value)
+              }
+              placeholder="e.g. Fundamentals of Nursing notes"
+              required
+            />
+
+            <label className="field-label" htmlFor="material-category">
+              Material category
+            </label>
+            <select
+              id="material-category"
+              className="field-input"
+              value={materialCategory}
+              onChange={(event) =>
+                setMaterialCategory(event.target.value)
+              }
+            >
+              <option>Study notes</option>
+              <option>Lecture notes</option>
+              <option>Revision materials</option>
+              <option>Past examination papers</option>
+              <option>Research paper</option>
+              <option>Clinical learning material</option>
+              <option>Other learning document</option>
+            </select>
+
+            <label className="field-label" htmlFor="material-file">
+              Select document
+            </label>
+            <input
+              id="material-file"
+              className="field-input"
+              type="file"
+              accept=".pdf,.doc,.docx,.ppt,.pptx,.txt"
+              onChange={handleFileChange}
+            />
+
+            <p className="identity-small">
+              Accepted formats: PDF, DOC, DOCX, PPT, PPTX and TXT.
+              Maximum file size: 25 MB.
+            </p>
+
+            {p.fileName && (
+              <div className="callout">
+                Selected file: <strong>{p.fileName}</strong>
+              </div>
+            )}
+
+            <div className="callout">
+              <strong>Automatic knowledge organisation</strong>
+              <p>
+                Uploaded documents are stored in your personal study
+                library and automatically entered into the platform's
+                knowledge-processing queue.
+              </p>
+              <p>
+                Extracted educational information can support services
+                such as the Nursing Catalogue, AI Nursing Tutor and
+                Assignment Research once processing is connected.
+              </p>
+              <p>
+                Patient records, identifiable personal information,
+                restricted institutional documents and material that
+                cannot legally be processed or reused must be protected
+                or excluded. The original document is not automatically
+                published or redistributed.
+              </p>
+            </div>
+
+            {materialError && (
+              <div className="identity-error" role="alert">
+                {materialError}
+              </div>
+            )}
+
+            <button
+              className="button button-primary"
+              type="submit"
+              disabled={isUploading}
+            >
+              {isUploading
+                ? 'Uploading and saving...'
+                : 'Add to My Study Library'}
+            </button>
+          </form>
+        </Card>
+
+        <div className="section-heading">
+          <div>
+            <Eyebrow>YOUR DOCUMENTS</Eyebrow>
+            <h2>My materials</h2>
+          </div>
+          <span>{materials.length} materials</span>
+        </div>
+
+        {isLoadingMaterials ? (
+          <Card>
+            <p className="muted">
+              Loading your saved study materials...
+            </p>
+          </Card>
+        ) : materials.length > 0 ? (
+          materials.map((material) => (
+            <Card key={material.id}>
+              <div className="section-heading">
+                <div>
+                  <h2>{material.title}</h2>
+                  <p className="muted">
+                    {material.category} · {material.fileName}
+                  </p>
+                </div>
+
+                <span className="status-chip">
+                  {material.processingStatus === 'pending'
+                    ? 'Awaiting processing'
+                    : material.processingStatus === 'processing'
+                      ? 'Processing'
+                      : material.processingStatus === 'completed'
+                        ? 'Processed'
+                        : material.processingStatus === 'needs_review'
+                          ? 'Needs review'
+                          : 'Processing failed'}
+                </span>
+              </div>
+
+              <p className="identity-small">
+                Added {new Date(material.addedAt).toLocaleString()}
+              </p>
+
+              <p className="identity-small">
+                File size:{' '}
+                {(material.fileSize / (1024 * 1024)).toFixed(2)} MB
+              </p>
+
+              <button
+                className="button"
+                disabled={deletingMaterialId === material.id}
+                onClick={() => void removeMaterial(material)}
+              >
+                {deletingMaterialId === material.id
+                  ? 'Deleting...'
+                  : 'Delete material'}
+              </button>
+            </Card>
+          ))
+        ) : (
+          <Card>
+            <EmptyState title="No study materials added">
+              Documents you upload to your study library will appear here.
+            </EmptyState>
+          </Card>
+        )}
+
+        {materialError && (
+          <div className="identity-error" role="alert">
+            {materialError}
+          </div>
+        )}
+
+        <p className="identity-small">
+          Your documents are stored in your private study library.
+          Each successfully saved document automatically enters the
+          knowledge-processing queue. Its processing status is displayed
+          above.
+        </p>
+      </>
+    );
+  }
+
+  if (p.screen === 'workspace') {
+    return (
+      <>
+        <Eyebrow>PERSONAL ACADEMIC SPACE</Eyebrow>
+        <h1>Academic Workspace</h1>
+        <p className="muted">
+          Organise your academic notes and personal study work.
+        </p>
+        <Card>
+          <h2>Study notes</h2>
+          <EmptyState title="Open your Academic Workspace">
+            Your private notes and academic work are managed in the
+            Academic Workspace.
+          </EmptyState>
+          <button
+            className="button button-primary"
+            onClick={() => p.setScreen('workspace')}
+          >
+            Open workspace
+          </button>
+        </Card>
+      </>
+    );
+  }
+
+  if (p.screen === 'activity') {
+    return (
+      <>
+        <Eyebrow>LEARNING RECORDS</Eyebrow>
+        <h1>Learning Activity &amp; Progress</h1>
+        <p className="muted">
+          Review your learning activity and academic progress.
+        </p>
+        <div className="grid two">
+          <Card>
+            <h2>Learning activity</h2>
+            <EmptyState title="Activity records will appear here">
+              Resource views, study sessions and completed learning
+              activities will be recorded here when activity tracking
+              is connected.
+            </EmptyState>
+          </Card>
+          <Card>
+            <h2>Learning progress</h2>
+            <EmptyState title="Progress records will appear here">
+              Your progress will be calculated from recorded learning
+              activities and assessments.
+            </EmptyState>
+          </Card>
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <>
+      <Eyebrow>STUDENT ACCOUNT</Eyebrow>
+      <h1>My Profile</h1>
+      <p className="muted">
+        Your account information and academic details.
+      </p>
+      <Card>
+        <EmptyState title="Profile information">
+          Your authenticated account details and academic enrolment
+          are managed through your student account.
+        </EmptyState>
+      </Card>
+    </>
+  );
 }
-
-function itemProgramme(id: ProgrammeId) { return id === 'bscn' ? 'BScN' : 'Diploma in Nursing'; }
-function Stat({ label, value }: { label: string; value: string }) { return <div className="stat"><small>{label}</small><strong>{value}</strong><DemoTag>DEMO</DemoTag></div>; }
