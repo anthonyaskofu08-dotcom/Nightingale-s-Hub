@@ -10,3 +10,6 @@ dist/
 # Local editor and operating-system files
 .DS_Store
 Thumbs.db
+/next/*.zip
+/next/apply-shorts-ui-patch.py
+/next/supabase/.temp/

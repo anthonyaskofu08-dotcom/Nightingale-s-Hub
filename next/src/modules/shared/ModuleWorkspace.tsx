@@ -1,9 +1,10 @@
-﻿
+
 import { useState } from 'react';
 import AssignmentWorkspace from './AssignmentWorkspace';
 import KnowledgeEngineReviewWorkspace from './KnowledgeEngineWorkspace';
 import StudentMaterialsWorkspace from '../student/StudentMaterialsWorkspace';
-import type { ScreenId } from '../../data/models';
+import ShortsWorkspace from './ShortsWorkspace';
+import type { Portal, ScreenId } from '../../data/models';
 import { Button, Card, EmptyState, Eyebrow } from '../../components/ui/Primitives';
 import '../../styles/module-workspace.css';
 
@@ -506,11 +507,21 @@ export function hasModuleWorkspace(screen: ScreenId) {
 
 export default function ModuleWorkspace({
   screen,
+  portal,
   onNavigate,
 }: {
   screen: ScreenId;
+  portal: Portal;
   onNavigate: (screen: ScreenId) => void;
 }) {
+  if (screen === 'shorts') {
+    return <ShortsWorkspace role={portal === 'lecturer' ? 'lecturer' : 'student'} />;
+  }
+
+  if (screen === 'shorts-admin') {
+    return <ShortsWorkspace role="global_admin" />;
+  }
+
   if (screen === 'research') {
     return <AssignmentWorkspace role="student" />;
   }
@@ -531,7 +542,6 @@ export default function ModuleWorkspace({
     'notifications',
     'subscription',
     'publications',
-    'shorts',
   ];
 
   if (studentScreens.includes(screen)) {

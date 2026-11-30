@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Sidebar } from '../components/Sidebar';
 import { Topbar } from '../components/Topbar';
 import { HeroCarousel } from '../components/ui/HeroCarousel';
@@ -76,7 +76,7 @@ const labels: Record<ScreenId, string> = {
   exams: 'Examination Centre', research: 'Assignment Research Centre', 'case-studies': 'Clinical Case Studies', pharmacology: 'Pharmacology Centre', 'anatomy-lab': 'Anatomy and Physiology Lab', 'ai-tutor': 'AI Nursing Tutor', progress: 'Student Progress Centre', notifications: 'Notifications', subscription: 'Subscription and Access', publications: 'Nightingale Publications', shorts: 'Nightingale Shorts',
   'question-bank': 'Question Bank Management', 'assessment-prep': 'Examination Preparation', 'assignment-support': 'Assignment Support', 'teaching-history': 'Teaching Activity History',
   'academic-years': 'Academic Years', intakes: 'Intakes and Cohorts', 'institution-subscription': 'Institution Subscription', 'institution-analytics': 'Institution Analytics', announcements: 'Institution Announcements',
-  users: 'Platform User Management', institutions: 'Institution Management', 'library-admin': 'Global Academic Library', 'knowledge-engine': 'Knowledge Engine', 'resource-review': 'Resource Approval Queue', moderation: 'Content Moderation', 'publications-admin': 'Nightingale Publications Administration', 'shorts-admin': 'Nightingale Shorts Administration', 'platform-analytics': 'Platform Analytics', 'audit-log': 'Audit Log', 'announcements-admin': 'Platform Announcements', support: 'Support and Exceptional Cases', settings: 'System Configuration', 'system-activity': 'Administrator Activity History',
+  'content-management': 'Platform Content Management', users: 'Platform User Management', institutions: 'Institution Management', 'library-admin': 'Global Academic Library', 'knowledge-engine': 'Knowledge Engine', 'resource-review': 'Resource Approval Queue', moderation: 'Content Moderation', 'publications-admin': 'Nightingale Publications Administration', 'shorts-admin': 'Nightingale Shorts Administration', 'platform-analytics': 'Platform Analytics', 'audit-log': 'Audit Log', 'announcements-admin': 'Platform Announcements', support: 'Support and Exceptional Cases', settings: 'System Configuration', 'system-activity': 'Administrator Activity History',
 };
 
 function DemoApp({ authenticated = false, displayName, onLogout, initialPortal, initialPathway }: { authenticated?: boolean; displayName?: string; onLogout: () => void; initialPortal: Portal; initialPathway: StudentPathway }) {
@@ -134,7 +134,7 @@ function DemoApp({ authenticated = false, displayName, onLogout, initialPortal, 
       <div className="content">
 
         {screen === 'overview' && <HeroCarousel />}
-        {hasModuleWorkspace(screen) && <ModuleWorkspace screen={screen} onNavigate={navigate}/>}
+        {hasModuleWorkspace(screen) && <ModuleWorkspace screen={screen} portal={portal} onNavigate={navigate}/>}
         {!hasModuleWorkspace(screen) && portal === 'student' && authenticated && ['overview','workspace','profile','activity'].includes(screen) && <StudentAccountScreens screen={screen} pathway={pathway} displayName={displayName ?? 'Student'} notify={notify}/>}
         {!hasModuleWorkspace(screen) && portal === 'student' && (!authenticated || !['overview','workspace','profile','activity'].includes(screen)) && <StudentScreens screen={screen} programme={programme} pathway={pathway} bookmarks={bookmarks} selected={selected} setProgramme={setProgramme} setScreen={navigate} openResource={(id) => { setSelected(id); navigate('learning'); }} toggleBookmark={toggleBookmark} notify={notify} fileName={fileName} setFileName={setFileName}/>}
         {!hasModuleWorkspace(screen) && portal === 'lecturer' && (!authenticated || !['overview','subjects','students-activity','profile','resources','upload'].includes(screen)) && <LecturerScreens screen={screen} notify={notify} fileName={fileName} setFileName={setFileName}/>}

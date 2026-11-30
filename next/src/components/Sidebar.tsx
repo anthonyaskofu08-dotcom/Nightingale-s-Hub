@@ -1,4 +1,4 @@
-
+﻿
 import type { Portal, ScreenId } from '../data/models';
 
 type Props = {
@@ -48,6 +48,7 @@ export const navigation: Record<
       ['question-bank', 'Question Banks'],
       ['assessment-prep', 'Examination Preparation'],
       ['assignment-support', 'Assignment Support'],
+      ['shorts', 'Nightingale Shorts'],
       ['students-activity', 'Student Activity'],
       ['teaching-history', 'Activity History'],
       ['notifications', 'Notifications'],
@@ -83,12 +84,8 @@ export const navigation: Record<
       ['institutions', 'Institutions'],
       ['registrations', 'Institution Review'],
       ['catalogue-admin', 'Academic Catalogue'],
-      ['library-admin', 'Global Academic Library'],
+      ['content-management', 'Content Management'],
       ['knowledge-engine', 'Knowledge Engine'],
-      ['resource-review', 'Resource Approval'],
-      ['moderation', 'Content Moderation'],
-      ['publications-admin', 'Nightingale Publications'],
-      ['shorts-admin', 'Nightingale Shorts'],
       ['platform-analytics', 'Platform Analytics'],
       ['audit-log', 'Audit Log'],
       ['system-activity', 'Administrator Activity'],
@@ -172,7 +169,7 @@ export function Sidebar({
       >
         <div className="brand">
           <div className="logo" aria-hidden="true">
-            ✚
+            âœš
           </div>
 
           <div className="brand-copy">
@@ -186,7 +183,7 @@ export function Sidebar({
             aria-label="Close navigation"
             onClick={onClose}
           >
-            ×
+            Ã—
           </button>
         </div>
 
@@ -245,23 +242,24 @@ export function Sidebar({
 
 function iconFor(id: ScreenId) {
   const icons: Partial<Record<ScreenId, string>> = {
-    overview: '⌂',
-    catalogue: '▤',
-    saved: '☆',
-    materials: '▧',
-    workspace: '▦',
-    activity: '◷',
-    profile: '◉',
-    subjects: '▧',
-    resources: '▤',
-    upload: '↑',
-    'students-activity': '◷',
-    programmes: '▦',
-    students: '♙',
-    lecturers: '♧',
-    codes: '⌑',
-    academics: '▧',
+    overview: 'âŒ‚',
+    catalogue: 'â–¤',
+    saved: 'â˜†',
+    materials: 'â–§',
+    workspace: 'â–¦',
+    activity: 'â—·',
+    profile: 'â—‰',
+    subjects: 'â–§',
+    resources: 'â–¤',
+    upload: 'â†‘',
+    'students-activity': 'â—·',
+    programmes: 'â–¦',
+    students: 'â™™',
+    lecturers: 'â™§',
+    codes: 'âŒ‘',
+    academics: 'â–§',
   };
 
-  return icons[id] ?? '•';
+  return icons[id] ?? 'â€¢';
 }
+
