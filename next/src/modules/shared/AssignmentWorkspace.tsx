@@ -130,6 +130,11 @@ export default function AssignmentWorkspace({ role }: AssignmentWorkspaceProps) 
   }
 
   useEffect(() => {
+    setSelectedAssignment(null);
+    setSelectedSubmission(null);
+    setSubmissions([]);
+    setMessage('');
+    setError('');
     void loadAssignments();
     // role selects which portal data is loaded.
     // eslint-disable-next-line react-hooks/exhaustive-deps

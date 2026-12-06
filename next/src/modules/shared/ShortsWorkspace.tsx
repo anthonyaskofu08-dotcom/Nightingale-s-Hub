@@ -1,9 +1,8 @@
-﻿
+
 import {
   useEffect,
   useMemo,
   useState,
-  type CSSProperties,
   type FormEvent,
 } from 'react';
 
@@ -70,25 +69,6 @@ const MODERATION_STATUSES: ShortsModerationStatus[] = [
   'rejected',
   'failed',
 ];
-
-const inputStyle: CSSProperties = {
-  width: '100%',
-  padding: '11px 12px',
-  border: '1px solid var(--border, #d8e2ea)',
-  borderRadius: 9,
-  background: 'var(--surface, #fff)',
-  color: 'var(--text, #17324a)',
-  font: 'inherit',
-  boxSizing: 'border-box',
-  marginTop: 6,
-};
-
-const labelStyle: CSSProperties = {
-  display: 'block',
-  marginBottom: 12,
-  fontSize: 13,
-  fontWeight: 650,
-};
 
 function formatDuration(seconds: number) {
   const minutes = Math.floor(seconds / 60);
@@ -539,7 +519,7 @@ export default function ShortsWorkspace({ role }: Props) {
   }
 
   return (
-    <>
+    <div className="shorts-workspace">
       <Eyebrow>
         {isAdmin
           ? 'PLATFORM-WIDE VIDEO GOVERNANCE'
@@ -550,30 +530,18 @@ export default function ShortsWorkspace({ role }: Props) {
 
       <p className="muted">
         {isAdmin
-          ? 'View every upload, identify its contributor, review moderation outcomes, and manage videos across the platform.'
-          : 'Watch and share short educational videos across nursing and healthcare subjects.'}
+          ? 'Review platform uploads and moderation.'
+          : 'Watch short nursing and healthcare videos.'}
       </p>
 
       {error && (
-        <div
-          className="identity-error"
-          role="alert"
-          style={{ marginBottom: 14 }}
-        >
+        <div className="identity-error" role="alert">
           {error}
         </div>
       )}
 
       {message && (
-        <div
-          className="module-status"
-          role="status"
-          style={{
-            padding: 14,
-            borderRadius: 10,
-            marginBottom: 14,
-          }}
-        >
+        <div className="identity-success" role="status">
           {message}
         </div>
       )}
@@ -589,10 +557,9 @@ export default function ShortsWorkspace({ role }: Props) {
           </p>
 
           <form onSubmit={(event) => void handleEdit(event)}>
-            <label style={labelStyle}>
+            <label className="field-label">
               Video title
               <input
-                style={inputStyle}
                 value={editForm.title}
                 onChange={(event) =>
                   setEditForm((current) => ({
@@ -605,10 +572,9 @@ export default function ShortsWorkspace({ role }: Props) {
               />
             </label>
 
-            <label style={labelStyle}>
+            <label className="field-label">
               Description
               <textarea
-                style={inputStyle}
                 rows={3}
                 value={editForm.description}
                 onChange={(event) =>
@@ -621,10 +587,9 @@ export default function ShortsWorkspace({ role }: Props) {
               />
             </label>
 
-            <label style={labelStyle}>
+            <label className="field-label">
               Healthcare subject
               <select
-                style={inputStyle}
                 value={editForm.category}
                 onChange={(event) =>
                   setEditForm((current) => ({
@@ -640,10 +605,9 @@ export default function ShortsWorkspace({ role }: Props) {
             </label>
 
             <div className="grid two">
-              <label style={labelStyle}>
+              <label className="field-label">
                 Programme
                 <input
-                  style={inputStyle}
                   value={editForm.programme}
                   onChange={(event) =>
                     setEditForm((current) => ({
@@ -654,10 +618,9 @@ export default function ShortsWorkspace({ role }: Props) {
                 />
               </label>
 
-              <label style={labelStyle}>
+              <label className="field-label">
                 Unit
                 <input
-                  style={inputStyle}
                   value={editForm.unit}
                   onChange={(event) =>
                     setEditForm((current) => ({
@@ -669,10 +632,9 @@ export default function ShortsWorkspace({ role }: Props) {
               </label>
             </div>
 
-            <label style={labelStyle}>
+            <label className="field-label">
               Topic
               <input
-                style={inputStyle}
                 value={editForm.topic}
                 onChange={(event) =>
                   setEditForm((current) => ({
@@ -700,106 +662,7 @@ export default function ShortsWorkspace({ role }: Props) {
         </Card>
       )}
 
-      <Card>
-        <Eyebrow>CONTRIBUTE A VIDEO</Eyebrow>
-        <h2>Upload a healthcare learning video</h2>
-
-        <p className="muted">
-          Registered users can upload videos between 30 seconds and 5 minutes,
-          up to 100 MB. The system analyses the video itself, including spoken
-          audio and visible content. Clearly medical videos are published
-          automatically; unrelated, uncertain or unsafe videos are flagged and
-          withheld from the public feed.
-        </p>
-
-        <form onSubmit={(event) => void handleUpload(event)}>
-          <label style={labelStyle}>
-            Video file
-            <input
-              id="shorts-video-file"
-              type="file"
-              accept="video/mp4,video/webm,video/quicktime"
-              onChange={(event) =>
-                setFile(event.target.files?.[0] ?? null)
-              }
-              style={{ ...inputStyle, padding: 8 }}
-              required
-            />
-          </label>
-
-          <label style={labelStyle}>
-            Video title
-            <input
-              style={inputStyle}
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              maxLength={140}
-              required
-            />
-          </label>
-
-          <label style={labelStyle}>
-            Description
-            <textarea
-              style={inputStyle}
-              rows={3}
-              value={description}
-              onChange={(event) => setDescription(event.target.value)}
-              maxLength={2000}
-            />
-          </label>
-
-          <label style={labelStyle}>
-            Healthcare subject
-            <select
-              style={inputStyle}
-              value={uploadCategory}
-              onChange={(event) => setUploadCategory(event.target.value)}
-            >
-              {CATEGORIES.map((value) => (
-                <option key={value}>{value}</option>
-              ))}
-            </select>
-          </label>
-
-          <div className="grid two">
-            <label style={labelStyle}>
-              Programme (optional)
-              <input
-                style={inputStyle}
-                value={programme}
-                onChange={(event) => setProgramme(event.target.value)}
-                placeholder="e.g. Diploma in Nursing"
-              />
-            </label>
-
-            <label style={labelStyle}>
-              Unit (optional)
-              <input
-                style={inputStyle}
-                value={unit}
-                onChange={(event) => setUnit(event.target.value)}
-                placeholder="e.g. Infection prevention"
-              />
-            </label>
-          </div>
-
-          <label style={labelStyle}>
-            Topic (optional)
-            <input
-              style={inputStyle}
-              value={topic}
-              onChange={(event) => setTopic(event.target.value)}
-            />
-          </label>
-
-          <Button type="submit" variant="primary" disabled={busy}>
-            {busy ? 'Uploading and screening...' : 'Upload video'}
-          </Button>
-        </form>
-      </Card>
-
-      <Card>
+      <Card className="shorts-library">
         <div className="section-heading">
           <div>
             <Eyebrow>{isAdmin ? 'ALL SUBMISSIONS' : 'VIDEO LIBRARY'}</Eyebrow>
@@ -807,11 +670,11 @@ export default function ShortsWorkspace({ role }: Props) {
           </div>
 
           <span className="muted">
-            {visible.length} matching videos
+            {visible.length} matching {visible.length === 1 ? 'video' : 'videos'}
           </span>
         </div>
 
-        <div className="button-row" style={{ marginBottom: 14 }}>
+        <div className="button-row shorts-tabs">
           {isAdmin ? (
             <Button
               variant={tab === 'all' ? 'primary' : 'secondary'}
@@ -846,10 +709,9 @@ export default function ShortsWorkspace({ role }: Props) {
         </div>
 
         <div className="grid two">
-          <label style={labelStyle}>
+          <label className="field-label">
             Subject
             <select
-              style={inputStyle}
               value={category}
               onChange={(event) => setCategory(event.target.value)}
             >
@@ -860,10 +722,9 @@ export default function ShortsWorkspace({ role }: Props) {
             </select>
           </label>
 
-          <label style={labelStyle}>
+          <label className="field-label">
             Programme
             <select
-              style={inputStyle}
               value={programmeFilter}
               onChange={(event) => setProgrammeFilter(event.target.value)}
             >
@@ -874,10 +735,9 @@ export default function ShortsWorkspace({ role }: Props) {
             </select>
           </label>
 
-          <label style={labelStyle}>
+          <label className="field-label">
             Unit
             <select
-              style={inputStyle}
               value={unitFilter}
               onChange={(event) => setUnitFilter(event.target.value)}
             >
@@ -888,10 +748,9 @@ export default function ShortsWorkspace({ role }: Props) {
             </select>
           </label>
 
-          <label style={labelStyle}>
+          <label className="field-label">
             Topic
             <select
-              style={inputStyle}
               value={topicFilter}
               onChange={(event) => setTopicFilter(event.target.value)}
             >
@@ -903,10 +762,9 @@ export default function ShortsWorkspace({ role }: Props) {
           </label>
 
           {isAdmin && (
-            <label style={labelStyle}>
+            <label className="field-label">
               Moderation status
               <select
-                style={inputStyle}
                 value={statusFilter}
                 onChange={(event) => setStatusFilter(event.target.value)}
               >
@@ -920,10 +778,9 @@ export default function ShortsWorkspace({ role }: Props) {
             </label>
           )}
 
-          <label style={labelStyle}>
+          <label className="field-label">
             Search
             <input
-              style={inputStyle}
               type="search"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
@@ -974,46 +831,23 @@ export default function ShortsWorkspace({ role }: Props) {
               <Card key={item.id}>
                 {item.playbackUrl ? (
                   <video
+                    className="shorts-video"
                     src={item.playbackUrl}
                     controls
                     playsInline
                     preload="metadata"
-                    style={{
-                      width: '100%',
-                      borderRadius: 12,
-                      background: '#0b1723',
-                      aspectRatio: '16 / 9',
-                      maxHeight: 360,
-                    }}
                   />
                 ) : (
-                  <div
-                    style={{
-                      aspectRatio: '16 / 9',
-                      display: 'grid',
-                      placeItems: 'center',
-                      background: '#edf3f6',
-                      borderRadius: 12,
-                      color: '#526b7f',
-                    }}
-                  >
+                  <div className="shorts-video-fallback">
                     Video preview unavailable
                   </div>
                 )}
 
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: 10,
-                    marginTop: 12,
-                  }}
-                >
+                <div className="shorts-meta-row">
                   <Status value={item.moderationStatus} />
 
-                  <span className="muted" style={{ fontSize: 12 }}>
-                    {formatDuration(item.durationSeconds)} Â· {formatSize(item.fileSize)}
+                  <span className="muted shorts-meta">
+                    {formatDuration(item.durationSeconds)} · {formatSize(item.fileSize)}
                   </span>
                 </div>
 
@@ -1021,23 +855,15 @@ export default function ShortsWorkspace({ role }: Props) {
 
                 <p className="muted">{item.description}</p>
 
-                <p style={{ fontSize: 12, color: '#526b7f' }}>
+                <p className="shorts-meta">
                   {item.category}
-                  {item.programme ? ` Â· ${item.programme}` : ''}
-                  {item.unit ? ` Â· ${item.unit}` : ''}
-                  {item.topic ? ` Â· ${item.topic}` : ''}
+                  {item.programme ? ` · ${item.programme}` : ''}
+                  {item.unit ? ` · ${item.unit}` : ''}
+                  {item.topic ? ` · ${item.topic}` : ''}
                 </p>
 
                 {isAdmin && (
-                  <div
-                    style={{
-                      fontSize: 12,
-                      padding: 10,
-                      background: '#f4f7f9',
-                      borderRadius: 8,
-                      marginBottom: 10,
-                    }}
-                  >
+                  <div className="shorts-admin-meta">
                     <b>Contributor:</b>{' '}
                     {item.uploaderDisplayName ?? item.ownerId}
                     <br />
@@ -1060,20 +886,10 @@ export default function ShortsWorkspace({ role }: Props) {
                 )}
 
                 {item.transcript && (
-                  <details style={{ margin: '8px 0' }}>
-                    <summary
-                      style={{
-                        cursor: 'pointer',
-                        fontSize: 13,
-                      }}
-                    >
-                      View transcript
-                    </summary>
+                  <details className="shorts-transcript">
+                    <summary>View transcript</summary>
 
-                    <p
-                      className="muted"
-                      style={{ whiteSpace: 'pre-wrap' }}
-                    >
+                    <p className="muted workspace-note">
                       {item.transcript}
                     </p>
                   </details>
@@ -1127,10 +943,100 @@ export default function ShortsWorkspace({ role }: Props) {
         </div>
       )}
 
-      <p className="muted" style={{ fontSize: 12, marginTop: 18 }}>
+      <Card className="shorts-upload">
+        <Eyebrow>CONTRIBUTE A VIDEO</Eyebrow>
+        <h2>Upload a healthcare learning video</h2>
+
+        <p className="muted">
+          Videos must be 30 seconds to 5 minutes and under 100 MB. Automated
+          medical relevance and safety screening runs after upload. Videos that
+          need review remain private.
+        </p>
+
+        <form onSubmit={(event) => void handleUpload(event)}>
+          <label className="field-label">
+            Video file
+            <input
+              id="shorts-video-file"
+              type="file"
+              accept="video/mp4,video/webm,video/quicktime"
+              onChange={(event) =>
+                setFile(event.target.files?.[0] ?? null)
+              }
+              required
+            />
+          </label>
+
+          <label className="field-label">
+            Video title
+            <input
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              maxLength={140}
+              required
+            />
+          </label>
+
+          <label className="field-label">
+            Description
+            <textarea
+              rows={3}
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              maxLength={2000}
+            />
+          </label>
+
+          <label className="field-label">
+            Healthcare subject
+            <select
+              value={uploadCategory}
+              onChange={(event) => setUploadCategory(event.target.value)}
+            >
+              {CATEGORIES.map((value) => (
+                <option key={value}>{value}</option>
+              ))}
+            </select>
+          </label>
+
+          <div className="grid two">
+            <label className="field-label">
+              Programme (optional)
+              <input
+                value={programme}
+                onChange={(event) => setProgramme(event.target.value)}
+                placeholder="e.g. Diploma in Nursing"
+              />
+            </label>
+
+            <label className="field-label">
+              Unit (optional)
+              <input
+                value={unit}
+                onChange={(event) => setUnit(event.target.value)}
+                placeholder="e.g. Infection prevention"
+              />
+            </label>
+          </div>
+
+          <label className="field-label">
+            Topic (optional)
+            <input
+              value={topic}
+              onChange={(event) => setTopic(event.target.value)}
+            />
+          </label>
+
+          <Button type="submit" variant="primary" disabled={busy}>
+            {busy ? 'Uploading and screening...' : 'Upload video'}
+          </Button>
+        </form>
+      </Card>
+
+      <p className="muted shorts-footer-note">
         Nightingale Shorts does not use likes, comments or watch-history tracking.
       </p>
-    </>
+    </div>
   );
 }
 

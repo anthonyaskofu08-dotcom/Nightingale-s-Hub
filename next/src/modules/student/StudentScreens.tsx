@@ -284,7 +284,7 @@ export default function StudentScreens(p: Props) {
               available to your account.
             </p>
             <button
-              className="button button-primary"
+              className="button primary"
               onClick={() => p.setScreen('catalogue')}
             >
               Open Nursing Catalogue
@@ -460,7 +460,7 @@ export default function StudentScreens(p: Props) {
                     </p>
                     <div className="button-row">
                       <button
-                        className="button button-primary"
+                        className="button primary"
                         onClick={() => p.openResource(resource.id)}
                       >
                         Open resource
@@ -496,7 +496,7 @@ export default function StudentScreens(p: Props) {
           className="text-button"
           onClick={() => p.setScreen('catalogue')}
         >
-          ← Back to Nursing Catalogue
+          Back to Nursing Catalogue
         </button>
         <Eyebrow>LEARNING RESOURCE</Eyebrow>
         <h1>Learning Resource</h1>
@@ -529,7 +529,7 @@ export default function StudentScreens(p: Props) {
                 </p>
                 <div className="button-row">
                   <button
-                    className="button button-primary"
+                    className="button primary"
                     onClick={() => p.openResource(resource.id)}
                   >
                     Open resource
@@ -656,7 +656,7 @@ export default function StudentScreens(p: Props) {
             )}
 
             <button
-              className="button button-primary"
+              className="button primary"
               type="submit"
               disabled={isUploading}
             >
@@ -764,7 +764,7 @@ export default function StudentScreens(p: Props) {
             Academic Workspace.
           </EmptyState>
           <button
-            className="button button-primary"
+            className="button primary top-gap"
             onClick={() => p.setScreen('workspace')}
           >
             Open workspace

@@ -9,5 +9,5 @@ export function Button({ children, variant = 'secondary', ...props }: React.Butt
   return <button {...props} className={`button ${variant} ${props.className ?? ''}`}>{children}</button>;
 }
 export function EmptyState({ title, children }: { title: string; children: ReactNode }) {
-  return <div className="empty-state"><span className="empty-icon" aria-hidden="true">◇</span><h3>{title}</h3><p>{children}</p></div>;
+  return <div className="empty-state"><h3>{title}</h3><p>{children}</p></div>;
 }

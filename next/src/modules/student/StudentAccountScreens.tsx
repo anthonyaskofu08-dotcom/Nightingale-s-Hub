@@ -1,15 +1,14 @@
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FormEvent, ChangeEvent } from 'react';
 import type { ScreenId, StudentPathway } from '../../data/models';
 import { Button, Card, Eyebrow } from '../../components/ui/Primitives';
-
-type Note = {
-  id: string;
-  title: string;
-  content: string;
-  updatedAt: string;
-};
+import {
+  createStudentWorkspaceNote,
+  deleteStudentWorkspaceNote,
+  listStudentWorkspaceNotes,
+  type StudentWorkspaceNote,
+} from '../../services/supabase/studentWorkspace';
 
 export default function StudentAccountScreens({
   screen,
@@ -23,10 +22,30 @@ export default function StudentAccountScreens({
   notify: (message: string) => void;
 }) {
   const [profileName, setProfileName] = useState(displayName);
-  const [notes, setNotes] = useState<Note[]>([]);
+  const [notes, setNotes] = useState<StudentWorkspaceNote[]>([]);
+  const [loadingNotes, setLoadingNotes] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+
+  useEffect(() => {
+    setProfileName(displayName);
+  }, [displayName]);
+
+  useEffect(() => {
+    setError('');
+    setMessage('');
+    if (screen !== 'workspace') return;
+    let active = true;
+    setLoadingNotes(true);
+    void listStudentWorkspaceNotes()
+      .then((records) => { if (active) setNotes(records); })
+      .catch((cause: unknown) => {
+        if (active) setError(cause instanceof Error ? cause.message : 'Your study notes could not be loaded.');
+      })
+      .finally(() => { if (active) setLoadingNotes(false); });
+    return () => { active = false; };
+  }, [screen]);
 
   const title =
     screen === 'overview'
@@ -37,7 +56,7 @@ export default function StudentAccountScreens({
           ? 'My profile'
           : 'Learning activity';
 
-  const createNote = (event: FormEvent<HTMLFormElement>) => {
+  const createNote = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     const form = event.currentTarget;
@@ -54,25 +73,33 @@ export default function StudentAccountScreens({
     setError('');
     setMessage('');
 
-    const note: Note = {
-      id: `${Date.now()}-${notes.length}`,
-      title: noteTitle,
-      content,
-      updatedAt: new Date().toISOString(),
-    };
-
-    setNotes((current) => [note, ...current]);
-    form.reset();
-    setBusy(false);
-    setMessage('Your note has been added to this workspace.');
-    notify('Study note added.');
+    try {
+      const note = await createStudentWorkspaceNote({ title: noteTitle, content });
+      setNotes((current) => [note, ...current]);
+      form.reset();
+      setMessage('Study note saved.');
+      notify('Study note saved.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Study note could not be saved.');
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const removeNote = (noteId: string) => {
-    setNotes((current) => current.filter((note) => note.id !== noteId));
-    setMessage('The note has been removed from this workspace.');
+  const removeNote = async (noteId: string) => {
+    setBusy(true);
     setError('');
-    notify('Study note removed.');
+    setMessage('');
+    try {
+      await deleteStudentWorkspaceNote(noteId);
+      setNotes((current) => current.filter((note) => note.id !== noteId));
+      setMessage('Study note deleted.');
+      notify('Study note deleted.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Study note could not be deleted.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const saveProfile = (event: FormEvent<HTMLFormElement>) => {
@@ -129,10 +156,6 @@ export default function StudentAccountScreens({
                   : 'Your account is set up for institutional learning.'}
               </p>
             </div>
-
-            <div className="programme-mark">
-              {pathway === 'independent' ? 'Independent' : 'Institutional'}
-            </div>
           </Card>
 
           <Card>
@@ -157,11 +180,7 @@ export default function StudentAccountScreens({
         <>
           <Card>
             <h2>My study notes</h2>
-            <p>
-              Create and organise personal notes while studying. These
-              workspace notes are separate from institution-owned learning
-              materials and central library contributions.
-            </p>
+            <p className="muted">Notes are private to your account.</p>
 
             <form onSubmit={createNote}>
               <Field
@@ -195,13 +214,14 @@ export default function StudentAccountScreens({
             <div>
               <h2>Your notes</h2>
               <p className="muted">
-                {notes.length} {notes.length === 1 ? 'note' : 'notes'} in
-                this session
+                {notes.length} {notes.length === 1 ? 'note' : 'notes'}
               </p>
             </div>
           </div>
 
-          {notes.length === 0 ? (
+          {loadingNotes ? (
+            <Card><p className="muted" role="status">Loading your notes...</p></Card>
+          ) : notes.length === 0 ? (
             <Card>
               <h2>No study notes yet</h2>
               <p className="muted">
@@ -219,7 +239,7 @@ export default function StudentAccountScreens({
                     </p>
                   </div>
 
-                  <Button onClick={() => removeNote(note.id)}>
+                    <Button disabled={busy} onClick={() => void removeNote(note.id)}>
                     Delete
                   </Button>
                 </div>
@@ -229,10 +249,6 @@ export default function StudentAccountScreens({
             ))
           )}
 
-          <p className="identity-small">
-            Notes currently remain in this open session. Persistent private
-            storage will be connected during the backend integration stage.
-          </p>
         </>
       )}
 
@@ -259,8 +275,7 @@ export default function StudentAccountScreens({
           </form>
 
           <p className="identity-small">
-            Your verified account details and academic pathway will be
-            connected to your profile during account integration.
+            This changes the name shown during this session only.
           </p>
         </Card>
       )}

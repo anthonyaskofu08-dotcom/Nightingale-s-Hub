@@ -539,12 +539,11 @@ export default function ModuleWorkspace({
     'case-studies',
     'ai-tutor',
     'progress',
-    'notifications',
     'subscription',
     'publications',
   ];
 
-  if (studentScreens.includes(screen)) {
+  if (studentScreens.includes(screen) || (screen === 'notifications' && portal === 'student')) {
     return <StudentModule screen={screen} />;
   }
 

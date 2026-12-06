@@ -173,6 +173,28 @@ export async function uploadStudentMaterial(
     throw insertError;
   }
 
+  // Start owner-scoped processing immediately after the queue row exists.
+  // A temporary function failure must not undo a successful private upload;
+  // the queued item remains available for the trusted worker to retry.
+  try {
+    const { error: processingError } =
+      await supabase.functions.invoke('process-knowledge-material', {
+        body: {},
+      });
+
+    if (processingError) {
+      console.warn(
+        'Private material processing could not start immediately:',
+        processingError.message,
+      );
+    }
+  } catch (processingError) {
+    console.warn(
+      'Private material processing invocation failed:',
+      processingError,
+    );
+  }
+
   return mapMaterial(data as StudentMaterialRow);
 }
 

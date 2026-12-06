@@ -34,7 +34,7 @@ export default function App() {
   useEffect(() => {
     if (!isSupabaseConfigured) return;
     const client = requireSupabase();
-    void client.auth.getSession().then(({ data }) => { setSession(data.session); setAccessError(''); setRoleReady(!data.session); setReady(true); });
+    void client.auth.getSession().then(({ data }) => { setSession(data.session); setAccessError(''); setRoleReady(!data.session); setReady(true); }).catch(() => { setSession(null); setAccessError('Your secure session could not be restored. Please sign in again.'); setRoleReady(true); setReady(true); });
     const { data: listener } = client.auth.onAuthStateChange((_event, nextSession) => { setSession(nextSession); setAccessError(''); setRoleReady(!nextSession); setReady(true); });
     return () => listener.subscription.unsubscribe();
   }, []);
@@ -57,15 +57,19 @@ export default function App() {
       else setAccessError(error ? 'Your account access could not be loaded. Please sign in again or contact support.' : 'Your account is awaiting activation. Contact your institution administrator for help.');
       setRoleReady(true);
     };
-    void resolveAccess();
+    void resolveAccess().catch(() => {
+      if (!active) return;
+      setAccessError('Your account permissions could not be loaded. Please sign in again or contact support.');
+      setRoleReady(true);
+    });
     return () => { active = false; };
   }, [session]);
 
   if (session && location.pathname === '/invitation') return <LinkInstitutionInvitation session={session} onLinked={() => location.replace('/')}/>;
-  if (session && !roleReady && !accessError) return <main className="identity-page"><p>Loading your secure account permissionsâ€¦</p></main>;
+  if (session && !roleReady && !accessError) return <main className="identity-page"><p>Loading your secure account permissions...</p></main>;
   if (session && !accessError) return <DemoApp key={`${portal}-${pathway}`} authenticated displayName={String(session.user.user_metadata?.display_name ?? session.user.email ?? 'My account')} onLogout={() => { void signOut(); }} initialPortal={portal} initialPathway={pathway}/>;
   if (demo) return <DemoApp onLogout={() => setDemo(false)} initialPortal="student" initialPathway="independent"/>;
-  if (!ready) return <main className="identity-page"><p>Loading secure account sessionâ€¦</p></main>;
+  if (!ready) return <main className="identity-page"><p>Loading secure account session...</p></main>;
   if (session && accessError) return <main className="identity-page"><div className="identity-card"><h1>{session.user.user_metadata?.registration_path === 'institution_applicant' ? 'Application pending review' : 'Account access'}</h1><p>{session.user.user_metadata?.registration_path === 'institution_applicant' ? 'Your email-confirmed institution application is submitted for review. No institution administrator access is active until verification and approval.' : accessError}</p><button className="button" onClick={() => void signOut()}>Log out</button></div></main>;
   return <AuthScreens onSession={(nextSession) => setSession(nextSession)} onDemo={() => setDemo(true)}/>;
 }
@@ -139,10 +143,11 @@ function DemoApp({ authenticated = false, displayName, onLogout, initialPortal, 
         {!hasModuleWorkspace(screen) && portal === 'student' && (!authenticated || !['overview','workspace','profile','activity'].includes(screen)) && <StudentScreens screen={screen} programme={programme} pathway={pathway} bookmarks={bookmarks} selected={selected} setProgramme={setProgramme} setScreen={navigate} openResource={(id) => { setSelected(id); navigate('learning'); }} toggleBookmark={toggleBookmark} notify={notify} fileName={fileName} setFileName={setFileName}/>}
         {!hasModuleWorkspace(screen) && portal === 'lecturer' && (!authenticated || !['overview','subjects','students-activity','profile','resources','upload'].includes(screen)) && <LecturerScreens screen={screen} notify={notify} fileName={fileName} setFileName={setFileName}/>}
         {!hasModuleWorkspace(screen) && portal === 'lecturer' && authenticated && ['overview','subjects','students-activity','profile','resources','upload'].includes(screen) && <LecturerAccountScreens screen={screen} displayName={displayName ?? 'Tutor'} notify={notify}/>}
-        {!hasModuleWorkspace(screen) && portal === 'admin' && ['records','invitations','students','lecturers'].includes(screen) && <InstitutionalRecords mode={screen as 'records' | 'invitations' | 'students' | 'lecturers'} notify={notify}/>}
-        {!hasModuleWorkspace(screen) && portal === 'admin' && ['overview','profile','programmes','academics'].includes(screen) && <InstitutionAdministration screen={screen} notify={notify}/>}
-        {!hasModuleWorkspace(screen) && portal === 'global_admin' && <GlobalAdminScreens screen={screen} notify={notify}/>}
-        {!hasModuleWorkspace(screen) && portal === 'admin' && (!authenticated || !['overview','profile','programmes','students','lecturers','academics','records','invitations'].includes(screen)) && <AdminScreens screen={screen} notify={notify} programmes={demoProgrammes} addProgramme={(name) => setDemoProgrammes((items) => [...items, { name, award: 'Unspecified demo award', learners: '0', status: 'Demo draft' }])} students={demoStudents} addStudent={(name) => setDemoStudents((items) => [...items, { name, id: `DEMO-${items.length + 1}`, programme: 'Not assigned', level: 'Unassigned', status: 'Demo only' }])} codes={demoCodes} addCode={() => setDemoCodes((items) => [...items, { code: `PREVIEW-${String(items.length + 1).padStart(2, '0')}`, programme: 'Unassigned demo programme', places: '0 / 0', expiry: 'Not set', status: 'Not valid' }])} revokeCode={(code) => { setDemoCodes((items) => items.map((item) => item.code === code ? { ...item, status: 'Revoked locally Â· demo' } : item)); notify('Code marked revoked in this preview only; it was never a valid access code.'); }}/>}
+        {!hasModuleWorkspace(screen) && portal === 'admin' && authenticated && ['records','invitations','students','lecturers'].includes(screen) && <InstitutionalRecords mode={screen as 'records' | 'invitations' | 'students' | 'lecturers'} notify={notify}/>}
+        {!hasModuleWorkspace(screen) && portal === 'admin' && authenticated && ['overview','profile','programmes','academics'].includes(screen) && <InstitutionAdministration screen={screen} notify={notify}/>}
+        {!hasModuleWorkspace(screen) && portal === 'global_admin' && authenticated && <GlobalAdminScreens screen={screen} notify={notify}/>}
+        {!hasModuleWorkspace(screen) && portal === 'global_admin' && !authenticated && <section className="panel callout-card"><p className="eyebrow">GLOBAL ADMINISTRATION - PREVIEW</p><h2>Sign in required for platform governance</h2><p className="muted">Global administrator tools operate strictly on authenticated server records and are not simulated in demo mode.</p></section>}
+        {!hasModuleWorkspace(screen) && portal === 'admin' && (!authenticated || !['overview','profile','programmes','students','lecturers','academics','records','invitations'].includes(screen)) && <AdminScreens screen={screen} notify={notify} programmes={demoProgrammes} addProgramme={(name) => setDemoProgrammes((items) => [...items, { name, award: 'Unspecified demo award', learners: '0', status: 'Demo draft' }])} students={demoStudents} addStudent={(name) => setDemoStudents((items) => [...items, { name, id: `DEMO-${items.length + 1}`, programme: 'Not assigned', level: 'Unassigned', status: 'Demo only' }])} codes={demoCodes} addCode={() => setDemoCodes((items) => [...items, { code: `PREVIEW-${String(items.length + 1).padStart(2, '0')}`, programme: 'Unassigned demo programme', places: '0 / 0', expiry: 'Not set', status: 'Not valid' }])} revokeCode={(code) => { setDemoCodes((items) => items.map((item) => item.code === code ? { ...item, status: 'Revoked locally - demo' } : item)); notify('Code marked revoked in this preview only; it was never a valid access code.'); }}/>}
       </div>
     </main>
     {toast && <div className="toast" role="status" aria-live="polite">{toast}</div>}

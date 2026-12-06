@@ -59,7 +59,7 @@ function ContentValue({
 
   if (Array.isArray(value)) {
     return (
-      <ul className="space-y-2">
+      <ul className="workspace-stack">
         {value.map((item, index) => (
           <li key={index}>
             <ContentValue value={item} />
@@ -75,7 +75,7 @@ function ContentValue({
     );
 
     return (
-      <div className="space-y-3">
+      <div className="workspace-stack">
         {entries.map(([key, item]) => (
           <section key={key}>
             <h4>{formatLabel(key)}</h4>
@@ -286,27 +286,27 @@ export default function StudentMaterialsWorkspace() {
       </header>
 
       {error && (
-        <Card>
-          <p role="alert">{error}</p>
-        </Card>
+        <div className="identity-error" role="alert">
+          {error}
+        </div>
       )}
 
       {message && (
-        <Card>
-          <p role="status">{message}</p>
-        </Card>
+        <div className="identity-success" role="status">
+          {message}
+        </div>
       )}
 
       <Card>
         <Eyebrow>ADD LEARNING RESOURCES</Eyebrow>
         <h2>Upload study material</h2>
-        <p>
+        <p className="muted">
           Upload PDF, DOCX, PPTX or TXT documents. Maximum file
           size is 25 MB.
         </p>
 
-        <div className="space-y-3">
-          <label>
+        <div className="workspace-stack">
+          <label className="field-label">
             Material title
             <input
               type="text"
@@ -316,7 +316,7 @@ export default function StudentMaterialsWorkspace() {
             />
           </label>
 
-          <label>
+          <label className="field-label">
             Category
             <select
               value={category}
@@ -332,7 +332,7 @@ export default function StudentMaterialsWorkspace() {
             </select>
           </label>
 
-          <label>
+          <label className="field-label">
             Select document
             <input
               id="student-material-file"
@@ -345,27 +345,29 @@ export default function StudentMaterialsWorkspace() {
           </label>
 
           {selectedFile && (
-            <p>
+            <p className="muted small-text">
               Selected: {selectedFile.name} (
               {formatFileSize(selectedFile.size)})
             </p>
           )}
 
-          <Button
-            variant="primary"
-            disabled={uploading || !selectedFile}
-            onClick={handleUpload}
-          >
-            {uploading ? 'Uploading...' : 'Upload material'}
-          </Button>
+          <div className="button-row">
+            <Button
+              variant="primary"
+              disabled={uploading || !selectedFile}
+              onClick={handleUpload}
+            >
+              {uploading ? 'Uploading...' : 'Upload material'}
+            </Button>
+          </div>
         </div>
       </Card>
 
-      <section className="space-y-3">
-        <div>
+      <section className="workspace-stack">
+        <div className="workspace-section-head">
           <Eyebrow>YOUR PRIVATE COLLECTION</Eyebrow>
           <h2>Uploaded materials</h2>
-          <p>
+          <p className="muted">
             These documents belong to your account and are not
             visible to other students.
           </p>
@@ -373,7 +375,7 @@ export default function StudentMaterialsWorkspace() {
 
         {loading ? (
           <Card>
-            <p>Loading your materials...</p>
+            <p className="muted">Loading your materials...</p>
           </Card>
         ) : materials.length === 0 ? (
           <EmptyState title="Your learning library is ready">
@@ -381,7 +383,7 @@ export default function StudentMaterialsWorkspace() {
             your personal learning collection.
           </EmptyState>
         ) : (
-          <div className="space-y-3">
+          <div className="workspace-stack">
             {materials.map((material) => {
               const notesKey = `${material.id}:simplified_notes`;
               const questionsKey = `${material.id}:questions`;
@@ -391,21 +393,21 @@ export default function StudentMaterialsWorkspace() {
 
               return (
                 <Card key={material.id}>
-                  <div className="space-y-3">
+                  <div className="workspace-stack">
                     <div>
                       <h3>{material.title}</h3>
-                      <p>{material.fileName}</p>
-                      <p>
+                      <p className="muted">{material.fileName}</p>
+                      <p className="muted small-text">
                         {material.category} ·{' '}
                         {formatFileSize(material.fileSize)}
                       </p>
-                      <p>
+                      <p className="muted small-text">
                         Added {formatDate(material.addedAt)} ·{' '}
                         {formatLabel(material.processingStatus)}
                       </p>
                     </div>
 
-                    <div className="flex flex-wrap gap-2">
+                    <div className="button-row">
                       <Button
                         variant="primary"
                         disabled={isGenerating || deleting === material.id}
@@ -448,11 +450,11 @@ export default function StudentMaterialsWorkspace() {
         )}
       </section>
 
-      <section className="space-y-3">
-        <div>
+      <section className="workspace-stack">
+        <div className="workspace-section-head">
           <Eyebrow>YOUR GENERATED LEARNING</Eyebrow>
           <h2>Saved learning responses</h2>
-          <p>
+          <p className="muted">
             Revisit notes and questions generated from your
             uploaded learning materials.
           </p>
@@ -460,7 +462,7 @@ export default function StudentMaterialsWorkspace() {
 
         {loading ? (
           <Card>
-            <p>Loading your saved responses...</p>
+            <p className="muted">Loading your saved responses...</p>
           </Card>
         ) : responses.length === 0 ? (
           <EmptyState title="No saved responses yet">
@@ -469,23 +471,23 @@ export default function StudentMaterialsWorkspace() {
             responses will appear here.
           </EmptyState>
         ) : (
-          <div className="space-y-3">
+          <div className="workspace-stack">
             {responses.map((response) => (
               <Card key={response.id}>
-                <div className="space-y-2">
+                <div className="workspace-stack">
                   <div>
                     <h3>{response.title}</h3>
-                    <p>
+                    <p className="muted small-text">
                       {response.responseType === 'simplified_notes'
                         ? 'Simplified notes'
                         : 'Practice questions'}
                       {' · '}
                       {formatDate(response.createdAt)}
                     </p>
-                    <p>Status: {formatLabel(response.status)}</p>
+                    <p className="muted small-text">Status: {formatLabel(response.status)}</p>
                   </div>
 
-                  <div className="flex flex-wrap gap-2">
+                  <div className="button-row">
                     <Button
                       variant="primary"
                       disabled={response.status !== 'completed'}
@@ -510,11 +512,11 @@ export default function StudentMaterialsWorkspace() {
 
       {activeResponse && (
         <Card>
-          <div className="space-y-4">
+          <div className="workspace-stack">
             <div>
               <Eyebrow>PRIVATE LEARNING RESPONSE</Eyebrow>
               <h2>{activeResponse.title}</h2>
-              <p>
+              <p className="muted">
                 {activeResponse.responseType === 'simplified_notes'
                   ? 'Simplified learning notes'
                   : 'Practice questions and explanations'}
@@ -523,12 +525,14 @@ export default function StudentMaterialsWorkspace() {
 
             <ContentValue value={activeResponse.content} />
 
-            <Button
-              variant="secondary"
-              onClick={() => setActiveResponse(null)}
-            >
-              Close response
-            </Button>
+            <div className="button-row">
+              <Button
+                variant="secondary"
+                onClick={() => setActiveResponse(null)}
+              >
+                Close response
+              </Button>
+            </div>
           </div>
         </Card>
       )}

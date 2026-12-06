@@ -4,6 +4,8 @@ import { userClient } from '../_shared/core.ts';
 const allowedOrigins = new Set([
   'https://nightingales-hub-preview.netlify.app',
   'https://nightigales.netlify.app',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
 ]);
 
 const corsHeaders = {

@@ -1,4 +1,4 @@
-﻿
+
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { ScreenId } from '../../data/models';
@@ -248,12 +248,12 @@ export default function GlobalAdminScreens({
               <div>
                 <h2>{row.institution_name}</h2>
                 <p className="muted">
-                  {row.institution_type} Â· {row.location}
+                  {row.institution_type} · {row.location}
                 </p>
               </div>
               <span className="status-chip">
                 {row.status}
-                {row.verified ? ' Â· verified' : ''}
+                {row.verified ? ' · verified' : ''}
               </span>
             </div>
 
@@ -440,10 +440,10 @@ function ExceptionalRecoveryCases({
             <div className="section-heading">
               <div>
                 <h2>
-                  {row.account_type} recovery Â· {row.status}
+                  {row.account_type} recovery · {row.status}
                 </h2>
                 <p className="muted">
-                  Request {row.id} Â· institution {row.institution_id}
+                  Request {row.id} · institution {row.institution_id}
                 </p>
               </div>
               <span className="status-chip">{row.status}</span>
@@ -681,7 +681,7 @@ function AcademicCatalogue({
               <div>
                 <b>{item.name}</b>
                 <small>
-                  Order {item.sort_order} Â·{' '}
+                  Order {item.sort_order} ·{' '}
                   {item.active ? 'Active' : 'Inactive'}
                 </small>
               </div>

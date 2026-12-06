@@ -108,12 +108,28 @@ Deno.serve(async (request) => {
   }
 
   try {
-    const caller = userClient(request);
-    const { data: auth, error: authError } =
-      await caller.auth.getUser();
+    const workerSecret = Deno.env.get('KNOWLEDGE_WORKER_SECRET');
+    const suppliedSecret = request.headers.get(
+      'x-knowledge-worker-secret',
+    );
 
-    if (authError || !auth.user) {
-      return respond({ error: 'Authentication required.' }, 401);
+    const isInternalWorker =
+      Boolean(workerSecret) &&
+      Boolean(suppliedSecret) &&
+      suppliedSecret === workerSecret;
+
+    let authenticatedOwnerId: string | null = null;
+
+    if (!isInternalWorker) {
+      const caller = userClient(request);
+      const { data: auth, error: authError } =
+        await caller.auth.getUser();
+
+      if (authError || !auth.user) {
+        return respond({ error: 'Authentication required.' }, 401);
+      }
+
+      authenticatedOwnerId = auth.user.id;
     }
 
     const body = await request.json();
@@ -140,17 +156,22 @@ Deno.serve(async (request) => {
     }
 
     const admin = serviceClient();
-    const ownerId = auth.user.id;
 
-    // Retrieve only a material owned by the authenticated student.
-    const { data: material, error: materialError } = await admin
+    // Internal calls identify the material, then derive its owner from
+    // the database. User calls are additionally restricted to their own ID.
+    let materialQuery = admin
       .from('student_materials')
       .select(
         'id, owner_id, title, file_name, storage_path, mime_type, file_size',
       )
-      .eq('id', materialId)
-      .eq('owner_id', ownerId)
-      .maybeSingle();
+      .eq('id', materialId);
+
+    if (authenticatedOwnerId) {
+      materialQuery = materialQuery.eq('owner_id', authenticatedOwnerId);
+    }
+
+    const { data: material, error: materialError } =
+      await materialQuery.maybeSingle();
 
     if (materialError) {
       console.error('Material lookup failed:', materialError.message);
@@ -163,6 +184,39 @@ Deno.serve(async (request) => {
       return respond({
         error: 'The requested learning material was not found.',
       }, 404);
+    }
+
+    // The owner is always taken from the verified database record.
+    const ownerId = material.owner_id;
+
+    // Only trusted internal processing uses the automatic generation key.
+    const generationKey =
+      isInternalWorker && responseType === 'simplified_notes'
+        ? 'automatic_simplified_notes_v1'
+        : null;
+
+    if (generationKey) {
+      const { data: existingResponse, error: existingResponseError } =
+        await admin
+          .from('student_learning_responses')
+          .select('*')
+          .eq('material_id', material.id)
+          .eq('generation_key', generationKey)
+          .maybeSingle();
+
+      if (existingResponseError) {
+        return respond({
+          error: 'Unable to check existing private learning notes.',
+        }, 500);
+      }
+
+      if (existingResponse) {
+        return respond({
+          success: true,
+          response: existingResponse,
+          message: 'Your simplified learning notes are ready.',
+        });
+      }
     }
 
     if (
@@ -332,6 +386,7 @@ Deno.serve(async (request) => {
         content: generatedContent,
         status: 'completed',
         model_name: model,
+        generation_key: generationKey,
       })
       .select(
         'id, material_id, response_type, title, content, status, created_at',
@@ -339,6 +394,27 @@ Deno.serve(async (request) => {
       .single();
 
     if (saveError || !savedResponse) {
+      // Concurrent retries can generate the same notes at once.
+      // The unique key guarantees only one saved automatic response.
+      // If another request won that race, return its saved response.
+      if (generationKey && saveError?.code === '23505') {
+        const { data: existingResponse, error: lookupError } =
+          await admin
+            .from('student_learning_responses')
+            .select('*')
+            .eq('material_id', material.id)
+            .eq('generation_key', generationKey)
+            .maybeSingle();
+
+        if (!lookupError && existingResponse) {
+          return respond({
+            success: true,
+            response: existingResponse,
+            message: 'Your simplified learning notes are ready.',
+          });
+        }
+      }
+
       console.error(
         'Private learning response save failed:',
         saveError?.message,

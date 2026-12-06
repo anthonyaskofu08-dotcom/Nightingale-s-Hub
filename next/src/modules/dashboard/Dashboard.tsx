@@ -38,7 +38,7 @@ export default function Dashboard({ onOpenTopic, onOpenSubject }: DashboardProps
         <p className="muted">Medical-Surgical Nursing</p>
         <p>Study the causes, clinical manifestations, management and nursing care of heart failure.</p>
         <button className="primary" type="button" onClick={() => onOpenTopic('Heart Failure')}>
-          Continue learning <span aria-hidden="true">→</span>
+          Continue learning
         </button>
       </div>
 
@@ -47,7 +47,6 @@ export default function Dashboard({ onOpenTopic, onOpenSubject }: DashboardProps
         {subjects.map((subject) => (
           <button className="subject" type="button" key={subject} onClick={() => onOpenSubject(subject)}>
             <span>{subject}</span>
-            <span className="subject-arrow" aria-hidden="true">→</span>
           </button>
         ))}
       </div>

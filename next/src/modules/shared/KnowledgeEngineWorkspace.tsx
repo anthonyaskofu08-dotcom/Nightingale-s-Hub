@@ -23,7 +23,7 @@ function dateLabel(value: unknown) {
 }
 
 function Status({ value }: { value: unknown }) {
-  return <span className="status-badge">{display(value, 'unknown').replaceAll('_', ' ')}</span>;
+  return <span className="status-chip">{display(value, 'unknown').replaceAll('_', ' ')}</span>;
 }
 
 export default function KnowledgeEngineWorkspace() {
@@ -36,7 +36,7 @@ export default function KnowledgeEngineWorkspace() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [actionError, setActionError] = useState('');
-  const [reason, setReason] = useState('');
+  const [reasonById, setReasonById] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState('');
   const [lastLoaded, setLastLoaded] = useState('');
 
@@ -99,18 +99,23 @@ export default function KnowledgeEngineWorkspace() {
 
     try {
       const supabase = requireSupabase();
+      const decisionReason = (reasonById[conceptId] ?? '').trim() || null;
       const { error: reviewError } = await supabase.rpc(
         'review_knowledge_concept',
         {
           p_concept_id: conceptId,
           p_decision: decision,
-          p_reason: reason.trim() || null,
+          p_reason: decisionReason,
         },
       );
 
       if (reviewError) throw new Error(reviewError.message);
 
-      setReason('');
+      setReasonById((current) => {
+        const next = { ...current };
+        delete next[conceptId];
+        return next;
+      });
       await loadRecords();
     } catch (err) {
       setActionError(
@@ -246,8 +251,11 @@ export default function KnowledgeEngineWorkspace() {
                             className="field-input"
                             rows={2}
                             maxLength={1000}
-                            value={reason}
-                            onChange={(event) => setReason(event.target.value)}
+                            value={reasonById[id] ?? ''}
+                            onChange={(event) => {
+                              const nextValue = event.target.value;
+                              setReasonById((current) => ({ ...current, [id]: nextValue }));
+                            }}
                             placeholder="Explain your decision..."
                           />
                           <div className="button-row">

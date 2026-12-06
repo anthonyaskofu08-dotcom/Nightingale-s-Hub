@@ -77,7 +77,8 @@ Deno.serve(async (request) => {
   try {
     const admin = serviceClient();
 
-    // Secure server-to-server authentication for automatic processing.
+    // Trusted server workers may process the general queue.
+    // A signed-in student may process only their own queued materials.
     const workerSecret = Deno.env.get('KNOWLEDGE_WORKER_SECRET');
     const suppliedSecret = request.headers.get(
       'x-knowledge-worker-secret',
@@ -88,10 +89,10 @@ Deno.serve(async (request) => {
       Boolean(suppliedSecret) &&
       suppliedSecret === workerSecret;
 
-    // Retain the existing global administrator access.
+    let ownerScope: string | null = null;
+
     if (!isInternalWorker) {
       const caller = userClient(request);
-
       const { data: auth, error: authError } =
         await caller.auth.getUser();
 
@@ -103,24 +104,28 @@ Deno.serve(async (request) => {
         .from('role_assignments')
         .select('id')
         .eq('user_id', auth.user.id)
-        .eq('role', 'global_admin')
         .eq('status', 'active')
+        .in('role', ['independent_student', 'institutional_student'])
+        .limit(1)
         .maybeSingle();
 
       if (roleError || !role) {
         return respond(
-          {
-            error:
-              'Only an authorised global administrator can run this operation.',
-          },
+          { error: 'An active student account is required.' },
           403,
         );
       }
+
+      // Never accept an owner ID from the request body.
+      ownerScope = auth.user.id;
     }
 
     const { data: jobs, error: claimError } = await admin.rpc(
       'claim_knowledge_processing_jobs',
-      { p_limit: 3 },
+      {
+        p_limit: 3,
+        p_owner_id: ownerScope,
+      },
     );
 
     if (claimError) {
@@ -278,7 +283,8 @@ Deno.serve(async (request) => {
       };
 
       try {
-        // Read permission directly from the private material record.
+        // Sharing permission controls reuse in the wider Knowledge Engine.
+        // It does not control private learning for the material owner.
         const { data: permission, error: permissionError } = await admin
           .from('student_materials')
           .select(
@@ -288,56 +294,15 @@ Deno.serve(async (request) => {
           .eq('owner_id', job.owner_id)
           .maybeSingle();
 
-        if (permissionError || !permission) {
-          await completeJob(
-            'failed',
-            'failed',
-            'failed',
-            'permission_record_unavailable',
-            'not_checked',
-            null,
-          );
+        const reuse = permission as ReusePermission | null;
 
-          results.push({
-            materialId: job.material_id,
-            status: 'failed',
-            reason: 'permission_record_unavailable',
-          });
-
-          continue;
-        }
-
-        const reuse = permission as ReusePermission;
-
-        // Existing reuse restrictions are deliberately preserved.
-        // We will revise private learning and shared-resource eligibility
-        // separately before enabling the complete automatic workflow.
-        if (
-          reuse.knowledge_reuse_consent !== true ||
-          ![
+        const canReuse =
+          !permissionError &&
+          reuse?.knowledge_reuse_consent === true &&
+          [
             'internal_concept_learning',
             'independent_educational_generation',
-          ].includes(reuse.knowledge_reuse_scope)
-        ) {
-          const saved = await completeJob(
-            'completed',
-            'completed',
-            'completed',
-            null,
-            'not_checked',
-            null,
-          );
-
-          results.push({
-            materialId: job.material_id,
-            status: saved ? 'private_only' : 'failed',
-            reason: saved
-              ? 'reuse_not_authorised'
-              : 'status_update_failed',
-          });
-
-          continue;
-        }
+          ].includes(reuse.knowledge_reuse_scope);
 
         if (!isValidFile(job.file_name, job.mime_type)) {
           await completeJob(
@@ -496,10 +461,40 @@ Deno.serve(async (request) => {
           continue;
         }
 
-        // Extract generic nursing concepts and hashes only.
-        const concepts = await extractConceptCandidates(
-          extraction.text,
+        // Generate private simplified notes for the material owner.
+        // The generator re-reads the file from private storage and saves
+        // only the generated response, not the extracted source text.
+        if (!workerSecret || !Deno.env.get('SUPABASE_URL') ||
+            !Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) {
+          throw new Error('private_learning_worker_not_configured');
+        }
+
+        const generationResponse = await fetch(
+          `${Deno.env.get('SUPABASE_URL')}/functions/v1/generate-student-learning-response`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`,
+              'x-knowledge-worker-secret': workerSecret,
+            },
+            body: JSON.stringify({
+              material_id: job.material_id,
+              response_type: 'simplified_notes',
+            }),
+          },
         );
+
+        const generationResult = await generationResponse.json().catch(() => null);
+
+        if (!generationResponse.ok || generationResult?.success !== true) {
+          throw new Error('private_learning_generation_failed');
+        }
+
+        // Shared concept extraction remains separately permission-gated.
+        const concepts = canReuse
+          ? await extractConceptCandidates(extraction.text)
+          : [];
 
         if (concepts.length > 0) {
           const { data: existing, error: existingError } =

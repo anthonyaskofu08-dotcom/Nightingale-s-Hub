@@ -41,7 +41,7 @@ export async function registerIndependentStudent(input: { name: string; email: s
 
 export async function registerInstitutionApplicant(input: { institutionName: string; institutionType: string; location: string; officialContact: string; applicantName: string; email: string; password: string }) {
   const client = requireSupabase();
-  const { data, error } = await client.auth.signUp({ email: input.email.trim(), password: input.password, options: { data: {
+  const { data, error } = await client.auth.signUp({ email: input.email.trim(), password: input.password, options: { emailRedirectTo: `${window.location.origin}/`, data: {
     display_name: input.applicantName.trim(), registration_path: 'institution_applicant',
     institution_application: { institution_name: input.institutionName.trim(), institution_type: input.institutionType.trim(), location: input.location.trim(), official_contact: input.officialContact.trim() },
   } } });

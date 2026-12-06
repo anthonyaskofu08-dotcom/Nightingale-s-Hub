@@ -1,4 +1,4 @@
-﻿
+
 import type { Portal, ScreenId } from '../data/models';
 
 type Props = {
@@ -168,13 +168,8 @@ export function Sidebar({
         inert={mobile && !isOpen}
       >
         <div className="brand">
-          <div className="logo" aria-hidden="true">
-            âœš
-          </div>
-
           <div className="brand-copy">
             <h2>Nightingale&apos;s Hub</h2>
-            <small>Learning with Ease.</small>
           </div>
 
           <button
@@ -182,35 +177,32 @@ export function Sidebar({
             type="button"
             aria-label="Close navigation"
             onClick={onClose}
-          >
-            Ã—
-          </button>
+          >Close</button>
         </div>
 
-        <p className="nav-label">{menu.label}</p>
-
         <nav aria-label="Portal pages">
-          {menu.items.map(([id, label]) => {
+          {menu.items.map(([id, label], index) => {
             const active =
               activeScreen === id ||
               (activeScreen === 'learning' && id === 'catalogue');
+            const section = sectionFor(portal, id);
+            const previousSection = index > 0
+              ? sectionFor(portal, menu.items[index - 1][0])
+              : '';
 
             return (
-              <button
-                type="button"
-                key={id}
-                className={`nav${active ? ' active' : ''}`}
-                aria-current={active ? 'page' : undefined}
-                onClick={() => {
-                  onNavigate(id);
-                  onClose();
-                }}
-              >
-                <span className="nav-icon" aria-hidden="true">
-                  {iconFor(id)}
-                </span>
-                {label}
-              </button>
+              <div className="nav-item" key={id}>
+                {section !== previousSection && <span className="nav-section">{section}</span>}
+                <button
+                  type="button"
+                  className={`nav${active ? ' active' : ''}`}
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => {
+                    onNavigate(id);
+                    onClose();
+                  }}
+                >{label}</button>
+              </div>
             );
           })}
         </nav>
@@ -240,26 +232,34 @@ export function Sidebar({
   );
 }
 
-function iconFor(id: ScreenId) {
-  const icons: Partial<Record<ScreenId, string>> = {
-    overview: 'âŒ‚',
-    catalogue: 'â–¤',
-    saved: 'â˜†',
-    materials: 'â–§',
-    workspace: 'â–¦',
-    activity: 'â—·',
-    profile: 'â—‰',
-    subjects: 'â–§',
-    resources: 'â–¤',
-    upload: 'â†‘',
-    'students-activity': 'â—·',
-    programmes: 'â–¦',
-    students: 'â™™',
-    lecturers: 'â™§',
-    codes: 'âŒ‘',
-    academics: 'â–§',
-  };
+function sectionFor(portal: Portal, id: ScreenId) {
+  if (id === 'overview') return 'HOME';
+  if (id === 'profile') return 'ACCOUNT';
 
-  return icons[id] ?? 'â€¢';
+  if (portal === 'student') {
+    return ['workspace', 'activity', 'progress', 'notifications', 'subscription'].includes(id)
+      ? 'MY LEARNING'
+      : 'LEARNING RESOURCES';
+  }
+
+  if (portal === 'lecturer') {
+    return ['students-activity', 'teaching-history', 'notifications'].includes(id)
+      ? 'ACTIVITY'
+      : 'TEACHING';
+  }
+
+  if (portal === 'admin') {
+    return ['students', 'lecturers', 'records', 'invitations', 'codes'].includes(id)
+      ? 'PEOPLE AND RECORDS'
+      : ['institution-analytics', 'announcements', 'institution-subscription'].includes(id)
+        ? 'INSTITUTION'
+        : 'ACADEMIC SETUP';
+  }
+
+  return ['catalogue-admin', 'content-management', 'knowledge-engine'].includes(id)
+    ? 'CONTENT'
+    : ['platform-analytics', 'audit-log', 'system-activity', 'announcements-admin', 'support', 'recovery-cases', 'settings'].includes(id)
+      ? 'GOVERNANCE'
+      : 'ACCESS';
 }
 
