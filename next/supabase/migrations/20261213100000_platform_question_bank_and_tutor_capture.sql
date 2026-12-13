@@ -45,7 +45,6 @@ create policy platform_question_bank_global_admin_read
   using (public.is_global_admin());
 
 revoke all on public.platform_question_bank from anon, authenticated;
-grant select on public.platform_question_bank to authenticated;
 grant all on public.platform_question_bank to service_role;
 
 -- Capture only question-shaped tutor prompts. The source message and owner remain
