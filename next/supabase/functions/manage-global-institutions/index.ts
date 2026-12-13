@@ -1,4 +1,4 @@
-import { preflight, respond, serviceClient, userClient } from '../_shared/core.ts';
+import { preflight, readJson, respond, serviceClient, userClient } from '../_shared/core.ts';
 
 type InstitutionStatus = 'approved' | 'published' | 'suspended';
 
@@ -31,11 +31,13 @@ Deno.serve(async (request) => {
 
   try {
     const { admin, actorId } = await authorize(request);
-    const body = await request.json();
+    const body = await readJson(request, 16 * 1024);
     const action = String(body.action ?? '');
     const institutionId = String(body.institutionId ?? '').trim();
 
-    if (!institutionId) return respond({ error: 'Select an institution.' }, 400);
+    if (!institutionId || institutionId.length > 100) {
+      return respond({ error: 'Select a valid institution.' }, 400);
+    }
     if (!['suspend', 'reactivate'].includes(action)) {
       return respond({ error: 'Choose a supported institution action.' }, 400);
     }
@@ -46,7 +48,10 @@ Deno.serve(async (request) => {
       .eq('id', institutionId)
       .maybeSingle();
 
-    if (institutionError || !institution) {
+    if (institutionError) {
+      return respond({ error: 'The institution status could not be checked.' }, 500);
+    }
+    if (!institution) {
       return respond({ error: 'The institution could not be found.' }, 404);
     }
 
@@ -64,27 +69,34 @@ Deno.serve(async (request) => {
         return respond({ error: 'Only suspended institutions can be reactivated.' }, 409);
       }
 
-      const { data: suspension, error: suspensionError } = await admin
+      // Reactivation must correspond to the latest successful lifecycle event.
+      // An older suspension record must never override a later status decision.
+      const { data: latestEvent, error: lifecycleError } = await admin
         .from('audit_events')
-        .select('metadata,created_at')
+        .select('action,metadata,created_at')
         .eq('target_type', 'institution')
         .eq('target_id', institutionId)
-        .eq('action', 'institution_suspended')
+        .in('action', ['institution_suspended', 'institution_reactivated'])
         .eq('outcome', 'success')
         .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle();
 
-      if (suspensionError || !suspension) {
-        return respond({ error: 'The original approved or published status cannot be verified. Manual review is required.' }, 409);
+      if (lifecycleError || !latestEvent || latestEvent.action !== 'institution_suspended') {
+        return respond({ error: 'The latest institution history does not confirm an outstanding suspension. Manual review is required.' }, 409);
       }
 
-      const recorded = suspension.metadata?.previous_status;
-      if (recorded !== 'approved' && recorded !== 'published') {
+      const metadata = latestEvent.metadata as Record<string, unknown> | null;
+      const recordedPrevious = metadata?.previous_status;
+      const recordedNext = metadata?.next_status;
+
+      if ((recordedPrevious !== 'approved' && recordedPrevious !== 'published') ||
+          recordedNext !== 'suspended') {
         return respond({ error: 'The recorded prior institution status is invalid. Manual review is required.' }, 409);
       }
+
       previousStatus = 'suspended';
-      nextStatus = recorded;
+      nextStatus = recordedPrevious;
     }
 
     const { data: changed, error: updateError } = await admin
@@ -121,6 +133,7 @@ Deno.serve(async (request) => {
         .eq('status', nextStatus)
         .select('id')
         .maybeSingle();
+
       if (rollback.error || !rollback.data) {
         return respond({ error: 'The audit record failed and the status rollback could not be confirmed. Manual intervention is required.' }, 500);
       }
@@ -134,8 +147,11 @@ Deno.serve(async (request) => {
       previousStatus: institution.status,
     });
   } catch (cause) {
-    return respond({
-      error: cause instanceof Error ? cause.message : 'The institution action could not be completed.',
-    }, 403);
+    const message = cause instanceof Error ? cause.message : 'The institution action could not be completed.';
+    const status = message === 'unauthorized' || message.startsWith('Sign in') ? 401
+      : message.includes('not authorized') ? 403
+      : message === 'payload too large' || message === 'invalid request' ? 400
+      : 500;
+    return respond({ error: message }, status);
   }
 });
