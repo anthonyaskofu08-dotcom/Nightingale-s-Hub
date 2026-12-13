@@ -413,9 +413,11 @@ Deno.serve(async (request) => {
 
       const metadata = lastLifecycleEvent.data.metadata as Record<string, unknown> | null;
       const roleIdsValue = metadata?.suspended_role_assignment_ids;
-      const previousRoleIds = Array.isArray(roleIdsValue)
-        ? [...new Set(roleIdsValue.filter((id): id is string => typeof id === 'string'))]
-        : [];
+      if (!Array.isArray(roleIdsValue) ||
+          roleIdsValue.some((id) => typeof id !== 'string')) {
+        return respond({ error: 'The suspension record does not contain a valid role snapshot. Manual review is required.' }, 409);
+      }
+      const previousRoleIds = [...new Set(roleIdsValue as string[])];
 
       const currentRoleMap = new Map((targetRoles.data ?? []).map((item) => [item.id, item.status]));
       if (previousRoleIds.some((id) => currentRoleMap.get(id) !== 'suspended')) {
