@@ -31,6 +31,26 @@ async function requireGlobalAdmin(request: Request) {
   return { admin, actorId: auth.user.id };
 }
 
+async function writeAudit(
+  admin: ReturnType<typeof serviceClient>,
+  actorId: string,
+  action: string,
+  targetType: string,
+  targetId: string,
+  metadata: Record<string, unknown>,
+) {
+  const { error } = await admin.from("audit_events").insert({
+    actor_id: actorId,
+    institution_id: null,
+    action,
+    target_type: targetType,
+    target_id: targetId,
+    outcome: "success",
+    metadata,
+  });
+  if (error) console.error("Academic content audit record could not be written:", error.message);
+}
+
 function cleanText(value: unknown, min: number, max: number, field: string): string {
   if (typeof value !== "string" || value.trim().length < min || value.trim().length > max) {
     throw new Error(`Invalid ${field}.`);
@@ -160,6 +180,7 @@ Deno.serve(async (request) => {
         .eq("id", id).eq("review_status", current.review_status)
         .select("id,review_status").maybeSingle();
       if (error || !data) throw new Error("Question review could not be saved because the record changed. Refresh and retry.");
+      await writeAudit(admin, actorId, "review_platform_question", "platform_question_bank", id, { status });
       return respond({ success: true, question: data });
     }
 
@@ -210,6 +231,7 @@ Deno.serve(async (request) => {
         publication_status: "draft",
       }).select("id,title,publication_status").single();
       if (insertError || !resource) throw new Error("Generated note could not be saved as a draft.");
+      await writeAudit(admin, actorId, "generate_platform_nursing_note", "knowledge_library_resource", resource.id, { provider, model, subject, unit, topic });
       return respond({ success: true, contentType, provider, model, resource, message: "Nursing note generated and saved as an unpublished draft. Review and verification are still required." });
     }
 
@@ -236,6 +258,7 @@ Deno.serve(async (request) => {
       if (error) throw new Error("A generated question could not be saved.");
       inserted.push(data);
     }
+    if (inserted.length) await writeAudit(admin, actorId, "generate_platform_question_set", "platform_question_bank", inserted.map((item) => item.id).join(","), { provider, model, subject, unit, topic, generated: rows.length, saved: inserted.length });
     return respond({
       success: true, contentType, provider, model, generated: rows.length,
       saved: inserted.length, duplicatesSkipped: rows.length - inserted.length,
