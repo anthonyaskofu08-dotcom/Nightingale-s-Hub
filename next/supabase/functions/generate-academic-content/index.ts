@@ -136,7 +136,7 @@ Deno.serve(async (request) => {
 
     if (action === "list_questions") {
       const { data, error } = await admin.from("platform_question_bank")
-        .select("id,prompt,question_type,options,model_answer,marking_scheme,explanation,subject,unit_name,topic,programme_level,difficulty,marks,origin,generation_provider,generation_model,review_status,created_at")
+        .select("id,prompt,question_type,options,correct_answer,model_answer,marking_scheme,explanation,subject,unit_name,topic,programme_level,difficulty,marks,origin,generation_provider,generation_model,review_status,created_at")
         .order("created_at", { ascending: false }).limit(250);
       if (error) throw new Error("Could not load the central question bank.");
       return respond({ questions: data ?? [] });
@@ -146,10 +146,20 @@ Deno.serve(async (request) => {
       const id = cleanText(body.questionId, 36, 36, "question ID");
       const status = body.status;
       if (!["approved","published","rejected","retired","review"].includes(String(status))) throw new Error("Invalid review status.");
+      const { data: current, error: currentError } = await admin.from("platform_question_bank")
+        .select("id,review_status").eq("id", id).maybeSingle();
+      if (currentError || !current) throw new Error("Question not found.");
+      if (status === "published" && current.review_status !== "approved") {
+        throw new Error("A question must be approved before it can be published.");
+      }
+      if (status === "approved" && current.review_status === "rejected") {
+        throw new Error("Rejected questions must be returned to review before approval.");
+      }
       const { data, error } = await admin.from("platform_question_bank")
         .update({ review_status: status, reviewed_by: actorId, reviewed_at: new Date().toISOString(), updated_at: new Date().toISOString() })
-        .eq("id", id).select("id,review_status").maybeSingle();
-      if (error || !data) throw new Error("Question review could not be saved.");
+        .eq("id", id).eq("review_status", current.review_status)
+        .select("id,review_status").maybeSingle();
+      if (error || !data) throw new Error("Question review could not be saved because the record changed. Refresh and retry.");
       return respond({ success: true, question: data });
     }
 
