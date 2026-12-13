@@ -154,6 +154,63 @@ Deno.serve(async (request) => {
     const body = await readJson(request, 24000);
     const action = body.action;
 
+    if (action === "add_question") {
+      const originalPrompt = cleanText(body.prompt, 10, 5000, "question");
+      const aiPrompt = `Analyse this nursing education question and return one JSON object with exactly these fields: prompt, question_type, options (array of {label,text}), correct_answer, model_answer, marking_scheme (array of {criterion,marks,guidance}), explanation, difficulty, marks, subject, unit_name, topic, programme_level. Preserve the meaning and wording of the supplied question; do not replace it with a different question. Infer the question type and likely academic classification. If a classification is uncertain, use an empty string. Create a clinically accurate suggested answer and marking scheme appropriate to the question. The rubric marks must add exactly to marks. For MCQ/multiple-select, include options and identify the correct answer. For essay/structured questions, use clear mark-bearing criteria and acceptable answer guidance. Do not invent clinical doses, thresholds, guidelines or references. Flag uncertainty in explanation. Question: ${originalPrompt}`;
+      let generated: Record<string, unknown>;
+      let provider: Provider;
+      let model: string;
+      const openAIKey = Deno.env.get("OPENAI_API_KEY");
+      const geminiKey = Deno.env.get("GEMINI_API_KEY");
+      if (openAIKey) {
+        provider = "openai";
+        model = Deno.env.get("OPENAI_MODEL") || "gpt-4o-mini";
+        try {
+          generated = await callOpenAI(aiPrompt, openAIKey, model);
+        } catch (openAIError) {
+          if (!geminiKey) throw openAIError;
+          provider = "gemini";
+          model = Deno.env.get("GEMINI_CONTENT_MODEL") || Deno.env.get("GEMINI_SHORTS_MODEL") || "gemini-3.8-flash";
+          generated = await callGemini(aiPrompt, geminiKey, model);
+        }
+      } else if (geminiKey) {
+        provider = "gemini";
+        model = Deno.env.get("GEMINI_CONTENT_MODEL") || Deno.env.get("GEMINI_SHORTS_MODEL") || "gemini-3.8-flash";
+        generated = await callGemini(aiPrompt, geminiKey, model);
+      } else {
+        return respond({ error: "Question assistance is not configured. Configure OPENAI_API_KEY or GEMINI_API_KEY." }, 503);
+      }
+
+      const question = validateQuestion({ ...generated, prompt: originalPrompt });
+      const inferred = (value: unknown, max: number) =>
+        typeof value === "string" ? value.trim().slice(0, max) || null : null;
+      const fingerprint = await hash(`question-v1|${question.prompt}`);
+      const { data: existing, error: lookupError } = await admin.from("platform_question_bank")
+        .select("id,prompt,review_status").eq("question_fingerprint", fingerprint).maybeSingle();
+      if (lookupError) throw new Error("Could not check for duplicate questions.");
+      if (existing) {
+        return respond({ success: true, duplicate: true, question: existing,
+          message: "This question is already in the Question Bank. No duplicate was created." });
+      }
+      const { data: saved, error: insertError } = await admin.from("platform_question_bank").insert({
+        prompt: question.prompt, question_type: question.question_type,
+        options: question.options, correct_answer: question.correct_answer,
+        model_answer: question.model_answer, marking_scheme: question.marking_scheme,
+        explanation: question.explanation, subject: inferred(generated.subject, 160),
+        unit_name: inferred(generated.unit_name, 160),
+        topic: inferred(generated.topic, 160),
+        programme_level: inferred(generated.programme_level, 100),
+        difficulty: question.difficulty, marks: question.marks,
+        origin: "admin_created", generation_provider: provider, generation_model: model,
+        question_fingerprint: fingerprint, review_status: "review", created_by: actorId,
+      }).select("id,prompt,question_type,marks,review_status").single();
+      if (insertError || !saved) throw new Error("Question could not be saved to the central bank.");
+      await writeAudit(admin, actorId, "add_platform_question", "platform_question_bank", saved.id,
+        { provider, model, question_type: question.question_type, marks: question.marks });
+      return respond({ success: true, question: saved, provider, model,
+        message: "Question and AI-suggested marking scheme saved for academic review. Nothing has been published." });
+    }
+
     if (action === "list_questions") {
       const { data, error } = await admin.from("platform_question_bank")
         .select("id,prompt,question_type,options,correct_answer,model_answer,marking_scheme,explanation,subject,unit_name,topic,programme_level,difficulty,marks,origin,generation_provider,generation_model,review_status,created_at")
