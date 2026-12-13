@@ -116,6 +116,21 @@ export default function AIAcademicContentWorkspace({ onBack }: { onBack: () => v
       <h1>AI Content and Assessment Engine</h1>
       <p className="muted">Generate nursing notes, questions, model answers and marking schemes. Generated content remains unpublished until reviewed.</p>
       <Card>
+        <h2>Add one question</h2>
+        <p className="muted">Enter the question only. Nightingale will identify its type and likely subject, generate a suggested answer and marking scheme, and check for duplicates.</p>
+        <form onSubmit={(event) => void addQuestion(event)}>
+          <label className="field-label" htmlFor="platform-question-prompt">Question</label>
+          <textarea id="platform-question-prompt" className="field-input" rows={4} maxLength={5000}
+            value={questionText} onChange={(event) => setQuestionText(event.target.value)}
+            placeholder="Type or paste the nursing question here…" required minLength={10} />
+          <div className="button-row">
+            <Button type="submit" variant="primary" disabled={savingQuestion || questionText.trim().length < 10}>
+              {savingQuestion ? 'Saving question…' : 'Save Question'}
+            </Button>
+          </div>
+        </form>
+      </Card>
+      <Card>
         <h2>Generate academic content</h2>
         <form onSubmit={(event) => void generate(event)}>
           <div className="field-grid">
