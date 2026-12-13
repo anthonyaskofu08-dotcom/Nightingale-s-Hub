@@ -6,12 +6,17 @@ import {
   type AssignmentReview,
   type AssignmentSubmission,
 } from '../../services/repositories/assignmentRepository';
+import { requireSupabase } from '../../services/supabase/client';
+import { listMyTeachingUnits, type MyTeachingUnit } from '../../services/supabase/institutionAcademic';
 
 type WorkspaceRole = 'student' | 'lecturer';
 
 interface AssignmentWorkspaceProps {
   role: WorkspaceRole;
 }
+
+type LecturerScope = { institution_id: string; subject_name: string; programme_id: string | null; institutions: { name: string }[] };
+type NamedRecord = { id: string; name: string };
 
 function formatDate(value: string | null): string {
   if (!value) return 'No deadline';
@@ -81,6 +86,13 @@ export default function AssignmentWorkspace({ role }: AssignmentWorkspaceProps) 
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [downloadLoading, setDownloadLoading] = useState<string | null>(null);
+  const [briefFiles, setBriefFiles] = useState<Record<string,File>>({});
+  const [briefBusyId, setBriefBusyId] = useState('');
+  const [lecturerScopes, setLecturerScopes] = useState<LecturerScope[]>([]);
+  const [teachingUnits, setTeachingUnits] = useState<MyTeachingUnit[]>([]);
+  const [unitOfferingId, setUnitOfferingId] = useState('');
+  const [programmes, setProgrammes] = useState<NamedRecord[]>([]);
+  const [levels, setLevels] = useState<NamedRecord[]>([]);
 
   const [title, setTitle] = useState('');
   const [subject, setSubject] = useState('');
@@ -91,6 +103,7 @@ export default function AssignmentWorkspace({ role }: AssignmentWorkspaceProps) 
   const [year, setYear] = useState('');
   const [deadline, setDeadline] = useState('');
   const [allowLate, setAllowLate] = useState(false);
+  const [rubricText, setRubricText] = useState('');
 
   const [submissionText, setSubmissionText] = useState('');
   const [file, setFile] = useState<File | null>(null);
@@ -107,7 +120,32 @@ export default function AssignmentWorkspace({ role }: AssignmentWorkspaceProps) 
         : await assignmentRepository.listStudentAssignments();
       setAssignments(result);
 
-      if (role === 'student') {
+      if (role === 'lecturer') {
+        const supabase = requireSupabase();
+        const [scopeResult, programmeResult, levelResult] = await Promise.all([
+          supabase.from('tutor_authorizations').select('institution_id,subject_name,programme_id,institutions(name)').eq('status', 'active'),
+          supabase.from('programmes').select('id,name').eq('active', true).order('name'),
+          supabase.from('learning_levels').select('id,name').eq('active', true).order('sort_order'),
+        ]);
+        if (scopeResult.error) throw scopeResult.error;
+        if (programmeResult.error) throw programmeResult.error;
+        if (levelResult.error) throw levelResult.error;
+        const unitRows = await listMyTeachingUnits().catch((cause: unknown) => {
+          const code = cause && typeof cause === 'object' && 'code' in cause ? String(cause.code) : '';
+          if (code === 'PGRST205' || code === '42P01') return [];
+          throw cause;
+        });
+        const scopes = (scopeResult.data ?? []) as LecturerScope[];
+        setLecturerScopes(scopes);
+        setTeachingUnits(unitRows);
+        setUnitOfferingId((current) => current || unitRows.find((item) => item.institution_unit_offerings.status === 'active')?.unit_offering_id || '');
+        setProgrammes((programmeResult.data ?? []) as NamedRecord[]);
+        setLevels((levelResult.data ?? []) as NamedRecord[]);
+        setInstitutionId((current) => current || scopes[0]?.institution_id || '');
+        setSubject((current) => current || scopes[0]?.subject_name || '');
+        setProgrammeId((current) => current || scopes.find((scope) => scope.programme_id)?.programme_id || '');
+        setLevelId((current) => current || (levelResult.data?.[0]?.id as string | undefined) || '');
+      } else {
         const own = await assignmentRepository.listMySubmissions();
         setMySubmissions(own);
         const released = await assignmentRepository.listMyReleasedReviews(own.map((item) => item.id));
@@ -144,20 +182,28 @@ export default function AssignmentWorkspace({ role }: AssignmentWorkspaceProps) 
     event.preventDefault();
     setSaving(true); setError(''); setMessage('');
     try {
+      const selectedOffering = teachingUnits.find((item) => item.unit_offering_id === unitOfferingId)?.institution_unit_offerings;
+      const criteria = rubricText.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
+        const [criterion, marksText, ...description] = line.split('|').map((part) => part.trim());
+        const marks = Number(marksText);
+        if (!criterion || !Number.isFinite(marks) || marks <= 0) throw new Error('Each rubric line needs a criterion and positive marks, separated with |.');
+        return { criterion, marks, description: description.join(' | ') };
+      });
       await assignmentRepository.createAssignment({
-        institution_id: institutionId.trim(),
-        programme_id: programmeId.trim(),
-        learning_level_id: levelId.trim(),
+        institution_id: selectedOffering?.institution_id ?? institutionId.trim(),
+        unit_offering_id: selectedOffering?.id ?? null,
+        programme_id: selectedOffering?.programme_id ?? programmeId.trim(),
+        learning_level_id: selectedOffering?.learning_level_id ?? levelId.trim(),
         title: title.trim(),
-        subject_name: subject.trim(),
+        subject_name: selectedOffering?.academic_units.name ?? subject.trim(),
         instructions: instructions.trim(),
-        year_of_study: year.trim() || null,
+        year_of_study: selectedOffering ? String(selectedOffering.year_of_study) : year.trim() || null,
         due_at: deadline ? new Date(deadline).toISOString() : null,
         allow_late_submissions: allowLate,
+        rubric: { criteria },
       });
-      setTitle(''); setSubject(''); setInstructions('');
-      setInstitutionId(''); setProgrammeId(''); setLevelId('');
-      setYear(''); setDeadline(''); setAllowLate(false);
+      setTitle(''); setInstructions('');
+      setYear(''); setDeadline(''); setAllowLate(false); setRubricText('');
       setMessage('Assignment saved as a draft.');
       await loadAssignments();
     } catch (err) {
@@ -178,6 +224,14 @@ export default function AssignmentWorkspace({ role }: AssignmentWorkspaceProps) 
     } finally {
       setSaving(false);
     }
+  }
+
+  async function handleSaveBrief(assignment:Assignment) {
+    const brief=briefFiles[assignment.id];if(!brief)return;
+    setBriefBusyId(assignment.id);setError('');setMessage('');
+    try{const updated=await assignmentRepository.saveAssignmentBrief(assignment,brief);setSelectedAssignment((current)=>current?.id===updated.id?updated:current);setBriefFiles((current)=>{const next={...current};delete next[assignment.id];return next;});setMessage('Supporting brief saved privately.');await loadAssignments();}
+    catch(err){setError(err instanceof Error?err.message:'Supporting brief could not be saved.');}
+    finally{setBriefBusyId('');}
   }
 
   async function handleSelectAssignment(assignment: Assignment) {
@@ -268,9 +322,19 @@ export default function AssignmentWorkspace({ role }: AssignmentWorkspaceProps) 
     }
   }
 
+  async function openAssignmentBrief(assignment:Assignment){
+    if(!assignment.attachment_path)return;setDownloadLoading(assignment.id);setError('');
+    try{const url=await assignmentRepository.getAssignmentBriefDownloadUrl(assignment.attachment_path);window.open(url,'_blank','noopener,noreferrer');}
+    catch(err){setError(err instanceof Error?err.message:'Supporting brief could not be opened.');}
+    finally{setDownloadLoading(null);}
+  }
+
   const selectedAssignmentSubmissions = mySubmissions.filter(
     (item) => item.assignment_id === selectedAssignment?.id,
   );
+  const institutionScopes = lecturerScopes.filter((scope) => scope.institution_id === institutionId);
+  const authorisedProgrammes = programmes.filter((item) => institutionScopes.some((scope) => !scope.programme_id || scope.programme_id === item.id));
+  const activeTeachingUnits = teachingUnits.filter((item) => item.institution_unit_offerings.status === 'active');
 
   return (
     <div style={{ width: '100%', maxWidth: 1100, margin: '0 auto' }}>
@@ -279,12 +343,12 @@ export default function AssignmentWorkspace({ role }: AssignmentWorkspaceProps) 
           {role === 'lecturer' ? 'TEACHING WORKSPACE' : 'ACADEMIC SUPPORT'}
         </div>
         <h2 style={{ margin: '8px 0', fontSize: 25 }}>
-          {role === 'lecturer' ? 'Assignment Support' : 'Assignment Research Centre'}
+          {role === 'lecturer' ? 'Assignment Support' : 'Assignments'}
         </h2>
         <p style={{ color: 'var(--muted, #64748b)', margin: 0 }}>
           {role === 'lecturer'
             ? 'Create assignments, review student submissions and provide academic feedback.'
-            : 'Receive assignments, submit your work and track academic feedback and results.'}
+            : 'Review published assignment briefs, submit your work and track feedback and results.'}
         </p>
       </div>
 
@@ -294,22 +358,31 @@ export default function AssignmentWorkspace({ role }: AssignmentWorkspaceProps) 
       {role === 'lecturer' && (
         <section style={panelStyle}>
           <h3 style={{ marginTop: 0 }}>Create a new assignment</h3>
-          <p style={{ color: 'var(--muted, #64748b)', fontSize: 13 }}>
-            Enter the institution, programme and learning-level IDs used by your institution. We will replace these technical fields with authorised selections when we connect the institutional academic catalogue.
-          </p>
+          <p style={{ color: 'var(--muted, #64748b)', fontSize: 13 }}>Choose from the academic records and teaching responsibilities assigned to your account.</p>
           <form onSubmit={handleCreate}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
-              <input style={fieldStyle} placeholder="Institution ID" value={institutionId} onChange={(e) => setInstitutionId(e.target.value)} required />
-              <input style={fieldStyle} placeholder="Programme ID" value={programmeId} onChange={(e) => setProgrammeId(e.target.value)} required />
-              <input style={fieldStyle} placeholder="Learning level ID" value={levelId} onChange={(e) => setLevelId(e.target.value)} required />
+              {activeTeachingUnits.length > 0 ? <select style={fieldStyle} aria-label="Allocated academic unit" value={unitOfferingId} onChange={(event) => { const id = event.target.value; const unit = activeTeachingUnits.find((item) => item.unit_offering_id === id)?.institution_unit_offerings; setUnitOfferingId(id); if (unit) { setInstitutionId(unit.institution_id); setSubject(unit.academic_units.name); setProgrammeId(unit.programme_id); setLevelId(unit.learning_level_id); setYear(String(unit.year_of_study)); } }} required><option value="">Choose allocated unit offering</option>{activeTeachingUnits.map((allocation) => { const unit = allocation.institution_unit_offerings; return <option key={allocation.id} value={allocation.unit_offering_id}>{unit.academic_units.code} · {unit.academic_units.name} · {unit.institution_academic_terms.academic_year} · {unit.programmes.name}, Year {unit.year_of_study}</option>; })}</select> : <>
+              <select style={fieldStyle} aria-label="Institution and assigned unit" value={`${institutionId}|${subject}`} onChange={(event) => { const [nextInstitution, nextSubject] = event.target.value.split('|'); setUnitOfferingId(''); setInstitutionId(nextInstitution); setSubject(nextSubject); const scope = lecturerScopes.find((item) => item.institution_id === nextInstitution && item.subject_name === nextSubject); setProgrammeId(scope?.programme_id ?? ''); }} required>
+                <option value="|">Choose assigned institution and unit</option>
+                {lecturerScopes.map((scope) => <option key={`${scope.institution_id}:${scope.subject_name}`} value={`${scope.institution_id}|${scope.subject_name}`}>{scope.institutions?.[0]?.name ?? scope.institution_id} · {scope.subject_name}</option>)}
+              </select>
+              <select style={fieldStyle} aria-label="Programme" value={programmeId} onChange={(event) => setProgrammeId(event.target.value)} required>
+                <option value="">Choose programme</option>{authorisedProgrammes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+              <select style={fieldStyle} aria-label="Learning level" value={levelId} onChange={(event) => setLevelId(event.target.value)} required>
+                <option value="">Choose year or level</option>{levels.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+              </>}
               <input style={fieldStyle} placeholder="Assignment title" value={title} onChange={(e) => setTitle(e.target.value)} required />
-              <input style={fieldStyle} placeholder="Subject name" value={subject} onChange={(e) => setSubject(e.target.value)} required />
-              <input style={fieldStyle} placeholder="Year of study (optional)" value={year} onChange={(e) => setYear(e.target.value)} />
+              {activeTeachingUnits.length === 0 && <input style={fieldStyle} placeholder="Year of study (optional)" value={year} onChange={(e) => setYear(e.target.value)} />}
               <label>Submission deadline
                 <input style={{ ...fieldStyle, marginTop: 6 }} type="datetime-local" value={deadline} onChange={(e) => setDeadline(e.target.value)} />
               </label>
             </div>
             <textarea style={{ ...fieldStyle, marginTop: 14, minHeight: 130, resize: 'vertical' }} placeholder="Assignment instructions and requirements..." value={instructions} onChange={(e) => setInstructions(e.target.value)} required />
+            <label style={{ display: 'block', marginTop: 12 }}>Marking rubric (one criterion per line: criterion | marks | guidance)
+              <textarea style={{ ...fieldStyle, display: 'block', marginTop: 6, minHeight: 100 }} value={rubricText} onChange={(event) => setRubricText(event.target.value)} placeholder={'Clinical reasoning | 20 | Explain the rationale\nEvidence use | 10 | Cite current sources'} />
+            </label>
             <label style={{ display: 'flex', gap: 9, alignItems: 'center', margin: '14px 0' }}>
               <input type="checkbox" checked={allowLate} onChange={(e) => setAllowLate(e.target.checked)} />
               Allow late submissions
@@ -337,9 +410,13 @@ export default function AssignmentWorkspace({ role }: AssignmentWorkspaceProps) 
                     {role === 'lecturer' ? 'Manage submissions' : 'View assignment'}
                   </button>
                   {role === 'lecturer' && assignment.status === 'draft' && (
-                    <button style={{ ...buttonStyle, background: '#0d9488' }} type="button" disabled={saving} onClick={() => void handlePublish(assignment.id)}>
-                      Publish assignment
-                    </button>
+                    <>
+                      <label style={{ display:'inline-flex',alignItems:'center',gap:8 }}>Supporting brief (PDF/DOC/DOCX/PPTX)
+                        <input type="file" accept=".pdf,.doc,.docx,.pptx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation" onChange={(event)=>{const file=event.target.files?.[0];if(file)setBriefFiles((current)=>({...current,[assignment.id]:file}));}} />
+                      </label>
+                      {briefFiles[assignment.id]&&<button type="button" style={buttonStyle} disabled={briefBusyId===assignment.id} onClick={()=>void handleSaveBrief(assignment)}>{briefBusyId===assignment.id?'Uploading brief…':'Save brief'}</button>}
+                      <button style={{ ...buttonStyle, background: '#0d9488' }} type="button" disabled={saving||briefBusyId===assignment.id} onClick={() => void handlePublish(assignment.id)}>Publish assignment</button>
+                    </>
                   )}
                 </div>
               </div>
@@ -354,6 +431,8 @@ export default function AssignmentWorkspace({ role }: AssignmentWorkspaceProps) 
           <Status value={selectedAssignment.status} />
           <p style={{ whiteSpace: 'pre-wrap' }}>{selectedAssignment.instructions}</p>
           <p><strong>Deadline:</strong> {formatDate(selectedAssignment.due_at)}</p>
+          {selectedAssignment.attachment_path&&<button type="button" style={buttonStyle} disabled={downloadLoading===selectedAssignment.id} onClick={()=>void openAssignmentBrief(selectedAssignment)}>{downloadLoading===selectedAssignment.id?'Preparing brief…':'Open supporting brief'}</button>}
+          {Array.isArray(selectedAssignment.rubric?.criteria) && selectedAssignment.rubric.criteria.length > 0 && <div><h4>Marking rubric</h4><ul>{selectedAssignment.rubric.criteria.map((item, index) => { const criterion = item as { criterion?: string; marks?: number; description?: string }; return <li key={`${criterion.criterion ?? 'criterion'}-${index}`}>{criterion.criterion ?? 'Criterion'} — {criterion.marks ?? 0} marks{criterion.description ? `: ${criterion.description}` : ''}</li>; })}</ul></div>}
 
           {role === 'student' && (
             <>

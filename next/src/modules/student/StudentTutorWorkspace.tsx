@@ -1,0 +1,43 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Button, Card, EmptyState, Eyebrow } from '../../components/ui/Primitives';
+import { requireSupabase } from '../../services/supabase/client';
+
+type Resource={id:string;title:string;subject:string|null};
+type Conversation={id:string;title:string;updated_at:string};
+type Message={id:string;role:'user'|'assistant';content:string;sources:{id:string;title:string;subject:string|null;published_at:string|null}[];created_at:string};
+
+export default function StudentTutorWorkspace(){
+  const [resources,setResources]=useState<Resource[]>([]);
+  const [conversations,setConversations]=useState<Conversation[]>([]);
+  const [conversationId,setConversationId]=useState('');
+  const [messages,setMessages]=useState<Message[]>([]);
+  const [question,setQuestion]=useState('');
+  const [selectedResources,setSelectedResources]=useState<string[]>([]);
+  const [loading,setLoading]=useState(true);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  const [notice,setNotice]=useState('');
+
+  const loadConversations=useCallback(async()=>{
+    const {data,error:queryError}=await requireSupabase().from('student_tutor_conversations').select('id,title,updated_at').order('updated_at',{ascending:false}).limit(50);
+    if(queryError)throw queryError;
+    setConversations((data??[]) as Conversation[]);
+  },[]);
+  useEffect(()=>{void(async()=>{setLoading(true);setError('');try{const client=requireSupabase();const [r,c]=await Promise.all([client.from('knowledge_library_resources').select('id,title,subject').eq('publication_status','published').order('published_at',{ascending:false,nullsFirst:false}).limit(250),client.from('student_tutor_conversations').select('id,title,updated_at').order('updated_at',{ascending:false}).limit(50)]);if(r.error)throw r.error;if(c.error)throw c.error;setResources((r.data??[]) as Resource[]);setConversations((c.data??[]) as Conversation[]);}catch(cause){setError(cause instanceof Error?cause.message:'Tutor workspace could not be loaded.');}finally{setLoading(false);}})();},[]);
+
+  async function openConversation(id:string){setError('');setNotice('');setConversationId(id);try{const {data,error:queryError}=await requireSupabase().from('student_tutor_messages').select('id,role,content,sources,created_at').eq('conversation_id',id).order('created_at');if(queryError)throw queryError;setMessages((data??[]) as Message[]);const found=conversations.find((item)=>item.id===id);if(found)setSelectedResources([]);}catch(cause){setError(cause instanceof Error?cause.message:'Conversation could not be loaded.');}}
+  function newConversation(){setConversationId('');setMessages([]);setSelectedResources([]);setQuestion('');setError('');setNotice('');}
+  async function ask(event:FormEvent){event.preventDefault();const prompt=question.trim();if(prompt.length<5){setError('Enter a question of at least five characters.');return;}if(selectedResources.length===0){setError('Choose at least one approved learning resource so the answer can be grounded.');return;}setBusy(true);setError('');setNotice('');const now=new Date().toISOString();const localQuestion:Message={id:`local-question-${now}`,role:'user',content:prompt,sources:[],created_at:now};setMessages((current)=>[...current,localQuestion]);
+    try{const {data,error:invokeError}=await requireSupabase().functions.invoke('student-nursing-tutor',{body:{question:prompt,resource_ids:selectedResources,conversation_id:conversationId||null}});if(invokeError)throw new Error(invokeError.message);if(!data||typeof data.answer!=='string'||!Array.isArray(data.sources))throw new Error(typeof data?.error==='string'?data.error:'The tutor returned an invalid response.');const answer=data.answer as string;const sources=data.sources as Message['sources'];const assistant:Message={id:`local-answer-${now}`,role:'assistant',content:answer,sources,created_at:new Date().toISOString()};setMessages((current)=>[...current,assistant]);setQuestion('');
+      const {data:conversation,error:saveError}=await requireSupabase().rpc('record_student_tutor_exchange',{p_conversation_id:conversationId||null,p_question:prompt,p_answer:answer,p_resource_ids:selectedResources});if(saveError)throw new Error(`Tutor reply received, but it could not be saved to your history: ${saveError.message}`);const id=conversation as string;setConversationId(id);setNotice('Reply saved to your tutor history.');await loadConversations();
+    }catch(cause){setError(cause instanceof Error?cause.message:'Tutor response could not be completed.');}finally{setBusy(false);}}
+
+  return <div className="module-workspace"><Eyebrow>AI NURSING TUTOR</Eyebrow><h1>Study with approved learning material</h1><p className="muted">Answers are grounded in the published resources you select. The tutor does not replace clinical supervision or local protocols.</p>{error&&<p role="alert" className="identity-error">{error}</p>}{notice&&<p role="status" className="identity-success">{notice}</p>}
+    <div className="grid two"><Card><div className="section-heading"><h2>Your conversations</h2><Button onClick={newConversation}>New conversation</Button></div>{loading?<p role="status">Loading tutor workspace…</p>:conversations.length===0?<EmptyState title="No saved tutor conversations">Your saved question history will appear here.</EmptyState>:conversations.map((item)=><Button key={item.id} variant={item.id===conversationId?'primary':'secondary'} onClick={()=>void openConversation(item.id)}>{item.title}</Button>)}</Card>
+      <Card><h2>Conversation</h2>{messages.length===0?<p className="muted">Choose approved material and ask a learning question.</p>:<div className="workspace-stack">{messages.map((message)=><article className="panel" key={message.id}><strong>{message.role==='user'?'You':'Nightingale Nursing Tutor'}</strong><p style={{whiteSpace:'pre-wrap'}}>{message.content}</p>{message.sources.length>0&&<div><small>Approved sources</small><ul>{message.sources.map((source)=><li key={source.id}>{source.title}{source.subject?` · ${source.subject}`:''}</li>)}</ul></div>}</article>)}</div>}
+        <form onSubmit={(event)=>void ask(event)}><fieldset disabled={busy||loading} style={{border:0,padding:0,margin:0}}><legend className="field-label">Approved resources</legend>{resources.length===0?<p role="status">No published approved learning resources are available.</p>:<div className="workspace-stack">{resources.map((resource)=><label className="list-row" key={resource.id}><input type="checkbox" checked={selectedResources.includes(resource.id)} disabled={!selectedResources.includes(resource.id)&&selectedResources.length>=5} onChange={(event)=>setSelectedResources((current)=>event.target.checked?[...current,resource.id]:current.filter((id)=>id!==resource.id))}/><span>{resource.title}{resource.subject?` · ${resource.subject}`:''}</span></label>)}</div>}
+          <label className="field-label" htmlFor="nursing-tutor-question">Your learning question</label><textarea id="nursing-tutor-question" className="field-input" rows={4} maxLength={5000} value={question} onChange={(event)=>setQuestion(event.target.value)} placeholder="Ask about a concept in your selected material."/><p className="muted">Do not include names or identifying details about real patients. The tutor may be unavailable if its provider is not configured.</p><Button variant="primary" type="submit" disabled={busy||resources.length===0||selectedResources.length===0||question.trim().length<5}>{busy?'Generating and saving…':'Ask the tutor'}</Button>
+        </fieldset></form>
+      </Card></div>
+    </div>;
+}

@@ -7,6 +7,19 @@ export const corsHeaders = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
+export function configuredAppOrigin(): string | null {
+  const configured = Deno.env.get('APP_ORIGIN');
+  if (!configured) return null;
+  try {
+    const url = new URL(configured);
+    const isLocalHttp = url.protocol === 'http:' && ['localhost', '127.0.0.1', '::1', '[::1]'].includes(url.hostname);
+    if ((!isLocalHttp && url.protocol !== 'https:') || url.username || url.password || url.pathname !== '/' || url.search || url.hash) return null;
+    return url.origin;
+  } catch {
+    return null;
+  }
+}
+
 export function respond(
   body: unknown,
   status = 200,

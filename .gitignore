@@ -13,3 +13,11 @@ Thumbs.db
 /next/*.zip
 /next/apply-shorts-ui-patch.py
 /next/supabase/.temp/
+
+# Local backups and temporary verification output
+/next/.verify-build-*/
+/next/*.backup-*
+/next/**/*.backup-*
+/next/**/*.bak
+/next/**/*.before-*
+/next/change-supabase-password.ps1

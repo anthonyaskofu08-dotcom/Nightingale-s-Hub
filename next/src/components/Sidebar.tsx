@@ -22,8 +22,10 @@ export const navigation: Record<
       ['overview', 'Overview'],
       ['catalogue', 'Nursing Catalogue'],
       ['exams', 'Examination Centre'],
+      ['timetable', 'Timetable and Classroom'],
       ['case-studies', 'Clinical Case Studies'],
       ['research', 'Assignment Research'],
+      ['assignments', 'Assignments'],
       ['ai-tutor', 'AI Nursing Tutor'],
       ['publications', 'Nightingale Publications'],
       ['shorts', 'Nightingale Shorts'],
@@ -33,6 +35,7 @@ export const navigation: Record<
       ['workspace', 'Academic Workspace'],
       ['activity', 'Learning Activity'],
       ['notifications', 'Notifications'],
+      ['announcements', 'Institution Announcements'],
       ['subscription', 'Subscription'],
       ['profile', 'My Profile'],
     ],
@@ -45,13 +48,14 @@ export const navigation: Record<
       ['subjects', 'My Subjects'],
       ['resources', 'Learning Resources'],
       ['upload', 'Educational Materials'],
-      ['question-bank', 'Question Banks'],
-      ['assessment-prep', 'Examination Preparation'],
+      ['assessment-prep', 'Examination Centre'],
+      ['timetable', 'Timetable and Classroom'],
       ['assignment-support', 'Assignment Support'],
       ['shorts', 'Nightingale Shorts'],
       ['students-activity', 'Student Activity'],
       ['teaching-history', 'Activity History'],
       ['notifications', 'Notifications'],
+      ['announcements', 'Institution Announcements'],
       ['profile', 'My Profile'],
     ],
   },
@@ -63,6 +67,8 @@ export const navigation: Record<
       ['profile', 'Institution Profile'],
       ['programmes', 'Programmes'],
       ['academics', 'Learning Levels'],
+      ['finance', 'Institution Finance'],
+      ['timetable', 'Timetable and Classroom'],
       ['academic-years', 'Academic Years'],
       ['intakes', 'Intakes'],
       ['students', 'Students'],
@@ -76,23 +82,21 @@ export const navigation: Record<
     ],
   },
 
-  global_admin: {
-    label: 'PLATFORM GOVERNANCE',
+  finance: {
+    label: 'INSTITUTION FINANCE',
     items: [
-      ['overview', 'Platform Overview'],
-      ['users', 'User Management'],
-      ['institutions', 'Institutions'],
-      ['registrations', 'Institution Review'],
-      ['catalogue-admin', 'Academic Catalogue'],
+      ['finance', 'Finance Overview'],
+    ],
+  },
+
+  global_admin: {
+    label: 'GLOBAL ADMINISTRATION',
+    items: [
+      ['users', 'Account Management'],
+      ['institutions', 'Institution Management'],
       ['content-management', 'Content Management'],
-      ['knowledge-engine', 'Knowledge Engine'],
-      ['platform-analytics', 'Platform Analytics'],
-      ['audit-log', 'Audit Log'],
-      ['system-activity', 'Administrator Activity'],
-      ['announcements-admin', 'Announcements'],
-      ['support', 'Support & Cases'],
-      ['recovery-cases', 'Exceptional Recovery'],
-      ['settings', 'System Configuration'],
+      ['platform-analytics', 'Registered Users'],
+      ['finance', 'Payments'],
     ],
   },
 };
@@ -115,6 +119,11 @@ const accountDefaults: Record<
     initials: 'IA',
     name: 'Institution account',
     role: 'Institution administrator',
+  },
+  finance: {
+    initials: 'FI',
+    name: 'Finance account',
+    role: 'Institution finance officer',
   },
   global_admin: {
     initials: 'GA',
@@ -154,6 +163,7 @@ export function Sidebar({
         student: 'Student',
         lecturer: 'Lecturer or tutor',
         admin: 'Institution administrator',
+        finance: 'Institution finance officer',
         global_admin: 'Global administrator',
       }[portal]
     : fallback.role;
@@ -256,10 +266,7 @@ function sectionFor(portal: Portal, id: ScreenId) {
         : 'ACADEMIC SETUP';
   }
 
-  return ['catalogue-admin', 'content-management', 'knowledge-engine'].includes(id)
-    ? 'CONTENT'
-    : ['platform-analytics', 'audit-log', 'system-activity', 'announcements-admin', 'support', 'recovery-cases', 'settings'].includes(id)
-      ? 'GOVERNANCE'
-      : 'ACCESS';
-}
+  if (portal === 'global_admin') return 'PLATFORM MANAGEMENT';
 
+  return 'NAVIGATION';
+}

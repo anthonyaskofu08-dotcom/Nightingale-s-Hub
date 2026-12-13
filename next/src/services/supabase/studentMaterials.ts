@@ -15,6 +15,7 @@ export type StudentMaterial = {
     | 'failed'
     | 'needs_review';
   addedAt: string;
+  updatedAt: string;
 };
 
 export type StudentLearningResponse = {
@@ -38,6 +39,7 @@ type StudentMaterialRow = {
   file_size: number;
   processing_status: StudentMaterial['processingStatus'];
   created_at: string;
+  updated_at:string;
 };
 
 type StudentLearningResponseRow = {
@@ -72,6 +74,7 @@ function mapMaterial(row: StudentMaterialRow): StudentMaterial {
     fileSize: Number(row.file_size),
     processingStatus: row.processing_status,
     addedAt: row.created_at,
+    updatedAt: row.updated_at,
   };
 }
 
@@ -96,7 +99,7 @@ export async function listStudentMaterials(): Promise<StudentMaterial[]> {
   const { data, error } = await supabase
     .from('student_materials')
     .select(
-      'id,title,file_name,category,storage_path,mime_type,file_size,processing_status,created_at'
+      'id,title,file_name,category,storage_path,mime_type,file_size,processing_status,created_at,updated_at'
     )
     .order('created_at', { ascending: false });
 
@@ -164,7 +167,7 @@ export async function uploadStudentMaterial(
       file_size: file.size,
     })
     .select(
-      'id,title,file_name,category,storage_path,mime_type,file_size,processing_status,created_at'
+      'id,title,file_name,category,storage_path,mime_type,file_size,processing_status,created_at,updated_at'
     )
     .single();
 
@@ -196,6 +199,19 @@ export async function uploadStudentMaterial(
   }
 
   return mapMaterial(data as StudentMaterialRow);
+}
+
+export async function retryStudentMaterialProcessing(materialId:string):Promise<'completed'|'failed'>{
+  const supabase=requireSupabase();
+  const {data:auth,error:authError}=await supabase.auth.getUser();
+  if(authError)throw authError;
+  if(!auth.user)throw new Error('Sign in before retrying material processing.');
+  const {data,error}=await supabase.functions.invoke('process-knowledge-material',{body:{material_id:materialId}});
+  if(error)throw error;
+  if(data?.success!==true||!Array.isArray(data.results))throw new Error(data?.error||'The processing service returned an invalid response.');
+  const result=data.results.find((item:Record<string,unknown>)=>item.materialId===materialId);
+  if(!result)throw new Error('No retry was started. The job may still be processing or may have reached its retry limit.');
+  return result.status==='completed'?'completed':'failed';
 }
 
 export async function deleteStudentMaterial(

@@ -1,10 +1,11 @@
-import type { RefObject } from 'react';
+﻿import type { RefObject } from 'react';
 import type { Portal, StudentPathway } from '../data/models';
 
 const portalNames: Record<Portal, string> = {
   student: 'Student Portal',
   lecturer: 'Lecturer Portal',
   admin: 'Institution Administrator',
+  finance: 'Institution Finance',
   global_admin: 'Global Administrator',
 };
 
@@ -20,6 +21,9 @@ type Props = {
   onPathwayChange: (pathway: StudentPathway) => void;
   demoMode: boolean;
   onLogout: () => void;
+  displayName?: string;
+  academicDetails?: string;
+  onOverview: () => void;
 };
 
 export function Topbar({
@@ -34,20 +38,28 @@ export function Topbar({
   onPathwayChange,
   demoMode,
   onLogout,
+  displayName,
+  academicDetails,
+  onOverview,
 }: Props) {
   return (
     <header className="topbar">
-      <button
-        ref={menuButtonRef}
-        className="menu-button"
-        type="button"
-        aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-        aria-controls="sidebar"
-        aria-expanded={menuOpen}
-        onClick={onMenuToggle}
-      >
-        {menuOpen ? 'Close' : 'Menu'}
-      </button>
+      <div className="topbar-left">
+        <button
+          ref={menuButtonRef}
+          className="menu-button"
+          type="button"
+          aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+          aria-controls="sidebar"
+          aria-expanded={menuOpen}
+          onClick={onMenuToggle}
+        >
+          {menuOpen ? 'Close' : 'Menu'}
+        </button>
+        <button type="button" className="overview-shortcut" onClick={onOverview}>
+          Overview
+        </button>
+      </div>
 
       <div
         ref={titleRef}
@@ -59,10 +71,15 @@ export function Topbar({
         {title}
       </div>
 
+      <div className="topbar-brand" aria-label="Nightingale's Hub">
+        <span>Nightingale's Hub</span>
+        <small>Learning with Ease</small>
+      </div>
+
       <div className="topbar-controls">
         {demoMode ? (
           <>
-            <label className="sr-only" htmlFor="portal-select">Choose demonstration portal</label>
+            <label className="sr-only" htmlFor="portal-select">Choose portal</label>
             <select
               id="portal-select"
               value={portal}
@@ -86,14 +103,29 @@ export function Topbar({
                 </select>
               </>
             )}
+            <button type="button" className="button topbar-logout" onClick={onLogout}>
+              Exit
+            </button>
           </>
         ) : (
-          <span className="authenticated-chip">Signed in</span>
+          <details className="profile-menu">
+            <summary className="profile-menu-trigger">
+              <span className="profile-menu-avatar">
+                {(displayName || 'S').trim().charAt(0).toUpperCase()}
+              </span>
+              <span className="profile-menu-label">My Profile</span>
+            </summary>
+            <div className="profile-menu-panel">
+              <strong className="profile-menu-name">{displayName || 'My Account'}</strong>
+              <p className="profile-menu-academic">
+                {academicDetails || 'Academic details are loading...'}
+              </p>
+              <button type="button" className="button profile-menu-logout" onClick={onLogout}>
+                Log out
+              </button>
+            </div>
+          </details>
         )}
-
-        <button type="button" className="button topbar-logout" onClick={onLogout}>
-          {demoMode ? 'Exit demo' : 'Log out'}
-        </button>
       </div>
     </header>
   );

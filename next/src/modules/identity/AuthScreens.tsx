@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { isSupabaseConfigured, requireSupabase } from '../../services/supabase/client';
-import { loginIndependent, loginInstitutional, redeemInstitutionalInvitation, registerIndependentStudent, requestPasswordRecovery, updateRecoveredPassword } from '../../services/identity/auth';
+import { loginIndependent, loginInstitutional, redeemInstitutionalInvitation, registerIndependentStudent, requestPasswordRecovery, updateRecoveredPassword, signOut } from '../../services/identity/auth';
 import { linkIndependentAccount, registerInstitutionApplicant } from '../../services/identity/auth';
 import { Button } from '../../components/ui/Primitives';
 
-type Props = { onSession: (session: Session) => void; onDemo: () => void };
+type Props = { onSession: (session: Session) => void; onDemo: () => void; recoveryValid: boolean };
 type Choice = {
   id: string;
   name: string;
@@ -14,7 +14,7 @@ type Choice = {
 };
 const styles = { page: 'identity-page', card: 'identity-card' };
 
-export default function AuthScreens({ onSession, onDemo }: Props) {
+export default function AuthScreens({ onSession, onDemo, recoveryValid }: Props) {
   const [path, setPath] = useState(`${location.pathname}${location.search}`);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -62,12 +62,13 @@ export default function AuthScreens({ onSession, onDemo }: Props) {
   }, []);
 
   const go = (to: string) => { history.pushState({}, '', to); setPath(to); setError(''); setMessage(''); };
-  const submit = async (event: FormEvent, action: () => Promise<unknown>, success?: string) => {
+  const submit = async (event: FormEvent, action: () => Promise<unknown>, success?: string, nextRoute?: string) => {
     event.preventDefault(); setBusy(true); setError(''); setMessage('');
     try {
       const result = await action();
       const session = (result as { session?: Session | null; data?: { session?: Session | null } })?.session ?? (result as { data?: { session?: Session | null } })?.data?.session;
-      if (session) onSession(session);
+      if (nextRoute) { go(nextRoute); setMessage(success ?? 'Request completed.'); }
+      else if (session) onSession(session);
       else setMessage(success ?? 'Request received. Check your email or follow the secure setup link.');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'We could not complete that request. Please try again.'); }
     finally { setBusy(false); }
@@ -96,7 +97,7 @@ export default function AuthScreens({ onSession, onDemo }: Props) {
     body = <ForgotPassword busy={busy} error={error} message={message} back={() => go('/login')} submit={submit}/>;
   }
   else if (route === '/reset-password') {
-    body = <ResetPassword busy={busy} error={error} message={message} submit={submit}/>;
+    body = <ResetPassword busy={busy} error={error} message={message} recoveryValid={recoveryValid} go={go} submit={submit}/>;
   }
   else if (route === '/register/institution') {
     body = <InstitutionRegistration back={() => go('/register')} busy={busy} error={error} message={message} submit={submit}/>;
@@ -295,8 +296,44 @@ export function LinkInstitutionInvitation({ session, onLinked }: { session: Sess
 
 function ForgotPassword(p: { busy: boolean; error: string; message: string; back: () => void; submit: (event: FormEvent, action: () => Promise<unknown>, success?: string) => void }) { return <><button className="text-button" onClick={p.back}>Back</button><h1>Reset your password</h1><p className="muted">We'll send a secure reset link to your account email.</p><form onSubmit={(e) => p.submit(e, async () => { const f = new FormData(e.currentTarget); await requestPasswordRecovery(String(f.get('email'))); }, 'If an account uses that email, a secure recovery link is on its way.') }><Field name="email" label="Email address" type="email" autoComplete="email" required/><Feedback error={p.error} message={p.message}/><Button variant="primary" type="submit" disabled={p.busy}>{p.busy ? 'Sending...' : 'Send reset link'}</Button></form></>; }
 
-function ResetPassword(p: { busy: boolean; error: string; message: string; submit: (event: FormEvent, action: () => Promise<unknown>, success?: string) => void }) { return <><p className="identity-kicker">ACCOUNT RECOVERY</p><h1>Choose a new password</h1><form onSubmit={(e) => p.submit(e, async () => { const f = new FormData(e.currentTarget); await updateRecoveredPassword(String(f.get('password'))); }, 'Your password has been updated. You can now log in.') }><Field name="password" label="New password" type="password" minLength={10} autoComplete="new-password" required/><Feedback error={p.error} message={p.message}/><Button variant="primary" type="submit" disabled={p.busy}>{p.busy ? 'Updating...' : 'Save new password'}</Button></form></>; }
+function ResetPassword(p: {
+  busy: boolean;
+  error: string;
+  message: string;
+  recoveryValid: boolean;
+  go: (to: string) => void;
+  submit: (event: FormEvent, action: () => Promise<unknown>, success?: string, nextRoute?: string) => void;
+}) {
+  if (!p.recoveryValid) {
+    return <>
+      <p className="identity-kicker">ACCOUNT RECOVERY</p>
+      <h1>Recovery link unavailable</h1>
+      <p className="muted">This recovery link is invalid, expired, or has already been used. Request a new link to continue.</p>
+      <Feedback error={p.error} message={p.message}/>
+      <Button variant="primary" type="button" onClick={() => p.go('/forgot-password')}>Request another reset link</Button>
+      <button className="text-button" type="button" onClick={() => p.go('/login')}>Return to login</button>
+    </>;
+  }
 
+  return <>
+    <p className="identity-kicker">ACCOUNT RECOVERY</p>
+    <h1>Choose a new password</h1>
+    <form onSubmit={(e) => p.submit(e, async () => {
+      const f = new FormData(e.currentTarget);
+      const password = String(f.get('password') ?? '');
+      const confirmation = String(f.get('confirmPassword') ?? '');
+      if (password.length < 10) throw new Error('Your password must contain at least 10 characters.');
+      if (password !== confirmation) throw new Error('The passwords do not match.');
+      await updateRecoveredPassword(password);
+      await signOut();
+    }, 'Your password has been updated. Please log in using your new password.', '/login')}>
+      <Field name="password" label="New password" type="password" minLength={10} autoComplete="new-password" required/>
+      <Field name="confirmPassword" label="Confirm new password" type="password" minLength={10} autoComplete="new-password" required/>
+      <Feedback error={p.error} message={p.message}/>
+      <Button variant="primary" type="submit" disabled={p.busy}>{p.busy ? 'Updating...' : 'Save new password'}</Button>
+    </form>
+  </>;
+}
 function InstitutionRegistration(p: { back: () => void; busy: boolean; error: string; message: string; submit: (event: FormEvent, action: () => Promise<unknown>, success?: string) => void }) { return <><button className="text-button" onClick={p.back}>Back</button><p className="identity-kicker">INSTITUTION ONBOARDING</p><h1>Request institution registration</h1><p className="muted">Submission creates a pending application only. It does not grant administrator privileges or approve the institution.</p><form onSubmit={(e) => p.submit(e, async () => { const f = new FormData(e.currentTarget); return registerInstitutionApplicant({ institutionName: String(f.get('institutionName')), institutionType: String(f.get('institutionType')), location: String(f.get('location')), officialContact: String(f.get('officialContact')), applicantName: String(f.get('applicantName')), email: String(f.get('email')), password: String(f.get('password')) }); }, 'Verify your email to submit the institution for review. No administrator role has been granted.') }><Field name="institutionName" label="Institution name" required/><Field name="institutionType" label="Institution type" required/><Field name="location" label="Location" required/><Field name="officialContact" label="Official institution contact email" type="email" required/><Field name="applicantName" label="Your full name" required/><Field name="email" label="Your email address" type="email" autoComplete="email" required/><Field name="password" label="Create a password" type="password" minLength={10} autoComplete="new-password" required/><Feedback error={p.error} message={p.message}/><Button variant="primary" type="submit" disabled={p.busy}>{p.busy ? 'Submitting...' : 'Submit for verification'}</Button></form></>; }
 
 function Field(props: { name: string; label: string; type?: string; autoComplete?: string; minLength?: number; required?: boolean; value?: string; onChange?: (event: React.ChangeEvent<HTMLInputElement>) => void }) { return <label className="field-label">{props.label}<input name={props.name} type={props.type ?? 'text'} autoComplete={props.autoComplete} minLength={props.minLength} required={props.required} value={props.value} onChange={props.onChange}/></label>; }

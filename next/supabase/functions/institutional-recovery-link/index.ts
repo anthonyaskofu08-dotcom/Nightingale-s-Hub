@@ -1,4 +1,4 @@
-import { preflight, publicError, requireAdmin, respond, serviceClient, provisioningRecord } from '../_shared/core.ts';
+import { configuredAppOrigin, preflight, publicError, requireAdmin, respond, serviceClient, provisioningRecord } from '../_shared/core.ts';
 
 Deno.serve(async (request) => {
   const option = preflight(request); if (option) return option;
@@ -11,6 +11,8 @@ Deno.serve(async (request) => {
     const caseReference = String(body.caseReference ?? '').trim();
     if (verificationMethod.length < 5 || verificationMethod.length > 200 || caseReference.length < 3 || caseReference.length > 200) return respond({ error: 'Record the official verification method and a minimal case reference.' }, 400);
     const { admin, actorId, institutionId } = await requireAdmin(request, body.institutionId);
+    const appOrigin = configuredAppOrigin();
+    if (!appOrigin) return respond({ error: 'Password recovery links are temporarily unavailable.' }, 503);
     const { data: record } = await provisioningRecord(admin, institutionId, accountType, body.identifier);
     if (!record?.account_user_id || record.verification_status !== 'verified') return respond({ error: 'No active matching account could be verified.' }, 404);
     const role = await admin.from('role_assignments').select('id').eq('user_id', record.account_user_id).eq('institution_id', institutionId).in('role', accountType === 'student' ? ['institutional_student'] : ['tutor','lecturer']).eq('status', 'active').maybeSingle();
@@ -18,7 +20,7 @@ Deno.serve(async (request) => {
     if (!role.data || user.error || !user.data.user?.email) return respond({ error: 'No active matching account could be verified.' }, 404);
     const requested = await admin.rpc('create_institutional_recovery_request', { p_actor_id: actorId, p_record_id: record.id, p_method: verificationMethod, p_case_reference: caseReference });
     if (requested.error || !requested.data) return respond({ error: 'Recovery request could not be recorded. No link was generated.' }, 409);
-    const redirectTo = `${Deno.env.get('APP_ORIGIN')}/reset-password`;
+    const redirectTo = `${appOrigin}/reset-password`;
     const generated = await admin.auth.admin.generateLink({ type: 'recovery', email: user.data.user.email, options: { redirectTo } });
     if (generated.error || !generated.data.properties?.action_link) {
       const failed = await admin.rpc('complete_institutional_recovery_request', { p_actor_id: actorId, p_request_id: requested.data, p_outcome: 'failed', p_failure_code: 'recovery_link_generation_failed' });

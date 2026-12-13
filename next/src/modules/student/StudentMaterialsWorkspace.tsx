@@ -6,6 +6,7 @@ import {
   deleteStudentMaterial,
   listStudentLearningResponses,
   generateStudentLearningResponse,
+  retryStudentMaterialProcessing,
   deleteStudentLearningResponse,
   type StudentMaterial,
   type StudentLearningResponse,
@@ -96,6 +97,7 @@ export default function StudentMaterialsWorkspace() {
   const [uploading, setUploading] = useState(false);
   const [generating, setGenerating] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [retrying, setRetrying] = useState<string | null>(null);
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [title, setTitle] = useState('');
@@ -103,6 +105,7 @@ export default function StudentMaterialsWorkspace() {
 
   const [activeResponse, setActiveResponse] =
     useState<StudentLearningResponse | null>(null);
+  const [clockNow,setClockNow]=useState(Date.now());
 
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -133,6 +136,8 @@ export default function StudentMaterialsWorkspace() {
   useEffect(() => {
     void loadWorkspace();
   }, []);
+
+  useEffect(()=>{const timer=window.setInterval(()=>setClockNow(Date.now()),60_000);return()=>window.clearInterval(timer);},[]);
 
   async function handleUpload() {
     if (!selectedFile) {
@@ -203,6 +208,13 @@ export default function StudentMaterialsWorkspace() {
     } finally {
       setGenerating(null);
     }
+  }
+
+  async function handleRetryProcessing(material:StudentMaterial){
+    setRetrying(material.id);setError('');setMessage('');
+    try{const status=await retryStudentMaterialProcessing(material.id);await loadWorkspace();if(status==='completed')setMessage('Document processing completed.');else setError('The retry ran but processing failed again. Review the file and try later.');}
+    catch(err){await loadWorkspace();setError(err instanceof Error?err.message:'Document processing could not be retried.');}
+    finally{setRetrying(null);}
   }
 
   async function handleDeleteMaterial(material: StudentMaterial) {
@@ -431,6 +443,8 @@ export default function StudentMaterialsWorkspace() {
                           ? 'Creating questions...'
                           : 'Generate questions'}
                       </Button>
+
+                      {(material.processingStatus==='failed'||(material.processingStatus==='processing'&&clockNow-new Date(material.updatedAt).getTime()>10*60_000))&&<Button variant="secondary" disabled={Boolean(retrying)||isGenerating||deleting===material.id} onClick={()=>void handleRetryProcessing(material)}>{retrying===material.id?'Retrying processing…':material.processingStatus==='failed'?'Retry document processing':'Resume stalled processing'}</Button>}
 
                       <Button
                         variant="quiet"

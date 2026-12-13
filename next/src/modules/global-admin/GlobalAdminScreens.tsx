@@ -10,6 +10,7 @@ import {
 } from '../../services/identity/auth';
 import ShortsWorkspace from '../shared/ShortsWorkspace';
 import KnowledgeLibraryAdmin from './KnowledgeLibraryAdmin';
+import AccountManagement from './AccountManagement';
 
 type Registration = {
   id: string;
@@ -159,6 +160,10 @@ export default function GlobalAdminScreens({
     }
   };
 
+  if (screen === 'users') {
+    return <AccountManagement />;
+  }
+
   if (screen === 'content-management') {
     return <ContentManagement />;
   }
@@ -248,12 +253,12 @@ export default function GlobalAdminScreens({
               <div>
                 <h2>{row.institution_name}</h2>
                 <p className="muted">
-                  {row.institution_type} · {row.location}
+                  {row.institution_type} Â· {row.location}
                 </p>
               </div>
               <span className="status-chip">
                 {row.status}
-                {row.verified ? ' · verified' : ''}
+                {row.verified ? ' Â· verified' : ''}
               </span>
             </div>
 
@@ -440,10 +445,10 @@ function ExceptionalRecoveryCases({
             <div className="section-heading">
               <div>
                 <h2>
-                  {row.account_type} recovery · {row.status}
+                  {row.account_type} recovery Â· {row.status}
                 </h2>
                 <p className="muted">
-                  Request {row.id} · institution {row.institution_id}
+                  Request {row.id} Â· institution {row.institution_id}
                 </p>
               </div>
               <span className="status-chip">{row.status}</span>
@@ -508,6 +513,7 @@ function AcademicCatalogue({
   const [levels, setLevels] = useState<
     { id: string; name: string; sort_order: number; active: boolean }[]
   >([]);
+  const [units, setUnits] = useState<{ id: string; code: string; name: string; subject_area: string; programme_id: string; learning_level_id: string; default_year_of_study: number | null; active: boolean }[]>([]);
 
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -515,7 +521,7 @@ function AcademicCatalogue({
   const reload = async () => {
     const client = requireSupabase();
 
-    const [p, l] = await Promise.all([
+    const [p, l, u] = await Promise.all([
       client
         .from('programmes')
         .select('id,name,active')
@@ -524,13 +530,47 @@ function AcademicCatalogue({
         .from('learning_levels')
         .select('id,name,sort_order,active')
         .order('sort_order'),
+      client.from('academic_units').select('id,code,name,subject_area,programme_id,learning_level_id,default_year_of_study,active').order('code'),
     ]);
 
     if (p.error) throw p.error;
     if (l.error) throw l.error;
+    if (u.error && !['PGRST205', '42P01'].includes(u.error.code ?? '')) throw u.error;
 
     setProgrammes(p.data ?? []);
     setLevels(l.data ?? []);
+    setUnits(u.error ? [] : (u.data ?? []));
+  };
+
+  const submitUnit = async (event: FormEvent) => {
+    event.preventDefault();
+    const form = event.currentTarget as HTMLFormElement;
+    const values = new FormData(form);
+    setBusy(true); setError('');
+    try {
+      const { data: auth, error: authError } = await requireSupabase().auth.getUser();
+      if (authError) throw authError;
+      if (!auth.user) throw new Error('Sign in to manage the academic catalogue.');
+      const { error: insertError } = await requireSupabase().from('academic_units').insert({
+        code: String(values.get('code')).trim().toUpperCase(), name: String(values.get('unitName')).trim(),
+        subject_area: String(values.get('subjectArea') ?? '').trim(), description: String(values.get('description') ?? '').trim(),
+        programme_id: String(values.get('programmeId')), learning_level_id: String(values.get('levelId')),
+        default_year_of_study: Number(values.get('year')), created_by: auth.user.id,
+      });
+      if (insertError) throw insertError;
+      await reload(); form.reset(); notify('Academic unit added to the central catalogue.');
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Academic unit could not be added.'); }
+    finally { setBusy(false); }
+  };
+
+  const toggleUnit = async (id: string, active: boolean) => {
+    setBusy(true); setError('');
+    try {
+      const { error: updateError } = await requireSupabase().from('academic_units').update({ active: !active, updated_at: new Date().toISOString() }).eq('id', id);
+      if (updateError) throw updateError;
+      await reload(); notify(active ? 'Academic unit deactivated.' : 'Academic unit reactivated.');
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'Academic unit could not be changed.'); }
+    finally { setBusy(false); }
   };
 
   useEffect(() => {
@@ -681,7 +721,7 @@ function AcademicCatalogue({
               <div>
                 <b>{item.name}</b>
                 <small>
-                  Order {item.sort_order} ·{' '}
+                  Order {item.sort_order} Â·{' '}
                   {item.active ? 'Active' : 'Inactive'}
                 </small>
               </div>
@@ -698,6 +738,19 @@ function AcademicCatalogue({
           ))}
         </Card>
       </div>
+
+      <Card>
+        <h2>Academic units</h2>
+        <p>Publish approved units against programme and academic-level records. Institutions can then offer them for a term and cohort.</p>
+        <form onSubmit={(event) => void submitUnit(event)}>
+          <div className="grid two"><Field name="code" label="Unit code" required/><Field name="unitName" label="Unit name" required/></div>
+          <div className="grid two"><label className="field-label">Programme<select name="programmeId" required defaultValue=""><option value="" disabled>Choose active programme</option>{programmes.filter((item) => item.active).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label className="field-label">Academic level<select name="levelId" required defaultValue=""><option value="" disabled>Choose active level</option>{levels.filter((item) => item.active).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label></div>
+          <div className="grid two"><Field name="subjectArea" label="Subject area"/><label className="field-label">Default year of study<input type="number" name="year" min="1" max="10" defaultValue="1" required/></label></div>
+          <Field name="description" label="Description"/>
+          <Button variant="primary" type="submit" disabled={busy || !programmes.some((item) => item.active) || !levels.some((item) => item.active)}>Add academic unit</Button>
+        </form>
+        {units.map((item) => <div className="list-row" key={item.id}><div><b>{item.code} Â· {item.name}</b><small>{item.subject_area} Â· {item.active ? 'Active' : 'Inactive'}</small></div><Button disabled={busy} onClick={() => void toggleUnit(item.id, item.active)}>{item.active ? 'Deactivate' : 'Reactivate'}</Button></div>)}
+      </Card>
 
       <Card>
         <p>
@@ -916,4 +969,3 @@ function ContentManagement() {
     </>
   );
 }
-

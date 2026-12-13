@@ -2,13 +2,15 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent, ChangeEvent } from 'react';
 import type { ScreenId, StudentPathway } from '../../data/models';
-import { Button, Card, Eyebrow } from '../../components/ui/Primitives';
+import { Button, Card, EmptyState, Eyebrow } from '../../components/ui/Primitives';
 import {
   createStudentWorkspaceNote,
   deleteStudentWorkspaceNote,
   listStudentWorkspaceNotes,
   type StudentWorkspaceNote,
 } from '../../services/supabase/studentWorkspace';
+import { requireSupabase } from '../../services/supabase/client';
+import { listMyLearningActivity, type LearningActivity } from '../../services/supabase/learningActivity';
 
 export default function StudentAccountScreens({
   screen,
@@ -27,6 +29,8 @@ export default function StudentAccountScreens({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [activity, setActivity] = useState<LearningActivity[]>([]);
+  const [loadingActivity, setLoadingActivity] = useState(false);
 
   useEffect(() => {
     setProfileName(displayName);
@@ -44,6 +48,18 @@ export default function StudentAccountScreens({
         if (active) setError(cause instanceof Error ? cause.message : 'Your study notes could not be loaded.');
       })
       .finally(() => { if (active) setLoadingNotes(false); });
+    return () => { active = false; };
+  }, [screen]);
+
+  useEffect(() => {
+    if (screen !== 'activity') return;
+    let active = true;
+    setLoadingActivity(true);
+    setError('');
+    void listMyLearningActivity()
+      .then((items) => { if (active) setActivity(items); })
+      .catch((cause: unknown) => { if (active) setError(cause instanceof Error ? cause.message : 'Learning activity could not be loaded.'); })
+      .finally(() => { if (active) setLoadingActivity(false); });
     return () => { active = false; };
   }, [screen]);
 
@@ -102,20 +118,30 @@ export default function StudentAccountScreens({
     }
   };
 
-  const saveProfile = (event: FormEvent<HTMLFormElement>) => {
+  const saveProfile = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-
     const cleanedName = profileName.trim();
-
     if (!cleanedName) {
       setError('Enter your display name.');
       return;
     }
 
-    setProfileName(cleanedName);
-    setMessage('Your display name has been updated in this session.');
+    setBusy(true);
     setError('');
-    notify('Display name updated.');
+    setMessage('');
+    try {
+      const { error: updateError } = await requireSupabase().auth.updateUser({
+        data: { display_name: cleanedName },
+      });
+      if (updateError) throw updateError;
+      setProfileName(cleanedName);
+      setMessage('Your display name has been saved.');
+      notify('Display name saved.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Your profile could not be saved.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -275,7 +301,7 @@ export default function StudentAccountScreens({
           </form>
 
           <p className="identity-small">
-            This changes the name shown during this session only.
+            Your display name is saved to your account.
           </p>
         </Card>
       )}
@@ -284,20 +310,13 @@ export default function StudentAccountScreens({
         <>
           <Card>
             <h2>Learning activity</h2>
-            <p>
-              Your learning history will show activity such as resources
-              opened, topics studied, examinations attempted, assignments
-              submitted and learning progress.
-            </p>
+            <p>Your private learning history records published resources opened, assignments submitted, feedback released and assessment results released.</p>
           </Card>
-
-          <Card>
-            <h2>Activity tracking</h2>
-            <p className="muted">
-              Activity records will appear here when the learning modules
-              are connected to the student activity system.
-            </p>
-          </Card>
+          {error&&<p role="alert" className="identity-error">{error}</p>}
+          {loadingActivity?<Card><p role="status">Loading your learning activity…</p></Card>:activity.length===0?<EmptyState title="No learning activity recorded yet">Open an approved catalogue resource, submit coursework or review a released result to begin your private activity history.</EmptyState>:<>
+            <div className="stats"><div className="stat"><small>Recent learning events</small><strong>{activity.length}</strong></div><div className="stat"><small>Resources opened</small><strong>{activity.filter((item)=>item.activity_type==='resource_opened').length}</strong></div><div className="stat"><small>Coursework and result events</small><strong>{activity.filter((item)=>item.activity_type!=='resource_opened').length}</strong></div></div>
+            <Card><h2>Recent activity</h2>{activity.map((item)=><article className="list-row" key={item.id}><div><strong>{item.title}</strong><small>{item.activity_type.replaceAll('_',' ')} · {new Date(item.occurred_at).toLocaleString()}</small></div></article>)}</Card>
+          </>}
         </>
       )}
     </>

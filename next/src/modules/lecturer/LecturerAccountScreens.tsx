@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { ScreenId } from '../../data/models';
 import { Button, Card, Eyebrow } from '../../components/ui/Primitives';
 import { requireSupabase } from '../../services/supabase/client';
+import { listAllocatedStudents, listMyTeachingUnits, type AllocatedStudent, type MyTeachingUnit } from '../../services/supabase/institutionAcademic';
 
 type Authorization = {
   id: string;
@@ -21,22 +22,38 @@ export default function LecturerAccountScreens({
   notify: (message: string) => void;
 }) {
   const [authorizations, setAuthorizations] = useState<Authorization[]>([]);
+  const [teachingUnits, setTeachingUnits] = useState<MyTeachingUnit[]>([]);
+  const [selectedOffering, setSelectedOffering] = useState('');
+  const [roster, setRoster] = useState<AllocatedStudent[]>([]);
+  const [rosterLoading, setRosterLoading] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
     let active = true;
-    void requireSupabase()
-      .from('tutor_authorizations')
-      .select('id,subject_name,programme_id,status,institutions(name)')
-      .eq('status', 'active')
-      .order('subject_name')
-      .then(({ data, error: queryError }) => {
-        if (!active) return;
-        if (queryError) setError(queryError.message);
-        else setAuthorizations(data ?? []);
-      });
+    void Promise.all([
+      requireSupabase().from('tutor_authorizations').select('id,subject_name,programme_id,status,institutions(name)').eq('status', 'active').order('subject_name'),
+      listMyTeachingUnits(),
+    ]).then(([authorizationResult, unitRows]) => {
+      if (!active) return;
+      if (authorizationResult.error) setError(authorizationResult.error.message);
+      else setAuthorizations(authorizationResult.data ?? []);
+      setTeachingUnits(unitRows);
+      setSelectedOffering((current) => current || unitRows[0]?.unit_offering_id || '');
+    }).catch((cause: unknown) => {
+      if (active) setError(cause instanceof Error ? cause.message : 'Teaching assignments could not be loaded.');
+    });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => {
+    if (screen !== 'students-activity' || !selectedOffering) { setRoster([]); return; }
+    let active = true;
+    setRosterLoading(true);
+    void listAllocatedStudents(selectedOffering).then((rows) => { if (active) setRoster(rows); })
+      .catch((cause: unknown) => { if (active) setError(cause instanceof Error ? cause.message : 'Class roster could not be loaded.'); })
+      .finally(() => { if (active) setRosterLoading(false); });
+    return () => { active = false; };
+  }, [screen, selectedOffering]);
 
   const title = screen === 'overview'
     ? 'Teaching dashboard'
@@ -72,6 +89,7 @@ export default function LecturerAccountScreens({
       )}
 
       {screen === 'subjects' && (
+        <>
         <Card>
           <h2>Active subject permissions</h2>
           {authorizations.length === 0 ? (
@@ -86,6 +104,8 @@ export default function LecturerAccountScreens({
             </div>
           ))}
         </Card>
+        <Card><h2>Allocated unit offerings</h2>{teachingUnits.length === 0 ? <p className="muted">No unit offerings are allocated to your account.</p> : teachingUnits.map((allocation) => { const unit = allocation.institution_unit_offerings; return <div className="list-row" key={allocation.id}><div><b>{unit.academic_units.code} · {unit.academic_units.name}</b><small>{unit.institution_academic_terms.academic_year} · {unit.institution_academic_terms.semester} · {unit.programmes.name}, Year {unit.year_of_study}{unit.class_name ? ` · ${unit.class_name}` : ''}</small></div><span className="status-chip">Assigned</span></div>; })}</Card>
+        </>
       )}
 
       {screen === 'profile' && (
@@ -97,8 +117,9 @@ export default function LecturerAccountScreens({
 
       {screen === 'students-activity' && (
         <Card>
-          <h2>Student activity</h2>
-          <p className="muted">This workspace is not connected. Student records are not displayed until class and subject scope is configured.</p>
+          <h2>Allocated class roster</h2>
+          {teachingUnits.length === 0 ? <p className="muted">No active unit offerings are allocated to your account.</p> : <label className="field-label">Unit offering<select value={selectedOffering} onChange={(event) => setSelectedOffering(event.target.value)}>{teachingUnits.map((allocation) => { const unit = allocation.institution_unit_offerings; return <option key={allocation.id} value={allocation.unit_offering_id}>{unit.academic_units.code} · {unit.academic_units.name} · {unit.institution_academic_terms.semester} · Year {unit.year_of_study}</option>; })}</select></label>}
+          {rosterLoading ? <p role="status">Loading authorised student roster…</p> : roster.length === 0 ? <p className="muted">No enrolled students are currently assigned to this class.</p> : roster.map((student) => <div className="list-row" key={student.student_user_id}><div><b>{student.display_name}</b><small>Admission number: {student.admission_number}</small></div><span className="status-chip">{student.enrolment_status}</span></div>)}
         </Card>
       )}
 

@@ -253,7 +253,10 @@ export async function requestPasswordRecovery(email: string) {
 }
 
 export async function updateRecoveredPassword(password: string) {
-  const { error } = await requireSupabase().auth.updateUser({ password });
+  const client = requireSupabase();
+  const { data: sessionData, error: sessionError } = await client.auth.getSession();
+  if (sessionError || !sessionData.session) throw new Error('Your recovery session is missing or expired. Request a new password reset link.');
+  const { error } = await client.auth.updateUser({ password });
   if (error) throw error;
 }
 

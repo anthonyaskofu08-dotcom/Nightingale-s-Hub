@@ -1,0 +1,1557 @@
+=== EDGE FUNCTIONS ===
+
+C:\Nightingale-Working-20261205\next\supabase\functions\institutional-login\index.ts:31
+      const role = await admin.from('role_assignments').select('id').eq('user_id', record.data.account_user_id).eq('institution_id', institutionId).in('role', accountType === 'student' ? ['institutional_student'] : ['tutor','lecturer']).eq('status', 'active').maybeSingle();
+
+C:\Nightingale-Working-20261205\next\supabase\functions\institutional-login\index.ts:40
+      const user = await admin.auth.admin.getUserById(eligibleUserId);
+
+C:\Nightingale-Working-20261205\next\supabase\functions\institutional-recovery-link\index.ts:18
+    const role = await admin.from('role_assignments').select('id').eq('user_id', record.account_user_id).eq('institution_id', institutionId).in('role', accountType === 'student' ? ['institutional_student'] : ['tutor','lecturer']).eq('status', 'active').maybeSingle();
+
+C:\Nightingale-Working-20261205\next\supabase\functions\institutional-recovery-link\index.ts:19
+    const user = await admin.auth.admin.getUserById(record.account_user_id);
+
+C:\Nightingale-Working-20261205\next\supabase\functions\institutional-recovery-link\index.ts:24
+    const generated = await admin.auth.admin.generateLink({ type: 'recovery', email: user.data.user.email, options: { redirectTo } });
+
+C:\Nightingale-Working-20261205\next\supabase\functions\manage-academic-catalogue\index.ts:11
+    const admin = serviceClient(); const role = await admin.from('role_assignments').select('id').eq('user_id', auth.user.id).eq('role', 'global_admin').eq('status', 'active').maybeSingle();
+
+C:\Nightingale-Working-20261205\next\supabase\functions\manage-knowledge-library\index.ts:40
+    .from("role_assignments")
+
+C:\Nightingale-Working-20261205\next\supabase\functions\moderate-nightingale-short\index.ts:255
+      .from('role_assignments')
+
+C:\Nightingale-Working-20261205\next\supabase\functions\process-knowledge-material\index.ts:101
+        .from("role_assignments")
+
+C:\Nightingale-Working-20261205\next\supabase\functions\reconcile-institutional-provisioning\index.ts:16
+        const updated = await admin.auth.admin.updateUserById(job.auth_user_id, { ban_duration: 'none' });
+
+C:\Nightingale-Working-20261205\next\supabase\functions\reconcile-institutional-provisioning\index.ts:24
+      const found = await admin.auth.admin.getUserByEmail(email);
+
+C:\Nightingale-Working-20261205\next\supabase\functions\reconcile-institutional-provisioning\index.ts:28
+        const deleted = await admin.auth.admin.deleteUser(found.data.user.id);
+
+C:\Nightingale-Working-20261205\next\supabase\functions\redeem-institutional-invitation\index.ts:40
+    let authUser = await admin.auth.admin.getUserByEmail(email);
+
+C:\Nightingale-Working-20261205\next\supabase\functions\redeem-institutional-invitation\index.ts:42
+      const created = await admin.auth.admin.createUser({
+
+C:\Nightingale-Working-20261205\next\supabase\functions\redeem-institutional-invitation\index.ts:47
+        authUser = await admin.auth.admin.getUserByEmail(email);
+
+C:\Nightingale-Working-20261205\next\supabase\functions\redeem-institutional-invitation\index.ts:58
+    const passwordUpdate = await admin.auth.admin.updateUserById(userId, { password, ban_duration: '876000h' });
+
+C:\Nightingale-Working-20261205\next\supabase\functions\redeem-institutional-invitation\index.ts:65
+    const enabled = await admin.auth.admin.updateUserById(userId, { ban_duration: 'none' });
+
+C:\Nightingale-Working-20261205\next\supabase\functions\review-institution-registration\index.ts:10
+    const role = await admin.from('role_assignments').select('id').eq('user_id', auth.user.id).eq('role', 'global_admin').eq('status', 'active').maybeSingle();
+
+C:\Nightingale-Working-20261205\next\supabase\functions\review-institutional-recovery\index.ts:15
+    const role = await admin.from('role_assignments').select('id').eq('user_id', auth.user.id).eq('role', 'global_admin').is('institution_id', null).eq('status', 'active').maybeSingle();
+
+C:\Nightingale-Working-20261205\next\supabase\functions\_shared\core.ts:228
+    .from('role_assignments')
+
+=== DATABASE MIGRATIONS ===
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:5
+create table if not exists public.profiles (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:12
+create table if not exists public.institutions (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:22
+create unique index if not exists institutions_unique_name on public.institutions(lower(name));
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:24
+create table if not exists public.institution_registrations (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:32
+  institution_id uuid references public.institutions(id),
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:39
+create table if not exists public.institution_verification_records (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:41
+  registration_id uuid not null references public.institution_registrations(id),
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:49
+create table if not exists public.institution_memberships (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:51
+  institution_id uuid not null references public.institutions(id),
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:58
+create table if not exists public.role_assignments (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:62
+  institution_id uuid references public.institutions(id),
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:68
+create index if not exists role_assignments_user_active on public.role_assignments(user_id, status);
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:69
+create index if not exists role_assignments_institution_active on public.role_assignments(institution_id, role, status);
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:70
+create unique index if not exists role_assignments_unique_scope on public.role_assignments(user_id, role, coalesce(institution_id, '00000000-0000-0000-0000-000000000000'::uuid));
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:72
+create table if not exists public.programmes (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:77
+create table if not exists public.learning_levels (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:85
+create table if not exists public.institution_programme_offerings (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:87
+  institution_id uuid not null references public.institutions(id),
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:93
+create table if not exists public.student_enrolments (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:96
+  institution_id uuid references public.institutions(id),
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:104
+create table if not exists public.study_workspace_notes (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:117
+create table if not exists public.institutional_records (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:119
+  institution_id uuid not null references public.institutions(id),
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:138
+create table if not exists public.institutional_record_change_log (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:148
+create table if not exists public.institutional_import_batches (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:150
+  institution_id uuid not null references public.institutions(id),
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:158
+create table if not exists public.institutional_import_rows (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:170
+create table if not exists public.institutional_account_tokens (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:172
+  institution_id uuid not null references public.institutions(id),
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:184
+create table if not exists public.institutional_invitations (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:186
+  institution_id uuid not null references public.institutions(id),
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:202
+create table if not exists public.audit_events (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:205
+  institution_id uuid references public.institutions(id),
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:214
+create table if not exists public.tutor_authorizations (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:216
+  institution_id uuid not null references public.institutions(id),
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:230
+  select 1 from public.role_assignments r
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:232
+  join public.institutions i on i.id = r.institution_id and i.status in ('approved','published')
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:238
+as $$ select exists (select 1 from public.role_assignments r where r.user_id = auth.uid() and r.role = 'global_admin' and r.status = 'active') $$;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:248
+  if exists(select 1 from public.role_assignments where user_id = p_user_id and status = 'active' and role <> 'independent_student') then raise exception 'account already has another role'; end if;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:251
+  insert into public.role_assignments(user_id,role,institution_id,status) values (p_user_id,'independent_student',null,'active') on conflict do nothing;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:270
+  if not exists(select 1 from public.institutions where id = tok.institution_id and status = 'published') then raise exception 'institution unavailable'; end if;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:274
+  insert into public.role_assignments(user_id, role, institution_id, status) values (p_user_id, role_name, tok.institution_id, 'active');
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:302
+  if not exists(select 1 from public.institutions where id = inv.institution_id and status = 'published') then raise exception 'institution unavailable'; end if;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:306
+  insert into public.role_assignments(user_id,role,institution_id,status) values (p_user_id,case inv.account_type when 'student' then 'institutional_student' else 'tutor' end,inv.institution_id,'active');
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:330
+    select 1 from public.role_assignments ra join public.institution_memberships im on im.user_id = ra.user_id and im.institution_id = ra.institution_id
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:331
+    join public.institutions i on i.id = ra.institution_id and i.status in ('approved','published')
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:366
+  if p_actor_id <> auth.uid() or not exists(select 1 from public.role_assignments where user_id = p_actor_id and role = 'independent_student' and status = 'active') then raise exception 'forbidden'; end if;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:378
+  if not exists(select 1 from public.institutions where id = target_institution and status = 'published') then raise exception 'institution unavailable'; end if;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:381
+  insert into public.role_assignments(user_id,role,institution_id,status,granted_by) values (p_actor_id,'institutional_student',target_institution,'active',p_actor_id) on conflict do nothing;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:397
+  if not exists(select 1 from public.role_assignments where user_id = p_actor_id and role = 'global_admin' and status = 'active') then raise exception 'forbidden'; end if;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:398
+  select * into app from public.institution_registrations where id = p_registration_id for update;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:404
+    update public.institution_registrations set status = 'under_review' where id = app.id and status = 'submitted';
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:411
+    insert into public.institutions(name,institution_type,location,official_contact,status) values (app.institution_name,app.institution_type,app.location,app.official_contact,'approved') returning id into institution_key;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:413
+    insert into public.role_assignments(user_id,role,institution_id,status,granted_by) values (app.applicant_id,'institution_admin',institution_key,'active',p_actor_id);
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:414
+    update public.institution_registrations set status = 'approved', institution_id = institution_key, reviewer_id = p_actor_id, decided_at = now(), decision_reason = null where id = app.id;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:419
+    update public.institution_registrations set status = 'rejected', reviewer_id = p_actor_id, decided_at = now(), decision_reason = left(coalesce(p_reason,''),1000) where id = app.id;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:424
+    update public.institutions set status = 'published', updated_at = now() where id = app.institution_id and status = 'approved';
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:439
+    select 1 from public.role_assignments r join public.institution_memberships m on m.user_id = r.user_id and m.institution_id = r.institution_id
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:440
+    join public.institutions i on i.id = r.institution_id and i.status in ('approved','published')
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:443
+  if not exists(select 1 from public.role_assignments where user_id = rec.account_user_id and institution_id = rec.institution_id and role in ('tutor','lecturer') and status = 'active') then raise exception 'tutor account is inactive'; end if;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:466
+    select 1 from public.role_assignments r
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:468
+    join public.institutions i on i.id = r.institution_id and i.status in ('approved','published')
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:493
+    select 1 from public.role_assignments r
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:495
+    join public.institutions i on i.id = r.institution_id and i.status in ('approved','published')
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:521
+    select 1 from public.role_assignments r
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:523
+    join public.institutions i on i.id = r.institution_id and i.status in ('approved','published')
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:549
+    select 1 from public.role_assignments r
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:551
+    join public.institutions i on i.id = r.institution_id and i.status in ('approved','published')
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:603
+alter table public.profiles enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:604
+alter table public.institutions enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:605
+alter table public.institution_registrations enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:606
+alter table public.institution_verification_records enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:607
+alter table public.institution_memberships enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:608
+alter table public.role_assignments enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:609
+alter table public.programmes enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:610
+alter table public.learning_levels enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:611
+alter table public.institution_programme_offerings enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:612
+alter table public.student_enrolments enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:613
+alter table public.study_workspace_notes enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:614
+alter table public.institutional_records enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:615
+alter table public.institutional_record_change_log enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:616
+alter table public.institutional_import_batches enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:617
+alter table public.institutional_import_rows enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:618
+alter table public.institutional_account_tokens enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:619
+alter table public.institutional_invitations enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:620
+alter table public.audit_events enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:621
+alter table public.tutor_authorizations enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:623
+create policy profiles_read_own on public.profiles for select to authenticated using (id = auth.uid() or public.is_global_admin());
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:624
+create policy profiles_update_own_display on public.profiles for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:625
+create policy institutions_read_published on public.institutions for select to anon, authenticated using (status = 'published' or public.is_active_institution_admin(id) or public.is_global_admin());
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:626
+create policy registration_read_own_or_global on public.institution_registrations for select to authenticated using (applicant_id = auth.uid() or public.is_global_admin());
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:627
+create policy verification_records_global_read on public.institution_verification_records for select to authenticated using (public.is_global_admin());
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:628
+create policy memberships_read_scoped on public.institution_memberships for select to authenticated using (user_id = auth.uid() or public.is_active_institution_admin(institution_id) or public.is_global_admin());
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:629
+create policy roles_read_own_or_admin on public.role_assignments for select to authenticated using (user_id = auth.uid() or public.is_global_admin());
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:630
+create policy programmes_read_active on public.programmes for select to anon, authenticated using (active);
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:631
+create policy levels_read_active on public.learning_levels for select to anon, authenticated using (active);
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:632
+create policy offerings_read_published on public.institution_programme_offerings for select to authenticated using (status = 'active' and exists(select 1 from public.institutions i where i.id = institution_id and i.status = 'published') or public.is_active_institution_admin(institution_id) or public.is_global_admin());
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:633
+create policy enrolments_read_scoped on public.student_enrolments for select to authenticated using (user_id = auth.uid() or (institution_id is not null and public.is_active_institution_admin(institution_id)) or public.is_global_admin());
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:634
+create policy workspace_notes_owner_all on public.study_workspace_notes for all to authenticated using (owner_id = auth.uid()) with check (owner_id = auth.uid());
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:635
+create policy records_read_scoped on public.institutional_records for select to authenticated using (public.is_active_institution_admin(institution_id) or public.is_global_admin() or account_user_id = auth.uid());
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:636
+create policy records_insert_admin on public.institutional_records for insert to authenticated with check (public.is_active_institution_admin(institution_id) and created_by = auth.uid() and account_user_id is null);
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:637
+create policy records_update_admin on public.institutional_records for update to authenticated using (public.is_active_institution_admin(institution_id) and account_user_id is null) with check (public.is_active_institution_admin(institution_id) and account_user_id is null);
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:638
+create policy record_changes_read_admin on public.institutional_record_change_log for select to authenticated using (exists(select 1 from public.institutional_records r where r.id = record_id and public.is_active_institution_admin(r.institution_id)) or public.is_global_admin());
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:639
+create policy imports_read_admin on public.institutional_import_batches for select to authenticated using (public.is_active_institution_admin(institution_id) or public.is_global_admin());
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:640
+create policy import_rows_read_admin on public.institutional_import_rows for select to authenticated using (exists(select 1 from public.institutional_import_batches b where b.id = batch_id and (public.is_active_institution_admin(b.institution_id) or public.is_global_admin())));
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:641
+create policy tokens_read_admin_status on public.institutional_account_tokens for select to authenticated using (public.is_active_institution_admin(institution_id) or public.is_global_admin());
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:642
+create policy invitations_read_admin_status on public.institutional_invitations for select to authenticated using (public.is_active_institution_admin(institution_id) or public.is_global_admin());
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:643
+create policy audit_read_admin on public.audit_events for select to authenticated using (public.is_global_admin() or (institution_id is not null and public.is_active_institution_admin(institution_id)));
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:644
+create policy tutor_authorizations_read on public.tutor_authorizations for select to authenticated using (tutor_user_id = auth.uid() or public.is_active_institution_admin(institution_id) or public.is_global_admin());
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:648
+revoke all on table public.profiles, public.institutions, public.institution_registrations,
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:649
+  public.institution_verification_records, public.institution_memberships, public.role_assignments,
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:658
+grant select on public.institutions, public.programmes, public.learning_levels to anon, authenticated;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:659
+grant select on public.institution_registrations to authenticated;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611090001_stage1_identity_and_institutional_records.sql:663
+grant select on public.institution_memberships, public.role_assignments, public.institution_programme_offerings, public.student_enrolments, public.institutional_records, public.institutional_record_change_log, public.institutional_import_batches, public.institutional_import_rows, public.audit_events, public.tutor_authorizations to authenticated;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611100001_stage1_hardening.sql:5
+alter table public.institutional_import_batches
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611100001_stage1_hardening.sql:11
+alter table public.institutional_import_rows add column if not exists matched_data jsonb;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611100001_stage1_hardening.sql:12
+alter table public.institutional_import_rows drop constraint if exists institutional_import_rows_review_status_check;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611100001_stage1_hardening.sql:13
+alter table public.institutional_import_rows add constraint institutional_import_rows_review_status_check
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611100001_stage1_hardening.sql:16
+create table if not exists public.institution_tutor_id_settings (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611100001_stage1_hardening.sql:17
+  institution_id uuid primary key references public.institutions(id) on delete cascade,
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611100001_stage1_hardening.sql:23
+create table if not exists public.institution_tutor_id_counters (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611100001_stage1_hardening.sql:24
+  institution_id uuid not null references public.institutions(id) on delete cascade,
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611100001_stage1_hardening.sql:30
+create table if not exists public.auth_rate_limit_buckets (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611100001_stage1_hardening.sql:40
+create table if not exists public.institutional_provisioning_reservations (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611100001_stage1_hardening.sql:44
+  institution_id uuid not null references public.institutions(id),
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611100001_stage1_hardening.sql:57
+create table if not exists public.institutional_recovery_requests (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611100001_stage1_hardening.sql:59
+  institution_id uuid not null references public.institutions(id),
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611100001_stage1_hardening.sql:75
+alter table public.institution_tutor_id_settings enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611100001_stage1_hardening.sql:76
+alter table public.institution_tutor_id_counters enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611100001_stage1_hardening.sql:77
+alter table public.auth_rate_limit_buckets enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611100001_stage1_hardening.sql:78
+alter table public.institutional_provisioning_reservations enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611100001_stage1_hardening.sql:79
+alter table public.institutional_recovery_requests enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611100001_stage1_hardening.sql:84
+create policy recovery_requests_global_read on public.institutional_recovery_requests
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611100001_stage1_hardening.sql:91
+  select 1 from public.role_assignments r
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611100001_stage1_hardening.sql:93
+  join public.institutions i on i.id=r.institution_id and i.status in ('approved','published')
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611100001_stage1_hardening.sql:261
+  select id into prior_id from public.institution_registrations where applicant_id=p_actor_id and status in ('submitted','under_review') for update;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611100001_stage1_hardening.sql:264
+  insert into public.institution_registrations(applicant_id,institution_name,institution_type,location,official_contact)
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611100001_stage1_hardening.sql:277
+  update public.institutions set location=trim(p_location),official_contact=trim(p_contact),updated_at=now() where id=p_institution_id;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611100001_stage1_hardening.sql:307
+  if not exists(select 1 from public.role_assignments where user_id=p_actor_id and role='global_admin' and status='active') then raise exception 'forbidden'; end if;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611100001_stage1_hardening.sql:344
+  if not exists(select 1 from public.role_assignments where user_id=p_reviewer_id and role='global_admin' and status='active') then raise exception 'forbidden'; end if;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611100001_stage1_hardening.sql:410
+  if not found or rec.account_user_id is not null or rec.verification_status<>'verified' or not exists(select 1 from public.institutions where id=institution_key and status='published') then raise exception 'invitation unavailable'; end if;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611110001_stage1_completion_hardening.sql:4
+create table if not exists public.auth_request_limits (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611110001_stage1_completion_hardening.sql:10
+alter table public.auth_request_limits enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611110001_stage1_completion_hardening.sql:50
+    or not exists(select 1 from public.role_assignments where user_id=rec.account_user_id and institution_id=rec.institution_id and status='active')
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611120001_stage1_recovery_linking_and_rate_cleanup.sql:5
+alter table public.institutional_recovery_requests
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611120001_stage1_recovery_linking_and_rate_cleanup.sql:9
+alter table public.institutional_recovery_requests
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611120001_stage1_recovery_linking_and_rate_cleanup.sql:11
+alter table public.institutional_recovery_requests
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611120001_stage1_recovery_linking_and_rate_cleanup.sql:14
+alter table public.institutional_recovery_requests
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611120001_stage1_recovery_linking_and_rate_cleanup.sql:16
+alter table public.institutional_recovery_requests
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611120001_stage1_recovery_linking_and_rate_cleanup.sql:27
+create policy recovery_requests_scoped_read on public.institutional_recovery_requests
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611120001_stage1_recovery_linking_and_rate_cleanup.sql:43
+    or not exists(select 1 from public.role_assignments where user_id=rec.account_user_id and institution_id=rec.institution_id and status='active' and (role=expected_role or (rec.account_type='tutor' and role in ('tutor','lecturer')))) then
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611120001_stage1_recovery_linking_and_rate_cleanup.sql:90
+  if not exists(select 1 from public.role_assignments where user_id=p_reviewer_id and role='global_admin' and status='active' and institution_id is null) then raise exception 'forbidden'; end if;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611120001_stage1_recovery_linking_and_rate_cleanup.sql:112
+    or not exists(select 1 from public.role_assignments where user_id=p_actor_id and role='independent_student' and institution_id is null and status='active') then
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611120001_stage1_recovery_linking_and_rate_cleanup.sql:127
+  if not exists(select 1 from public.institutions where id=target_institution and status='published') then raise exception 'institution unavailable'; end if;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611120001_stage1_recovery_linking_and_rate_cleanup.sql:133
+  for existing_role in select role,status from public.role_assignments where institution_id=target_institution and user_id=p_actor_id for update loop
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611120001_stage1_recovery_linking_and_rate_cleanup.sql:139
+  insert into public.role_assignments(user_id,role,institution_id,status,granted_by) values(p_actor_id,'institutional_student',target_institution,'active',p_actor_id) on conflict do nothing;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\202611120001_stage1_recovery_linking_and_rate_cleanup.sql:142
+  select * into existing_role from public.role_assignments where user_id=p_actor_id and institution_id=target_institution and role='institutional_student' for update;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261112131032_assignment_management.sql:10
+create table if not exists public.assignments (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261112131032_assignment_management.sql:14
+    references public.institutions(id),
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261112131032_assignment_management.sql:74
+create table if not exists public.assignment_submissions (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261112131032_assignment_management.sql:129
+create table if not exists public.assignment_reviews (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261112131032_assignment_management.sql:163
+alter table public.assignments enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261112131032_assignment_management.sql:164
+alter table public.assignment_submissions enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261112131032_assignment_management.sql:165
+alter table public.assignment_reviews enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261112131032_assignment_management.sql:172
+create policy assignments_student_read
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261112131032_assignment_management.sql:193
+create policy assignments_lecturer_read
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261112131032_assignment_management.sql:213
+create policy assignments_lecturer_insert
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261112131032_assignment_management.sql:234
+create policy assignments_lecturer_update
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261112131032_assignment_management.sql:271
+create policy assignments_institution_admin_read
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261112131032_assignment_management.sql:280
+create policy assignments_institution_admin_manage
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261112131032_assignment_management.sql:298
+create policy submissions_student_read
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261112131032_assignment_management.sql:306
+create policy submissions_student_insert
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261112131032_assignment_management.sql:335
+create policy submissions_lecturer_read
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261112131032_assignment_management.sql:357
+create policy submissions_admin_read
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261112131032_assignment_management.sql:378
+create policy reviews_lecturer_read
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261112131032_assignment_management.sql:401
+create policy reviews_lecturer_insert
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261112131032_assignment_management.sql:425
+create policy reviews_student_read_released
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261112131032_assignment_management.sql:439
+create policy reviews_admin_read
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261112131032_assignment_management.sql:555
+create policy reviews_lecturer_insert
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261112131032_assignment_management.sql:775
+create policy submissions_student_insert
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261112131032_assignment_management.sql:887
+CREATE POLICY "assignment_files_student_upload"
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261112131032_assignment_management.sql:923
+CREATE POLICY "assignment_files_student_read"
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261112131032_assignment_management.sql:943
+CREATE POLICY "assignment_files_lecturer_read"
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261112131032_assignment_management.sql:974
+CREATE POLICY "assignment_files_admin_read"
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261112131032_assignment_management.sql:1000
+CREATE POLICY "assignment_files_student_cleanup"
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261113052933_assignment_management_fixes.sql:25
+    alter table public.assignment_submissions
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261113052933_assignment_management_fixes.sql:40
+    alter table public.assignment_submissions
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261113052933_assignment_management_fixes.sql:50
+    alter table public.assignment_submissions
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261113052933_assignment_management_fixes.sql:72
+    alter table public.assignment_reviews
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261113052933_assignment_management_fixes.sql:77
+alter table public.assignment_reviews
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261113052933_assignment_management_fixes.sql:82
+alter table public.assignment_reviews
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261113052933_assignment_management_fixes.sql:86
+alter table public.assignment_reviews
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261113052933_assignment_management_fixes.sql:89
+alter table public.assignment_reviews
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261113052933_assignment_management_fixes.sql:137
+create policy submissions_student_insert
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261113052933_assignment_management_fixes.sql:372
+create policy assignment_files_student_upload
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261118110000_student_study_library.sql:5
+create table if not exists public.student_materials (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261118110000_student_study_library.sql:8
+  institution_id uuid references public.institutions(id) on delete set null,
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261118110000_student_study_library.sql:32
+alter table public.student_materials enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261118110000_student_study_library.sql:36
+create policy student_materials_owner_read
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261118110000_student_study_library.sql:43
+create policy student_materials_owner_insert
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261118110000_student_study_library.sql:50
+create policy student_materials_owner_update
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261118110000_student_study_library.sql:58
+create policy student_materials_owner_delete
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261118110000_student_study_library.sql:68
+create table if not exists public.knowledge_processing_queue (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261118110000_student_study_library.sql:86
+alter table public.knowledge_processing_queue enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261118110000_student_study_library.sql:90
+create policy knowledge_queue_owner_read
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261118110000_student_study_library.sql:153
+create policy student_library_upload_own
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261118110000_student_study_library.sql:163
+create policy student_library_read_own
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261118110000_student_study_library.sql:173
+create policy student_library_delete_own
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127120000_knowledge_engine_foundation.sql:8
+alter table public.knowledge_processing_queue
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127120000_knowledge_engine_foundation.sql:17
+alter table public.student_materials
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127120000_knowledge_engine_foundation.sql:29
+create table if not exists public.knowledge_engine_runs (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127120000_knowledge_engine_foundation.sql:57
+alter table public.knowledge_engine_runs enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127120000_knowledge_engine_foundation.sql:61
+create policy knowledge_engine_runs_owner_read
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127120000_knowledge_engine_foundation.sql:73
+create table if not exists public.knowledge_engine_concepts (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127120000_knowledge_engine_foundation.sql:90
+alter table public.knowledge_engine_concepts enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127120000_knowledge_engine_foundation.sql:94
+create policy knowledge_engine_concepts_owner_read
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127120000_knowledge_engine_foundation.sql:105
+create table if not exists public.knowledge_engine_drafts (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127120000_knowledge_engine_foundation.sql:129
+alter table public.knowledge_engine_drafts enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127120000_knowledge_engine_foundation.sql:133
+create policy knowledge_engine_drafts_global_read
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127123000_knowledge_concept_review.sql:5
+alter table public.knowledge_engine_concepts
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127123000_knowledge_concept_review.sql:13
+create table if not exists public.knowledge_engine_review_audit (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127123000_knowledge_concept_review.sql:23
+alter table public.knowledge_engine_review_audit enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127123000_knowledge_concept_review.sql:35
+create policy "Global admins read knowledge review audit"
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127130000_knowledge_engine_automatic_reuse.sql:6
+ALTER TABLE public.student_materials
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127130000_knowledge_engine_automatic_reuse.sql:16
+ALTER TABLE public.student_materials
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127130000_knowledge_engine_automatic_reuse.sql:33
+ALTER TABLE public.student_materials
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127140000_knowledge_library_resources.sql:7
+CREATE TABLE IF NOT EXISTS public.knowledge_library_resources (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127140000_knowledge_library_resources.sql:80
+CREATE TABLE IF NOT EXISTS public.knowledge_resource_provenance (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127140000_knowledge_library_resources.sql:128
+ALTER TABLE public.knowledge_library_resources ENABLE ROW LEVEL SECURITY;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127140000_knowledge_library_resources.sql:129
+ALTER TABLE public.knowledge_resource_provenance ENABLE ROW LEVEL SECURITY;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127140000_knowledge_library_resources.sql:135
+CREATE POLICY "Users can read published knowledge resources"
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127150000_knowledge_evidence_intelligence.sql:10
+ALTER TABLE public.knowledge_engine_concepts
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127150000_knowledge_evidence_intelligence.sql:18
+ALTER TABLE public.knowledge_engine_concepts
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127150000_knowledge_evidence_intelligence.sql:21
+ALTER TABLE public.knowledge_engine_concepts
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127150000_knowledge_evidence_intelligence.sql:33
+ALTER TABLE public.knowledge_engine_concepts
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127150000_knowledge_evidence_intelligence.sql:36
+ALTER TABLE public.knowledge_engine_concepts
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127150000_knowledge_evidence_intelligence.sql:47
+CREATE TABLE IF NOT EXISTS public.knowledge_engine_evidence (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127150000_knowledge_evidence_intelligence.sql:107
+CREATE TABLE IF NOT EXISTS public.knowledge_engine_claims (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127150000_knowledge_evidence_intelligence.sql:174
+CREATE TABLE IF NOT EXISTS public.knowledge_engine_claim_evidence (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127150000_knowledge_evidence_intelligence.sql:213
+ALTER TABLE public.knowledge_engine_evidence
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127150000_knowledge_evidence_intelligence.sql:216
+ALTER TABLE public.knowledge_engine_claims
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127150000_knowledge_evidence_intelligence.sql:219
+ALTER TABLE public.knowledge_engine_claim_evidence
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127153000_knowledge_concept_evidence_links.sql:4
+CREATE TABLE IF NOT EXISTS public.knowledge_engine_concept_evidence (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127153000_knowledge_concept_evidence_links.sql:33
+ALTER TABLE public.knowledge_engine_concept_evidence
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127160000_student_learning_responses.sql:1
+CREATE TABLE IF NOT EXISTS public.student_learning_responses (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127160000_student_learning_responses.sql:35
+ALTER TABLE public.student_learning_responses
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127160000_student_learning_responses.sql:41
+CREATE POLICY "Students can view their own learning responses"
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127160000_student_learning_responses.sql:58
+CREATE POLICY "Students can delete their own learning responses"
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127170000_nightingale_shorts.sql:4
+create table if not exists public.nightingale_shorts (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127170000_nightingale_shorts.sql:7
+  institution_id uuid references public.institutions(id) on delete set null,
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127170000_nightingale_shorts.sql:50
+alter table public.nightingale_shorts enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127170000_nightingale_shorts.sql:54
+create policy nightingale_shorts_public_feed_read on public.nightingale_shorts
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127170000_nightingale_shorts.sql:60
+create policy nightingale_shorts_owner_read on public.nightingale_shorts
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127170000_nightingale_shorts.sql:65
+create policy nightingale_shorts_admin_read on public.nightingale_shorts
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127170000_nightingale_shorts.sql:67
+    exists (select 1 from public.role_assignments ra
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127170000_nightingale_shorts.sql:73
+create policy nightingale_shorts_contributor_insert on public.nightingale_shorts
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127170000_nightingale_shorts.sql:79
+    and exists (select 1 from public.role_assignments ra
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127170000_nightingale_shorts.sql:86
+create policy nightingale_shorts_owner_update on public.nightingale_shorts
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127170000_nightingale_shorts.sql:90
+create policy nightingale_shorts_admin_update on public.nightingale_shorts
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127170000_nightingale_shorts.sql:92
+    exists (select 1 from public.role_assignments ra
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127170000_nightingale_shorts.sql:95
+    exists (select 1 from public.role_assignments ra
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127170000_nightingale_shorts.sql:100
+create policy nightingale_shorts_owner_delete on public.nightingale_shorts
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127170000_nightingale_shorts.sql:104
+create policy nightingale_shorts_admin_delete on public.nightingale_shorts
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127170000_nightingale_shorts.sql:106
+    exists (select 1 from public.role_assignments ra
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127170000_nightingale_shorts.sql:116
+    select 1 from public.role_assignments ra
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127170000_nightingale_shorts.sql:153
+create table if not exists public.nightingale_shorts_admin_audit (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127170000_nightingale_shorts.sql:167
+alter table public.nightingale_shorts_admin_audit enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127170000_nightingale_shorts.sql:179
+create policy nightingale_shorts_storage_insert_own on storage.objects
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127170000_nightingale_shorts.sql:184
+create policy nightingale_shorts_storage_read_own on storage.objects
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127170000_nightingale_shorts.sql:188
+      or exists (select 1 from public.role_assignments ra
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127170000_nightingale_shorts.sql:193
+create policy nightingale_shorts_storage_update_own on storage.objects
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127170000_nightingale_shorts.sql:197
+      or exists (select 1 from public.role_assignments ra
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127170000_nightingale_shorts.sql:203
+      or exists (select 1 from public.role_assignments ra
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127170000_nightingale_shorts.sql:208
+create policy nightingale_shorts_storage_delete_own on storage.objects
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127170000_nightingale_shorts.sql:212
+      or exists (select 1 from public.role_assignments ra
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127170000_nightingale_shorts.sql:218
+alter table public.nightingale_shorts
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127170000_nightingale_shorts.sql:225
+create table if not exists public.nightingale_short_saves (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127170000_nightingale_shorts.sql:231
+alter table public.nightingale_short_saves enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127170000_nightingale_shorts.sql:233
+create policy nightingale_short_saves_own_read on public.nightingale_short_saves
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127170000_nightingale_shorts.sql:236
+create policy nightingale_short_saves_own_insert on public.nightingale_short_saves
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127170000_nightingale_shorts.sql:239
+create policy nightingale_short_saves_own_delete on public.nightingale_short_saves
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127170000_nightingale_shorts.sql:246
+create policy nightingale_shorts_storage_read_approved on storage.objects
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127170000_nightingale_shorts.sql:266
+    select 1 from public.role_assignments ra
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127170000_nightingale_shorts.sql:312
+create policy nightingale_shorts_admin_audit_read on public.nightingale_shorts_admin_audit
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127170000_nightingale_shorts.sql:314
+    exists (select 1 from public.role_assignments ra
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127174500_nightingale_shorts_registered_uploaders.sql:4
+create policy nightingale_shorts_contributor_insert
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127180000_nightingale_shorts_uploader_role.sql:4
+alter table public.nightingale_shorts
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261127183000_nightingale_shorts_moderation_recovery.sql:2
+alter table public.nightingale_shorts
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261130100000_assignment_access_boundary.sql:10
+create policy assignments_institution_admin_manage
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261130100000_assignment_access_boundary.sql:20
+create policy submissions_admin_read
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261130100000_assignment_access_boundary.sql:36
+create policy reviews_admin_read
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261130100000_assignment_access_boundary.sql:53
+create policy assignment_files_admin_read
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261130110000_learning_privacy_and_shorts_roles.sql:10
+create policy knowledge_engine_runs_owner_read
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261130110000_learning_privacy_and_shorts_roles.sql:18
+create policy knowledge_engine_concepts_owner_read
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261130110000_learning_privacy_and_shorts_roles.sql:39
+create policy nightingale_shorts_contributor_insert
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261130110000_learning_privacy_and_shorts_roles.sql:49
+      from public.role_assignments ra
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261130110000_learning_privacy_and_shorts_roles.sql:63
+alter table public.nightingale_shorts
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261130110000_learning_privacy_and_shorts_roles.sql:66
+alter table public.nightingale_shorts
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261130120000_private_upload_automation.sql:8
+alter table public.student_learning_responses
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211120000_student_saved_resources.sql:4
+create table if not exists public.student_saved_knowledge_resources (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211120000_student_saved_resources.sql:14
+alter table public.student_saved_knowledge_resources enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211120000_student_saved_resources.sql:16
+create policy student_saved_knowledge_resources_read_own
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211120000_student_saved_resources.sql:21
+create policy student_saved_knowledge_resources_insert_own
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211120000_student_saved_resources.sql:26
+create policy student_saved_knowledge_resources_delete_own
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211130000_student_research_projects.sql:2
+create table if not exists public.student_research_projects (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211130000_student_research_projects.sql:18
+alter table public.student_research_projects enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211130000_student_research_projects.sql:20
+create policy student_research_projects_owner_read
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211130000_student_research_projects.sql:23
+create policy student_research_projects_owner_insert
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211130000_student_research_projects.sql:26
+create policy student_research_projects_owner_update
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211130000_student_research_projects.sql:29
+create policy student_research_projects_owner_delete
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:2
+create table if not exists public.assessments (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:4
+  institution_id uuid not null references public.institutions(id),
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:33
+create table if not exists public.assessment_questions (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:35
+  institution_id uuid not null references public.institutions(id),
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:57
+create table if not exists public.assessment_question_keys (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:65
+create table if not exists public.assessment_items (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:74
+create table if not exists public.assessment_attempts (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:94
+create table if not exists public.assessment_attempt_items (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:105
+create table if not exists public.assessment_attempt_keys (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:112
+create table if not exists public.assessment_attempt_responses (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:125
+create table if not exists public.assessment_audit_events (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:136
+alter table public.assessments enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:137
+alter table public.assessment_questions enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:138
+alter table public.assessment_question_keys enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:139
+alter table public.assessment_items enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:140
+alter table public.assessment_attempts enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:141
+alter table public.assessment_attempt_items enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:142
+alter table public.assessment_attempt_keys enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:143
+alter table public.assessment_attempt_responses enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:144
+alter table public.assessment_audit_events enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:146
+create policy assessments_student_read on public.assessments for select to authenticated using (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:154
+create policy assessments_lecturer_read on public.assessments for select to authenticated using (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:159
+create policy assessments_lecturer_insert on public.assessments for insert to authenticated with check (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:166
+create policy assessments_creator_update on public.assessments for update to authenticated using (created_by = auth.uid() and status='draft') with check (created_by = auth.uid() and status='draft' and exists (select 1 from public.tutor_authorizations t where t.tutor_user_id = auth.uid() and t.institution_id = assessments.institution_id and t.status = 'active' and lower(trim(t.subject_name)) = lower(trim(assessments.unit_name)) and (t.programme_id is null or t.programme_id=assessments.programme_id)) and exists(select 1 from public.institution_programme_offerings o where o.institution_id=assessments.institution_id and o.programme_id=assessments.programme_id and o.status='active') and exists(select 1 from public.learning_levels l where l.id=assessments.learning_level_id and l.active));
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:168
+create policy assessment_questions_author_read on public.assessment_questions for select to authenticated using (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:173
+create policy assessment_questions_author_insert on public.assessment_questions for insert to authenticated with check (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:178
+create policy assessment_questions_author_update on public.assessment_questions for update to authenticated using (author_id = auth.uid() and not exists(select 1 from public.assessment_items i join public.assessments a on a.id=i.assessment_id where i.question_id=assessment_questions.id and a.status in ('published','scheduled'))) with check (author_id = auth.uid() and not exists(select 1 from public.assessment_items i join public.assessments a on a.id=i.assessment_id where i.question_id=assessment_questions.id and a.status in ('published','scheduled')) and exists (select 1 from public.tutor_authorizations t where t.tutor_user_id = auth.uid() and t.institution_id = assessment_questions.institution_id and t.status = 'active' and lower(trim(t.subject_name)) = lower(trim(assessment_questions.unit_name)) and (t.programme_id is null or t.programme_id=assessment_questions.programme_id)));
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:179
+create policy assessment_questions_author_delete on public.assessment_questions for delete to authenticated using (author_id = auth.uid() and not exists(select 1 from public.assessment_items i join public.assessments a on a.id=i.assessment_id where i.question_id=assessment_questions.id and a.status in ('published','scheduled')));
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:180
+create policy assessment_items_author_read on public.assessment_items for select to authenticated using (exists (select 1 from public.assessments a where a.id = assessment_id and a.created_by = auth.uid()));
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:181
+create policy assessment_items_author_insert on public.assessment_items for insert to authenticated with check (exists (select 1 from public.assessments a where a.id = assessment_id and a.created_by = auth.uid() and a.status='draft'));
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:182
+create policy assessment_items_author_delete on public.assessment_items for delete to authenticated using (exists (select 1 from public.assessments a where a.id = assessment_id and a.created_by = auth.uid() and a.status='draft'));
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:184
+create policy assessment_attempts_student_read on public.assessment_attempts for select to authenticated using (student_id = auth.uid());
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:185
+create policy assessment_attempts_lecturer_read on public.assessment_attempts for select to authenticated using (exists (select 1 from public.assessments a where a.id = assessment_id and a.created_by = auth.uid()));
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:186
+create policy assessment_attempt_items_owner_read on public.assessment_attempt_items for select to authenticated using (exists (select 1 from public.assessment_attempts a where a.id = attempt_id and a.student_id = auth.uid()));
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:187
+create policy assessment_attempt_items_lecturer_read on public.assessment_attempt_items for select to authenticated using (exists (select 1 from public.assessment_attempts x join public.assessments a on a.id=x.assessment_id where x.id=attempt_id and a.created_by=auth.uid()));
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:188
+create policy assessment_responses_owner_read on public.assessment_attempt_responses for select to authenticated using (exists (select 1 from public.assessment_attempts a where a.id = attempt_id and a.student_id = auth.uid()));
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:189
+create policy assessment_responses_lecturer_read on public.assessment_attempt_responses for select to authenticated using (exists (select 1 from public.assessment_attempts x join public.assessments a on a.id = x.assessment_id where x.id = attempt_id and a.created_by = auth.uid()));
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:190
+create policy assessment_audit_creator_read on public.assessment_audit_events for select to authenticated using (exists (select 1 from public.assessments a where a.id = assessment_id and a.created_by = auth.uid()));
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211140000_assessments.sql:379
+create policy assessments_creator_update on public.assessments for update to authenticated
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211150000_student_ai_tutor.sql:3
+create table if not exists public.student_tutor_conversations (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211150000_student_ai_tutor.sql:14
+create table if not exists public.student_tutor_messages (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211150000_student_ai_tutor.sql:25
+create table if not exists public.student_tutor_rate_limits (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211150000_student_ai_tutor.sql:30
+alter table public.student_tutor_rate_limits enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211150000_student_ai_tutor.sql:51
+alter table public.student_tutor_conversations enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211150000_student_ai_tutor.sql:52
+alter table public.student_tutor_messages enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211150000_student_ai_tutor.sql:53
+create policy student_tutor_conversations_owner_read on public.student_tutor_conversations
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211150000_student_ai_tutor.sql:55
+create policy student_tutor_messages_owner_read on public.student_tutor_messages
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211160000_notifications.sql:2
+create table if not exists public.user_notifications (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211160000_notifications.sql:15
+alter table public.user_notifications enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211160000_notifications.sql:16
+create policy user_notifications_owner_read on public.user_notifications for select to authenticated using(user_id=auth.uid());
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211170000_assignment_brief_storage.sql:10
+create policy assignment_brief_lecturer_upload on storage.objects
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211170000_assignment_brief_storage.sql:25
+create policy assignment_brief_lecturer_read on storage.objects
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211170000_assignment_brief_storage.sql:36
+create policy assignment_brief_student_read on storage.objects
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211170000_assignment_brief_storage.sql:46
+create policy assignment_brief_lecturer_cleanup on storage.objects
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211190000_clinical_case_studies.sql:3
+create table if not exists public.clinical_case_studies (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211190000_clinical_case_studies.sql:22
+create table if not exists public.student_case_study_work (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211190000_clinical_case_studies.sql:35
+alter table public.clinical_case_studies enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211190000_clinical_case_studies.sql:36
+alter table public.student_case_study_work enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211190000_clinical_case_studies.sql:39
+create policy clinical_cases_read_published on public.clinical_case_studies
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211190000_clinical_case_studies.sql:42
+create policy clinical_cases_admin_insert on public.clinical_case_studies
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211190000_clinical_case_studies.sql:45
+create policy clinical_cases_admin_update on public.clinical_case_studies
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211190000_clinical_case_studies.sql:48
+create policy clinical_cases_admin_delete on public.clinical_case_studies
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211190000_clinical_case_studies.sql:52
+create policy student_case_work_read_own on public.student_case_study_work
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211190000_clinical_case_studies.sql:55
+create policy student_case_work_insert_own on public.student_case_study_work
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211190000_clinical_case_studies.sql:63
+create policy student_case_work_update_own on public.student_case_study_work
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211200000_academic_publications.sql:2
+create table if not exists public.academic_publications (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211200000_academic_publications.sql:31
+create table if not exists public.student_saved_publications (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211200000_academic_publications.sql:37
+alter table public.academic_publications enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211200000_academic_publications.sql:38
+alter table public.student_saved_publications enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211200000_academic_publications.sql:41
+create policy academic_publications_read_published on public.academic_publications
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211200000_academic_publications.sql:44
+create policy academic_publications_admin_insert on public.academic_publications
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211200000_academic_publications.sql:47
+create policy academic_publications_admin_update on public.academic_publications
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211200000_academic_publications.sql:50
+create policy academic_publications_admin_delete on public.academic_publications
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211200000_academic_publications.sql:54
+create policy student_saved_publications_owner_all on public.student_saved_publications
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211210000_institution_academic_catalogue.sql:2
+create table if not exists public.academic_units (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211210000_institution_academic_catalogue.sql:19
+create table if not exists public.institution_academic_terms (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211210000_institution_academic_catalogue.sql:21
+  institution_id uuid not null references public.institutions(id),
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211210000_institution_academic_catalogue.sql:33
+create table if not exists public.institution_unit_offerings (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211210000_institution_academic_catalogue.sql:35
+  institution_id uuid not null references public.institutions(id),
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211210000_institution_academic_catalogue.sql:50
+create table if not exists public.student_unit_enrolments (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211210000_institution_academic_catalogue.sql:52
+  institution_id uuid not null references public.institutions(id),
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211210000_institution_academic_catalogue.sql:63
+create table if not exists public.lecturer_unit_allocations (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211210000_institution_academic_catalogue.sql:65
+  institution_id uuid not null references public.institutions(id),
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211210000_institution_academic_catalogue.sql:76
+alter table public.academic_units enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211210000_institution_academic_catalogue.sql:77
+alter table public.institution_academic_terms enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211210000_institution_academic_catalogue.sql:78
+alter table public.institution_unit_offerings enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211210000_institution_academic_catalogue.sql:79
+alter table public.student_unit_enrolments enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211210000_institution_academic_catalogue.sql:80
+alter table public.lecturer_unit_allocations enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211210000_institution_academic_catalogue.sql:82
+-- Avoid reading role_assignments directly from tenant policies: that table's
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211210000_institution_academic_catalogue.sql:93
+    select 1 from public.role_assignments ra
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211210000_institution_academic_catalogue.sql:133
+create policy academic_units_read_active on public.academic_units
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211210000_institution_academic_catalogue.sql:136
+create policy academic_units_admin_insert on public.academic_units
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211210000_institution_academic_catalogue.sql:139
+create policy academic_units_admin_update on public.academic_units
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211210000_institution_academic_catalogue.sql:142
+create policy academic_units_admin_delete on public.academic_units
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211210000_institution_academic_catalogue.sql:146
+create policy institution_terms_read_member on public.institution_academic_terms
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211210000_institution_academic_catalogue.sql:155
+create policy institution_terms_insert_admin on public.institution_academic_terms
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211210000_institution_academic_catalogue.sql:158
+create policy institution_terms_update_admin on public.institution_academic_terms
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211210000_institution_academic_catalogue.sql:162
+create policy institution_terms_delete_admin on public.institution_academic_terms
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211210000_institution_academic_catalogue.sql:166
+create policy unit_offerings_read_member on public.institution_unit_offerings
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211210000_institution_academic_catalogue.sql:175
+create policy unit_offerings_insert_admin on public.institution_unit_offerings
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211210000_institution_academic_catalogue.sql:183
+create policy unit_offerings_update_admin on public.institution_unit_offerings
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211210000_institution_academic_catalogue.sql:191
+create policy unit_offerings_delete_admin on public.institution_unit_offerings
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211210000_institution_academic_catalogue.sql:195
+create policy student_unit_enrolments_read_scoped on public.student_unit_enrolments
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211210000_institution_academic_catalogue.sql:206
+create policy student_unit_enrolments_manage_admin on public.student_unit_enrolments
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211210000_institution_academic_catalogue.sql:227
+create policy lecturer_allocations_read_scoped on public.lecturer_unit_allocations
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211210000_institution_academic_catalogue.sql:236
+create policy lecturer_allocations_insert_admin on public.lecturer_unit_allocations
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211210000_institution_academic_catalogue.sql:250
+create policy lecturer_allocations_update_admin on public.lecturer_unit_allocations
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211210000_institution_academic_catalogue.sql:259
+create policy lecturer_allocations_delete_admin on public.lecturer_unit_allocations
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211220000_assignment_unit_offerings.sql:3
+alter table public.assignments
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211220000_assignment_unit_offerings.sql:34
+create policy assignments_student_read on public.assignments for select to authenticated using (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211220000_assignment_unit_offerings.sql:48
+create policy assignments_lecturer_read on public.assignments for select to authenticated using (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211220000_assignment_unit_offerings.sql:61
+create policy assignments_lecturer_insert on public.assignments for insert to authenticated with check (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211220000_assignment_unit_offerings.sql:76
+create policy assignments_lecturer_update on public.assignments for update to authenticated
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211220000_assignment_unit_offerings.sql:86
+create policy submissions_student_insert on public.assignment_submissions for insert to authenticated with check (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211220000_assignment_unit_offerings.sql:102
+create policy submissions_lecturer_read on public.assignment_submissions for select to authenticated using (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211220000_assignment_unit_offerings.sql:110
+create policy reviews_lecturer_read on public.assignment_reviews for select to authenticated using (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211220000_assignment_unit_offerings.sql:118
+create policy reviews_lecturer_insert on public.assignment_reviews for insert to authenticated with check (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211230000_assessment_unit_offerings.sql:3
+alter table public.assessments
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211230000_assessment_unit_offerings.sql:5
+alter table public.assessment_questions
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211230000_assessment_unit_offerings.sql:59
+create policy assessments_student_read on public.assessments for select to authenticated using (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211230000_assessment_unit_offerings.sql:73
+create policy assessments_lecturer_read on public.assessments for select to authenticated using (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211230000_assessment_unit_offerings.sql:80
+create policy assessments_lecturer_insert on public.assessments for insert to authenticated with check (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211230000_assessment_unit_offerings.sql:90
+create policy assessments_creator_update on public.assessments for update to authenticated using (created_by=auth.uid() and status='draft') with check (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211230000_assessment_unit_offerings.sql:98
+create policy assessment_questions_author_read on public.assessment_questions for select to authenticated using (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211230000_assessment_unit_offerings.sql:103
+create policy assessment_questions_author_insert on public.assessment_questions for insert to authenticated with check (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211230000_assessment_unit_offerings.sql:108
+create policy assessment_questions_author_update on public.assessment_questions for update to authenticated using (author_id=auth.uid() and not exists(select 1 from public.assessment_items i join public.assessments a on a.id=i.assessment_id where i.question_id=assessment_questions.id and a.status in ('published','scheduled'))) with check (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211240000_notification_sis_scopes.sql:13
+        and exists(select 1 from public.role_assignments ra join public.institution_memberships im
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211240000_notification_sis_scopes.sql:42
+        and exists(select 1 from public.role_assignments ra join public.institution_memberships im
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211250000_student_learning_activity.sql:3
+create table if not exists public.student_learning_activity (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211250000_student_learning_activity.sql:14
+alter table public.student_learning_activity enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211250000_student_learning_activity.sql:15
+create policy student_learning_activity_owner_read on public.student_learning_activity for select to authenticated using(user_id=auth.uid());
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211270000_historical_academic_records.sql:2
+create table if not exists public.historical_academic_results (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211270000_historical_academic_records.sql:4
+  institution_id uuid not null references public.institutions(id),
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211270000_historical_academic_records.sql:25
+alter table public.historical_academic_results enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211270000_historical_academic_records.sql:30
+create policy historical_results_read_scoped on public.historical_academic_results for select to authenticated using (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211290000_timetable_class_sessions.sql:2
+create table if not exists public.institution_class_sessions (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211290000_timetable_class_sessions.sql:4
+  institution_id uuid not null references public.institutions(id),
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211290000_timetable_class_sessions.sql:21
+alter table public.institution_class_sessions enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211290000_timetable_class_sessions.sql:48
+create policy class_sessions_read_scoped on public.institution_class_sessions for select to authenticated using(
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211290000_timetable_class_sessions.sql:55
+create policy class_sessions_insert_scoped on public.institution_class_sessions for insert to authenticated with check(
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211290000_timetable_class_sessions.sql:60
+create policy class_sessions_update_scoped on public.institution_class_sessions for update to authenticated
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211300000_timetable_notifications.sql:1
+alter table public.user_notifications drop constraint if exists user_notifications_event_type_check;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211300000_timetable_notifications.sql:2
+alter table public.user_notifications add constraint user_notifications_event_type_check
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211300000_timetable_notifications.sql:19
+    and exists(select 1 from public.role_assignments ra join public.institution_memberships im
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211310000_institution_announcements.sql:1
+alter table public.user_notifications drop constraint if exists user_notifications_event_type_check;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211310000_institution_announcements.sql:2
+alter table public.user_notifications add constraint user_notifications_event_type_check
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211310000_institution_announcements.sql:5
+create table if not exists public.institution_announcements (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211310000_institution_announcements.sql:7
+  institution_id uuid not null references public.institutions(id),
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211310000_institution_announcements.sql:20
+alter table public.institution_announcements enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211310000_institution_announcements.sql:27
+create policy institution_announcements_read_scoped on public.institution_announcements for select to authenticated using(
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211310000_institution_announcements.sql:30
+    and exists(select 1 from public.role_assignments ra where ra.user_id=auth.uid() and ra.institution_id=institution_announcements.institution_id and ra.status='active'
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211310000_institution_announcements.sql:35
+create policy institution_announcements_insert_admin on public.institution_announcements for insert to authenticated with check(
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211310000_institution_announcements.sql:39
+create policy institution_announcements_update_admin on public.institution_announcements for update to authenticated
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211310000_institution_announcements.sql:63
+    from public.role_assignments ra join public.institution_memberships im on im.user_id=ra.user_id and im.institution_id=ra.institution_id
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211320000_institution_finance_foundation.sql:1
+-- Institution finance is separate from platform subscription billing.
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211320000_institution_finance_foundation.sql:3
+alter table public.role_assignments drop constraint if exists role_assignments_role_check;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211320000_institution_finance_foundation.sql:4
+alter table public.role_assignments add constraint role_assignments_role_check check (role in (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211320000_institution_finance_foundation.sql:7
+alter table public.role_assignments drop constraint if exists role_assignments_check;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211320000_institution_finance_foundation.sql:8
+alter table public.role_assignments add constraint role_assignments_check check (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211320000_institution_finance_foundation.sql:13
+create table if not exists public.institution_finance_permissions (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211320000_institution_finance_foundation.sql:14
+  institution_id uuid not null references public.institutions(id),
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211320000_institution_finance_foundation.sql:23
+alter table public.institution_finance_permissions enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211320000_institution_finance_foundation.sql:26
+create policy finance_permissions_self_or_admin_read on public.institution_finance_permissions for select to authenticated using(user_id=auth.uid() or public.is_active_institution_admin(institution_id));
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211320000_institution_finance_foundation.sql:35
+      and exists(select 1 from public.role_assignments r where r.user_id=m.user_id and r.institution_id=m.institution_id and r.role='institution_finance' and r.status='active')
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211320000_institution_finance_foundation.sql:40
+drop policy if exists institutions_read_finance_member on public.institutions;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211320000_institution_finance_foundation.sql:41
+create policy institutions_read_finance_member on public.institutions for select to authenticated
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211320000_institution_finance_foundation.sql:51
+  if not exists(select 1 from public.role_assignments r where r.institution_id=p_institution_id and r.user_id=p_user_id and r.role in ('institution_admin','tutor','lecturer') and r.status='active') then raise exception 'Only authorised institutional staff can receive finance access'; end if;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211320000_institution_finance_foundation.sql:54
+  insert into public.role_assignments(user_id,role,institution_id,status,granted_by)
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211320000_institution_finance_foundation.sql:77
+    update public.role_assignments set status='revoked' where institution_id=p_institution_id and user_id=p_user_id and role='institution_finance' and status='active';
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211320000_institution_finance_foundation.sql:86
+create table if not exists public.institution_finance_periods (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211320000_institution_finance_foundation.sql:87
+  id uuid primary key default gen_random_uuid(), institution_id uuid not null references public.institutions(id),
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211320000_institution_finance_foundation.sql:95
+create table if not exists public.institution_finance_accounts (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211320000_institution_finance_foundation.sql:96
+  id uuid primary key default gen_random_uuid(), institution_id uuid not null references public.institutions(id),
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211320000_institution_finance_foundation.sql:105
+create table if not exists public.institution_finance_journals (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211320000_institution_finance_foundation.sql:106
+  id uuid primary key default gen_random_uuid(), institution_id uuid not null references public.institutions(id),
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211320000_institution_finance_foundation.sql:122
+create table if not exists public.institution_finance_journal_lines (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211320000_institution_finance_foundation.sql:133
+create table if not exists public.institution_finance_audit (
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211320000_institution_finance_foundation.sql:134
+  id bigint generated always as identity primary key, institution_id uuid not null references public.institutions(id),
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211320000_institution_finance_foundation.sql:139
+alter table public.institution_finance_audit enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211320000_institution_finance_foundation.sql:142
+create policy finance_audit_read on public.institution_finance_audit for select to authenticated using(public.has_institution_finance_permission(institution_id,'view'));
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211320000_institution_finance_foundation.sql:165
+alter table public.institution_finance_periods enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211320000_institution_finance_foundation.sql:166
+alter table public.institution_finance_accounts enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211320000_institution_finance_foundation.sql:167
+alter table public.institution_finance_journals enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211320000_institution_finance_foundation.sql:168
+alter table public.institution_finance_journal_lines enable row level security;
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211320000_institution_finance_foundation.sql:171
+create policy finance_period_read on public.institution_finance_periods for select to authenticated using(public.has_institution_finance_permission(institution_id,'view'));
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211320000_institution_finance_foundation.sql:172
+create policy finance_account_read on public.institution_finance_accounts for select to authenticated using(public.has_institution_finance_permission(institution_id,'view'));
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211320000_institution_finance_foundation.sql:173
+create policy finance_journal_read on public.institution_finance_journals for select to authenticated using(public.has_institution_finance_permission(institution_id,'view'));
+
+C:\Nightingale-Working-20261205\next\supabase\migrations\20261211320000_institution_finance_foundation.sql:174
+create policy finance_journal_line_read on public.institution_finance_journal_lines for select to authenticated using(public.has_institution_finance_permission(institution_id,'view'));

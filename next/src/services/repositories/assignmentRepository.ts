@@ -2,6 +2,7 @@
 import { requireSupabase } from '../supabase/client';
 
 export const MAX_ASSIGNMENT_FILE_SIZE = 10 * 1024 * 1024;
+export const MAX_ASSIGNMENT_BRIEF_SIZE = 25 * 1024 * 1024;
 export const ASSIGNMENT_STORAGE_BUCKET = 'assignment-files';
 
 const ALLOWED_FILE_EXTENSIONS = ['pdf', 'doc', 'docx'];
@@ -27,6 +28,7 @@ export type SubmissionStatus =
 export interface Assignment {
   id: string;
   institution_id: string;
+  unit_offering_id?: string | null;
   programme_id: string;
   learning_level_id: string;
   lecturer_id: string;
@@ -57,7 +59,6 @@ export interface AssignmentSubmission {
   status: SubmissionStatus;
   submitted_at: string;
   created_at: string;
-  updated_at: string;
 }
 
 export interface AssignmentReview {
@@ -71,8 +72,30 @@ export interface AssignmentReview {
   created_at: string;
 }
 
+type AssignmentSubmissionRow = Omit<AssignmentSubmission, 'original_filename' | 'file_size'> & {
+  original_file_name: string | null;
+  file_size_bytes: number | string | null;
+};
+
+type AssignmentReviewRow = Omit<AssignmentReview, 'max_score'> & {
+  maximum_score: number | string;
+};
+
+function mapSubmission(row: AssignmentSubmissionRow): AssignmentSubmission {
+  return {
+    ...row,
+    original_filename: row.original_file_name,
+    file_size: row.file_size_bytes === null ? null : Number(row.file_size_bytes),
+  };
+}
+
+function mapReview(row: AssignmentReviewRow): AssignmentReview {
+  return { ...row, max_score: Number(row.maximum_score) };
+}
+
 export interface CreateAssignmentInput {
   institution_id: string;
+  unit_offering_id?: string | null;
   programme_id: string;
   learning_level_id: string;
   title: string;
@@ -278,9 +301,9 @@ export const assignmentRepository = {
         assignment_id: input.assignment_id,
         student_id: studentId,
         file_path: uploadedPath ?? input.file_path ?? null,
-        original_filename: file?.name ?? input.original_filename ?? null,
+        original_file_name: file?.name ?? input.original_filename ?? null,
         mime_type: file?.type ?? input.mime_type ?? null,
-        file_size: file?.size ?? input.file_size ?? null,
+        file_size_bytes: file?.size ?? input.file_size ?? null,
         submitted_text: text,
       })
       .select('*')
@@ -296,7 +319,7 @@ export const assignmentRepository = {
       throw error;
     }
 
-    return data as AssignmentSubmission;
+    return mapSubmission(data as AssignmentSubmissionRow);
   },
 
   // -----------------------------------------
@@ -315,7 +338,7 @@ export const assignmentRepository = {
 
     if (error) throw error;
 
-    return (data ?? []) as AssignmentSubmission[];
+    return (data ?? []).map((row) => mapSubmission(row as AssignmentSubmissionRow));
   },
 
   // -----------------------------------------
@@ -338,7 +361,7 @@ export const assignmentRepository = {
 
     if (error) throw error;
 
-    return (data ?? []) as AssignmentReview[];
+    return (data ?? []).map((row) => mapReview(row as AssignmentReviewRow));
   },
 
   // -----------------------------------------
@@ -358,7 +381,7 @@ export const assignmentRepository = {
 
     if (error) throw error;
 
-    return (data ?? []) as AssignmentSubmission[];
+    return (data ?? []).map((row) => mapSubmission(row as AssignmentSubmissionRow));
   },
 
   // -----------------------------------------
@@ -378,7 +401,7 @@ export const assignmentRepository = {
 
     if (error) throw error;
 
-    return (data ?? []) as AssignmentReview[];
+    return (data ?? []).map((row) => mapReview(row as AssignmentReviewRow));
   },
 
   // -----------------------------------------
@@ -396,6 +419,42 @@ export const assignmentRepository = {
 
     if (error) throw error;
 
+    return data.signedUrl;
+  },
+
+  async saveAssignmentBrief(assignment: Assignment, file: File): Promise<Assignment> {
+    const supabase = requireSupabase();
+    const lecturerId = await getCurrentUserId();
+    if (assignment.lecturer_id !== lecturerId || assignment.status !== 'draft') {
+      throw new Error('Only the responsible lecturer can attach a brief to a draft.');
+    }
+    if (file.size <= 0 || file.size > MAX_ASSIGNMENT_BRIEF_SIZE) {
+      throw new Error('Choose a supporting document no larger than 25 MB.');
+    }
+    const extension = file.name.split('.').pop()?.toLowerCase();
+    const accepted: Record<string,string> = {
+      pdf: 'application/pdf', doc: 'application/msword',
+      docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    };
+    if (!extension || !accepted[extension] || (file.type && file.type !== accepted[extension])) {
+      throw new Error('Supporting documents must be PDF, DOC, DOCX or PPTX.');
+    }
+    const path = `${assignment.id}/brief/${crypto.randomUUID()}-${safeFilename(file.name)}`;
+    const {error:uploadError}=await supabase.storage.from(ASSIGNMENT_STORAGE_BUCKET).upload(path,file,{upsert:false,cacheControl:'3600',contentType:accepted[extension]});
+    if(uploadError)throw uploadError;
+    const {data,error:updateError}=await supabase.from('assignments').update({attachment_path:path}).eq('id',assignment.id).eq('lecturer_id',lecturerId).eq('status','draft').select('*').single();
+    if(updateError){await supabase.storage.from(ASSIGNMENT_STORAGE_BUCKET).remove([path]);throw updateError;}
+    if(assignment.attachment_path){
+      const {error:removeError}=await supabase.storage.from(ASSIGNMENT_STORAGE_BUCKET).remove([assignment.attachment_path]);
+      if(removeError)throw new Error('The new brief was saved, but the previous draft file could not be removed. Contact support to remove the orphaned file.');
+    }
+    return data as Assignment;
+  },
+
+  async getAssignmentBriefDownloadUrl(filePath:string):Promise<string>{
+    const {data,error}=await requireSupabase().storage.from(ASSIGNMENT_STORAGE_BUCKET).createSignedUrl(filePath,300);
+    if(error)throw error;
     return data.signedUrl;
   },
 
@@ -425,7 +484,7 @@ export const assignmentRepository = {
         submission_id: input.submission_id,
         reviewer_id: reviewerId,
         score: input.score,
-        max_score: input.max_score,
+        maximum_score: input.max_score,
         feedback: input.feedback?.trim() || null,
         released_at: null,
       })
@@ -445,10 +504,10 @@ export const assignmentRepository = {
 
       if (releaseError) throw releaseError;
 
-      return releasedReview as AssignmentReview;
+      return mapReview(releasedReview as AssignmentReviewRow);
     }
 
-    return data as AssignmentReview;
+    return mapReview(data as AssignmentReviewRow);
   },
 
   // -----------------------------------------

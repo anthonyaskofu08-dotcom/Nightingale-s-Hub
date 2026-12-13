@@ -1,0 +1,220 @@
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { Button, Card, EmptyState, Eyebrow } from '../../components/ui/Primitives';
+import { requireSupabase } from '../../services/supabase/client';
+import { listMyStudentUnits, listMyTeachingUnits, type MyStudentUnit, type MyTeachingUnit } from '../../services/supabase/institutionAcademic';
+
+type Assessment = { id: string; institution_id: string; programme_id: string; learning_level_id: string; unit_offering_id: string | null; unit_name: string; study_year: string | null; semester: string | null; academic_year: string | null; title: string; assessment_type: 'quiz'|'cat'|'examination'; instructions: string; opens_at: string | null; closes_at: string | null; duration_minutes: number; max_attempts: number; total_marks: number; pass_marks: number | null; status: string; results_published_at: string | null; reveal_answers: boolean };
+type ExamQuestion = { id: string; question_type: string; prompt: string; options: {id:string;text:string}[]; marks: number; topic: string | null };
+type AttemptQuestion = ExamQuestion & { question_id: string; position: number; response: unknown; is_reviewed: boolean };
+type Attempt = { attempt_id: string; started_at: string; deadline_at: string; questions: AttemptQuestion[] };
+type AttemptRow = { id:string; assessment_id:string; attempt_number:number; started_at:string; deadline_at:string; submitted_at:string|null; status:string };
+type Result = { attempt_id:string; assessment_id:string; title:string; unit_name:string; assessment_type:string; started_at:string; submitted_at:string|null; status:string; score:number|null; total_marks:number; passed:boolean|null; feedback:string|null; published_at:string|null };
+type AnswerReview = { question_id:string; prompt:string; response:unknown; correct_answer:unknown; explanation:string|null; auto_marks:number|null; manual_marks:number|null };
+
+const inputStyle: React.CSSProperties = { width:'100%', margin:'6px 0 12px', padding:'10px', border:'1px solid var(--border)', borderRadius:8 };
+const jsonChoices = (raw: string) => raw.split('\n').map((line) => line.trim()).filter(Boolean).map((text, index) => ({ id: String.fromCharCode(65 + index), text }));
+function localDate(value: string | null) { return value ? new Date(value).toLocaleString() : 'Not scheduled'; }
+
+export default function ExaminationWorkspace({ role }: { role: 'student'|'lecturer' }) {
+  const [assessments,setAssessments] = useState<Assessment[]>([]);
+  const [attempts,setAttempts] = useState<AttemptRow[]>([]);
+  const [results,setResults] = useState<Result[]>([]);
+  const [answerReviews,setAnswerReviews] = useState<Record<string,AnswerReview[]>>({});
+  const [loading,setLoading] = useState(true);
+  const [busy,setBusy] = useState(false);
+  const [error,setError] = useState('');
+  const [notice,setNotice] = useState('');
+  const [attempt,setAttempt] = useState<Attempt|null>(null);
+  const [assessmentId,setAssessmentId] = useState('');
+  const [questionIndex,setQuestionIndex] = useState(0);
+  const [responses,setResponses] = useState<Record<string,unknown>>({});
+  const [reviewed,setReviewed] = useState<string[]>([]);
+  const [secondsLeft,setSecondsLeft] = useState(0);
+  const [saveState,setSaveState] = useState('');
+  const [networkTick,setNetworkTick] = useState(0);
+  const responseQueues = useRef(new Map<string,Promise<void>>());
+  const skipSave = useRef(false);
+  const submitting = useRef(false);
+
+  const [teachingUnits,setTeachingUnits] = useState<MyTeachingUnit[]>([]);
+  const [studentUnits,setStudentUnits] = useState<MyStudentUnit[]>([]);
+  const [unitOfferingId,setUnitOfferingId] = useState('');
+  const [title,setTitle] = useState('');
+  const [kind,setKind] = useState<'quiz'|'cat'|'examination'>('cat');
+  const [instructions,setInstructions] = useState('');
+  const [opens,setOpens] = useState('');
+  const [closes,setCloses] = useState('');
+  const [duration,setDuration] = useState('60');
+  const [maxAttempts,setMaxAttempts] = useState('1');
+  const [passMark,setPassMark] = useState('');
+  const [selectedAssessment,setSelectedAssessment] = useState('');
+  const [bank,setBank] = useState<ExamQuestion[]>([]);
+  const [questionType,setQuestionType] = useState('multiple_choice');
+  const [questionPrompt,setQuestionPrompt] = useState('');
+  const [questionTopic,setQuestionTopic] = useState('');
+  const [questionMarks,setQuestionMarks] = useState('1');
+  const [optionText,setOptionText] = useState('');
+  const [correctAnswer,setCorrectAnswer] = useState('A');
+  const [pickedQuestions,setPickedQuestions] = useState<string[]>([]);
+  const [markingAttempts,setMarkingAttempts] = useState<AttemptRow[]>([]);
+  const [markingAttemptId,setMarkingAttemptId] = useState('');
+  const [markItems,setMarkItems] = useState<AttemptQuestion[]>([]);
+  const [markResponses,setMarkResponses] = useState<Record<string,{response:unknown;manual_marks:number|null;feedback:string}>>({});
+  const [markInputs,setMarkInputs] = useState<Record<string,{marks:string;feedback:string}>>({});
+
+  const reload = useCallback(async () => {
+    setLoading(true); setError('');
+    try {
+      const client = requireSupabase();
+      if (role === 'student') {
+        const [unitRows, rowsResult] = await Promise.all([listMyStudentUnits(), client.from('assessments').select('id,institution_id,programme_id,learning_level_id,unit_offering_id,unit_name,study_year,semester,academic_year,title,assessment_type,instructions,opens_at,closes_at,duration_minutes,max_attempts,total_marks,pass_marks,status,results_published_at,reveal_answers').order('opens_at',{ascending:true,nullsFirst:true})]);
+        setStudentUnits(unitRows); const {data: rows,error: queryError}=rowsResult;
+        if (queryError) throw queryError;
+        const items=(rows??[]) as Assessment[]; setAssessments(items);
+        const ids=items.map((item)=>item.id);
+        if(ids.length){ const {data: attemptRows,error: attemptError}=await client.from('assessment_attempts').select('id,assessment_id,attempt_number,started_at,deadline_at,submitted_at,status').in('assessment_id',ids).order('started_at',{ascending:false}); if(attemptError) throw attemptError; setAttempts((attemptRows??[]) as AttemptRow[]); }
+        else setAttempts([]);
+        const {data: resultRows,error: resultError}=await client.rpc('get_my_assessment_results',{p_assessment_id:null}); if(resultError) throw resultError; setResults((resultRows??[]) as Result[]);
+      } else {
+        const [teachingRows, assessmentResult] = await Promise.all([listMyTeachingUnits(), client.from('assessments').select('id,institution_id,programme_id,learning_level_id,unit_offering_id,unit_name,study_year,semester,academic_year,title,assessment_type,instructions,opens_at,closes_at,duration_minutes,max_attempts,total_marks,pass_marks,status,results_published_at,reveal_answers').order('created_at',{ascending:false})]);
+        setTeachingUnits(teachingRows); const {data,error: queryError}=assessmentResult;
+        if(queryError) throw queryError; setAssessments((data??[]) as Assessment[]);
+      }
+    } catch(cause) { setError(cause instanceof Error?cause.message:'Examination data could not be loaded.'); }
+    finally { setLoading(false); }
+  },[role]);
+
+  useEffect(()=>{void reload();},[reload]);
+  const selectedTeachingUnit=teachingUnits.find((item)=>item.unit_offering_id===unitOfferingId)?.institution_unit_offerings;
+  const enrolledUnitLabel=studentUnits.map((row)=>`${row.institution_unit_offerings.academic_units.code} · ${row.institution_unit_offerings.academic_units.name} (${row.institution_unit_offerings.institution_academic_terms.academic_year}, ${row.institution_unit_offerings.institution_academic_terms.semester})`).join(' | ');
+  const selected=assessments.find((item)=>item.id===(role==='student'?assessmentId:selectedAssessment));
+  const current=attempt?.questions[questionIndex];
+
+  async function startAttempt(item: Assessment) {
+    setBusy(true);setError('');setNotice('');
+    try {
+      const {data,error: callError}=await requireSupabase().rpc('start_student_assessment',{p_assessment_id:item.id}); if(callError) throw callError;
+      const payload=data as Attempt; setAttempt(payload); setAssessmentId(item.id); setQuestionIndex(0);
+      const nextResponses:Record<string,unknown>={}; const marked:string[]=[];
+      for(const q of payload.questions){ if(q.response!==null&&q.response!==undefined) nextResponses[q.question_id]=q.response; if(q.is_reviewed) marked.push(q.question_id); }
+      skipSave.current=true; setResponses(nextResponses);setReviewed(marked);
+    }catch(cause){setError(cause instanceof Error?cause.message:'Assessment could not be started.');}
+    finally{setBusy(false);}
+  }
+  const finishAttempt=useCallback(async()=>{
+    if(!attempt||submitting.current)return;
+    submitting.current=true;setBusy(true);setError('');
+    try{await Promise.all([...responseQueues.current.values()].map((pending)=>pending.catch(()=>undefined)));if(Date.now()<new Date(attempt.deadline_at).getTime()){for(const question of attempt.questions){if(Date.now()>=new Date(attempt.deadline_at).getTime())break;if(Object.hasOwn(responses,question.question_id)||reviewed.includes(question.question_id)){const {error:saveError}=await requireSupabase().rpc('save_assessment_response',{p_attempt_id:attempt.attempt_id,p_question_id:question.question_id,p_response:responses[question.question_id]??null,p_is_reviewed:reviewed.includes(question.question_id)});if(saveError)throw saveError;}}}const {error: callError}=await requireSupabase().rpc('submit_student_assessment',{p_attempt_id:attempt.attempt_id});if(callError)throw callError;responseQueues.current.clear();setNotice('Your attempt has been submitted. Results will appear when released.');setAttempt(null);await reload();}
+    catch(cause){setError(cause instanceof Error?cause.message:'Attempt submission could not be confirmed. Retry while connected.');}
+    finally{submitting.current=false;setBusy(false);}
+  },[attempt,reload,responses,reviewed]);
+  async function loadAnswerReview(attemptId:string){
+    setBusy(true);setError('');
+    try{const {data,error:callError}=await requireSupabase().rpc('get_published_assessment_review',{p_attempt_id:attemptId});if(callError)throw callError;setAnswerReviews((current)=>({...current,[attemptId]:(data??[]) as AnswerReview[]}));}
+    catch(cause){setError(cause instanceof Error?cause.message:'Answer review is unavailable.');}
+    finally{setBusy(false);}
+  }
+  useEffect(()=>{
+    if(!attempt)return;
+    const update=()=>setSecondsLeft(Math.max(0,Math.floor((new Date(attempt.deadline_at).getTime()-Date.now())/1000)));
+    update();const timer=window.setInterval(update,1000);return()=>window.clearInterval(timer);
+  },[attempt]);
+  useEffect(()=>{if(attempt&&secondsLeft===0&&Date.now()>=new Date(attempt.deadline_at).getTime())void finishAttempt();},[attempt,secondsLeft,finishAttempt,networkTick]);
+  useEffect(()=>{
+    if(!attempt)return;
+    if(skipSave.current){skipSave.current=false;return;}
+    const timer=window.setTimeout(()=>{
+      const questions=attempt.questions.filter((question)=>Object.hasOwn(responses,question.question_id)||reviewed.includes(question.question_id));
+      if(!questions.length)return;
+      setSaveState('Saving answers…');
+      const saves=questions.map((question)=>{
+        const prior=responseQueues.current.get(question.question_id)??Promise.resolve();
+        const next=prior.catch(()=>undefined).then(async()=>{
+          const {error:saveError}=await requireSupabase().rpc('save_assessment_response',{p_attempt_id:attempt.attempt_id,p_question_id:question.question_id,p_response:responses[question.question_id]??null,p_is_reviewed:reviewed.includes(question.question_id)});
+          if(saveError)throw saveError;
+        });
+        responseQueues.current.set(question.question_id,next);
+        return next;
+      });
+      void Promise.all(saves).then(()=>{setSaveState('Answers saved');setError('');})
+        .catch((cause:unknown)=>{setSaveState('Save failed');setError(cause instanceof Error?cause.message:'Answers could not be saved. Check your connection.');});
+    },600);
+    return()=>window.clearTimeout(timer);
+  },[attempt,responses,reviewed]);
+  useEffect(()=>{const online=()=>{setNetworkTick((value)=>value+1);if(attempt){skipSave.current=false;setResponses((current)=>({...current}));}};window.addEventListener('online',online);return()=>window.removeEventListener('online',online);},[attempt]);
+
+  async function createAssessment(event:FormEvent){
+    event.preventDefault();setBusy(true);setError('');
+    try{
+      const offering=selectedTeachingUnit;if(!offering)throw new Error('Choose an active unit offering allocated to your lecturer account.');
+      const {error: insertError}=await requireSupabase().from('assessments').insert({unit_offering_id:offering.id,institution_id:offering.institution_id,programme_id:offering.programme_id,learning_level_id:offering.learning_level_id,created_by:(await requireSupabase().auth.getUser()).data.user?.id,unit_name:offering.academic_units.name,study_year:String(offering.year_of_study),semester:offering.institution_academic_terms.semester,academic_year:offering.institution_academic_terms.academic_year,title:title.trim(),assessment_type:kind,instructions:instructions.trim(),opens_at:opens?new Date(opens).toISOString():null,closes_at:closes?new Date(closes).toISOString():null,duration_minutes:Number(duration),max_attempts:Number(maxAttempts),status:'draft'});
+      if(insertError)throw insertError;setNotice('Assessment draft created. Add questions before publishing.');setTitle('');setInstructions('');await reload();
+    }catch(cause){setError(cause instanceof Error?cause.message:'Assessment draft could not be created.');}finally{setBusy(false);}
+  }
+  async function loadBank(item:Assessment){
+    setSelectedAssessment(item.id);setError('');
+    try{let query=requireSupabase().from('assessment_questions').select('id,question_type,prompt,options,marks,topic').eq('institution_id',item.institution_id).eq('unit_name',item.unit_name).in('status',['draft','published']);query=item.unit_offering_id?query.eq('unit_offering_id',item.unit_offering_id):query.is('unit_offering_id',null);const {data,error:queryError}=await query.order('created_at',{ascending:false});if(queryError)throw queryError;setBank((data??[]) as ExamQuestion[]);const {data:items,error:itemError}=await requireSupabase().from('assessment_items').select('question_id').eq('assessment_id',item.id);if(itemError)throw itemError;setPickedQuestions((items??[]).map((row)=>row.question_id));}
+    catch(cause){setError(cause instanceof Error?cause.message:'Question bank could not be loaded.');}
+  }
+  async function createQuestion(event:FormEvent){
+    event.preventDefault();setBusy(true);setError('');
+    try{
+      const offering=selectedTeachingUnit;if(!offering)throw new Error('Choose an active unit offering allocated to your lecturer account.');
+      let options:{id:string;text:string}[]=[];let key:unknown=null;
+      if(questionType==='multiple_choice'||questionType==='multiple_select'){options=jsonChoices(optionText);if(options.length<2)throw new Error('Add at least two answer options.');const indexes=correctAnswer.split(',').map((value)=>value.trim().toUpperCase());const ids=indexes.map((value)=>options.find((option)=>option.id===value)?.id);if(ids.some((value)=>!value))throw new Error('Correct answer must use option labels shown, such as A or A,C.');key=questionType==='multiple_select'?ids:ids[0];}
+      if(questionType==='true_false')key=correctAnswer==='true';
+      const auth=(await requireSupabase().auth.getUser()).data.user;if(!auth)throw new Error('Sign in to create questions.');
+      const {data,error:insertError}=await requireSupabase().from('assessment_questions').insert({unit_offering_id:offering.id,institution_id:offering.institution_id,author_id:auth.id,unit_name:offering.academic_units.name,programme_id:offering.programme_id,learning_level_id:offering.learning_level_id,semester:offering.institution_academic_terms.semester,topic:questionTopic.trim()||null,question_type:questionType,prompt:questionPrompt.trim(),options,marks:Number(questionMarks),status:'draft'}).select('id').single();if(insertError)throw insertError;
+      if(key!==null){const {error:keyError}=await requireSupabase().rpc('save_assessment_question_key',{p_question_id:data.id,p_correct_answer:key,p_explanation:null});if(keyError)throw keyError;}
+      setQuestionPrompt('');setOptionText('');setNotice('Question saved to your authorised question bank.');if(selected)await loadBank(selected);
+    }catch(cause){setError(cause instanceof Error?cause.message:'Question could not be saved.');}finally{setBusy(false);}
+  }
+  async function attachQuestions(){
+    if(!selected||pickedQuestions.length===0)return;setBusy(true);setError('');
+    try{const {error:saveError}=await requireSupabase().rpc('replace_assessment_question_set',{p_assessment_id:selected.id,p_question_ids:pickedQuestions});if(saveError)throw saveError;setNotice('Assessment question set saved.');}
+    catch(cause){setError(cause instanceof Error?cause.message:'Questions could not be added to this assessment.');}finally{setBusy(false);}
+  }
+  async function publishAssessment(item:Assessment){setBusy(true);setError('');try{const {error:callError}=await requireSupabase().rpc('publish_assessment',{p_assessment_id:item.id});if(callError)throw callError;setNotice('Assessment published.');await reload();}catch(cause){setError(cause instanceof Error?cause.message:'Assessment could not be published.');}finally{setBusy(false);}}
+  async function setStatus(item:Assessment,status:string){setBusy(true);setError('');try{const {error:callError}=await requireSupabase().rpc('set_assessment_status',{p_assessment_id:item.id,p_status:status});if(callError)throw callError;setNotice(`Assessment status updated to ${status}.`);await reload();}catch(cause){setError(cause instanceof Error?cause.message:'Assessment status could not be updated.');}finally{setBusy(false);}}
+  async function savePassMark(item:Assessment){setBusy(true);setError('');try{const {error:queryError}=await requireSupabase().from('assessments').update({pass_marks:Number(passMark)}).eq('id',item.id).eq('status','draft');if(queryError)throw queryError;setNotice('Pass mark saved.');await reload();}catch(cause){setError(cause instanceof Error?cause.message:'Pass mark could not be saved.');}finally{setBusy(false);}}  async function publishResults(item:Assessment){setBusy(true);setError('');try{const {error:callError}=await requireSupabase().rpc('publish_assessment_results',{p_assessment_id:item.id});if(callError)throw callError;setNotice('Assessment results published to students.');await reload();}catch(cause){setError(cause instanceof Error?cause.message:'Results could not be published.');}finally{setBusy(false);}}
+  async function loadMarking(item:Assessment){
+    setSelectedAssessment(item.id);setMarkingAttemptId('');setError('');
+    try{const {data,error:queryError}=await requireSupabase().from('assessment_attempts').select('id,assessment_id,attempt_number,started_at,deadline_at,submitted_at,status').eq('assessment_id',item.id).order('started_at',{ascending:false});if(queryError)throw queryError;setMarkingAttempts((data??[]) as AttemptRow[]);}
+    catch(cause){setError(cause instanceof Error?cause.message:'Submitted attempts could not be loaded.');}
+  }
+  async function openMarking(row:AttemptRow){
+    setMarkingAttemptId(row.id);setError('');
+    try{const client=requireSupabase();const [q,r]=await Promise.all([client.from('assessment_attempt_items').select('question_id,position,question_type,prompt,options,marks').eq('attempt_id',row.id).order('position'),client.from('assessment_attempt_responses').select('question_id,response').eq('attempt_id',row.id)]);if(q.error)throw q.error;if(r.error)throw r.error;setMarkItems((q.data??[]) as AttemptQuestion[]);setMarkResponses(Object.fromEntries((r.data??[]).map((item)=>[item.question_id,{response:item.response,manual_marks:null,feedback:''}])));}
+    catch(cause){setError(cause instanceof Error?cause.message:'Attempt answers could not be loaded.');}
+  }
+  async function grade(item:AttemptQuestion){const input=markInputs[item.question_id];if(!input)return;setBusy(true);setError('');try{const {error:callError}=await requireSupabase().rpc('grade_assessment_response',{p_attempt_id:markingAttemptId,p_question_id:item.question_id,p_marks:Number(input.marks),p_feedback:input.feedback});if(callError)throw callError;setNotice('Manual mark saved and recorded.');if(selected)await loadMarking(selected);}catch(cause){setError(cause instanceof Error?cause.message:'Mark could not be saved.');}finally{setBusy(false);}}
+
+  if(role==='student'){
+    if(attempt&&current){const mm=Math.floor(secondsLeft/60),ss=secondsLeft%60;const response=responses[current.question_id];const setResponse=(next:unknown)=>setResponses((existing)=>({...existing,[current.question_id]:next}));
+      return <div className="module-workspace"><Eyebrow>TIMED ASSESSMENT · {selected?.unit_name}</Eyebrow><h1>{selected?.title??'Assessment'}</h1><Card><strong aria-live="polite">Time remaining {mm}:{String(ss).padStart(2,'0')}</strong><p>{saveState||'Responses save automatically.'} · Question {questionIndex+1} of {attempt.questions.length}</p><p>{selected?.instructions}</p></Card><Card><h2>{current.prompt}</h2><p className="muted">{current.marks} marks · {current.question_type.replaceAll('_',' ')}</p>
+        {current.question_type==='multiple_choice'&&current.options.map((option)=><label className="list-row" key={option.id}><input type="radio" name={`answer-${current.question_id}`} checked={response===option.id} onChange={()=>setResponse(option.id)}/><span>{option.id}. {option.text}</span></label>)}
+        {current.question_type==='multiple_select'&&current.options.map((option)=><label className="list-row" key={option.id}><input type="checkbox" checked={Array.isArray(response)&&response.includes(option.id)} onChange={(event)=>{const chosen=Array.isArray(response)?response as string[]:[];setResponse(event.target.checked?[...chosen,option.id]:chosen.filter((value)=>value!==option.id));}}/><span>{option.id}. {option.text}</span></label>)}
+        {current.question_type==='true_false'&&['true','false'].map((value)=><label className="list-row" key={value}><input type="radio" name={`answer-${current.question_id}`} checked={response=== (value==='true')} onChange={()=>setResponse(value==='true')}/><span>{value==='true'?'True':'False'}</span></label>)}
+        {['short_answer','structured','essay','clinical_scenario'].includes(current.question_type)&&<textarea rows={current.question_type==='short_answer'?4:10} style={inputStyle} value={typeof response==='string'?response:''} onChange={(event)=>setResponse(event.target.value)} aria-label="Your answer"/>}
+        <label className="list-row"><input type="checkbox" checked={reviewed.includes(current.question_id)} onChange={(event)=>setReviewed((items)=>event.target.checked?[...new Set([...items,current.question_id])]:items.filter((id)=>id!==current.question_id))}/><span>Mark for review</span></label>
+        <div className="button-row"><Button disabled={questionIndex===0} onClick={()=>setQuestionIndex((i)=>i-1)}>Previous</Button><Button disabled={questionIndex>=attempt.questions.length-1} onClick={()=>setQuestionIndex((i)=>i+1)}>Next</Button><Button variant="primary" disabled={busy} onClick={()=>void finishAttempt()}>Submit assessment</Button></div>
+      </Card><Card><h2>Question navigation</h2><div className="button-row">{attempt.questions.map((item,index)=><Button key={item.question_id} aria-current={index===questionIndex?'step':undefined} onClick={()=>setQuestionIndex(index)}>{index+1}{reviewed.includes(item.question_id)?' · Review':responses[item.question_id]!==undefined?' · Answered':' · Blank'}</Button>)}</div></Card>{error&&<p role="alert" className="identity-error">{error}</p>}</div>;
+    }
+    return <div className="module-workspace"><Eyebrow>ASSESSMENT AND RESULTS</Eyebrow><h1>Examination Centre</h1>{enrolledUnitLabel&&<Card><h2>My enrolled units</h2><p>{enrolledUnitLabel}</p></Card>}{notice&&<p role="status" className="identity-success">{notice}</p>}{error&&<p role="alert" className="identity-error">{error}</p>}{loading?<Card><p role="status">Loading assigned assessments…</p></Card>:assessments.length===0?<EmptyState title="No assessments assigned">Published assessments for your active academic enrolment will appear here.</EmptyState>:assessments.map((item)=><Card key={item.id}><Eyebrow>{item.unit_name} · {item.assessment_type}</Eyebrow><h2>{item.title}</h2><p>{item.instructions}</p><p>Available: {localDate(item.opens_at)} — {localDate(item.closes_at)} · {item.duration_minutes} minutes · {item.max_attempts} attempt(s)</p>{attempts.filter((row)=>row.assessment_id===item.id).map((row)=><p key={row.id}>Attempt {row.attempt_number}: {row.status.replaceAll('_',' ')}{row.submitted_at?` · ${localDate(row.submitted_at)}`:''}</p>)}{results.filter((row)=>row.assessment_id===item.id&&row.published_at).map((result)=><div key={result.attempt_id}><p><strong>Released result:</strong> {result.score} / {result.total_marks} ({result.total_marks?`${((Number(result.score??0)/Number(result.total_marks))*100).toFixed(1)}%`:'—'}){result.passed===null?'':result.passed?' · Pass':' · Not passed'}</p><p>Undertaken: {localDate(result.submitted_at)}</p>{result.feedback&&<p>{result.feedback}</p>}{item.reveal_answers&&<><Button disabled={busy} onClick={()=>void loadAnswerReview(result.attempt_id)}>Review answers</Button>{answerReviews[result.attempt_id]?.map((review)=><div className="panel" key={review.question_id}><strong>{review.prompt}</strong><p>Your answer: {JSON.stringify(review.response)??'No response'}</p><p>Correct answer: {JSON.stringify(review.correct_answer)}</p>{review.explanation&&<p>{review.explanation}</p>}</div>)}</>}</div>)}{(()=>{const active=attempts.find((row)=>row.assessment_id===item.id&&row.status==='in_progress');const used=attempts.filter((row)=>row.assessment_id===item.id).length;const isOpen=['published','scheduled'].includes(item.status)&&(!item.opens_at||new Date(item.opens_at).getTime()<=Date.now())&&(!item.closes_at||new Date(item.closes_at).getTime()>Date.now());return <Button variant="primary" disabled={busy||(!active&&(!isOpen||used>=item.max_attempts))} onClick={()=>void startAttempt(item)}>{active?'Resume attempt':isOpen&&used<item.max_attempts?'Start assessment':item.status==='suspended'?'Suspended':'Unavailable'}</Button>;})()}</Card>)}</div>;
+  }
+
+  return <div className="module-workspace"><Eyebrow>LECTURER ASSESSMENT WORKSPACE</Eyebrow><h1>Examination Centre</h1>{error&&<p role="alert" className="identity-error">{error}</p>}{notice&&<p role="status" className="identity-success">{notice}</p>}
+    <Card><h2>Create assessment draft</h2><form onSubmit={(event)=>void createAssessment(event)}>
+      <label className="field-label">Allocated unit offering<select style={inputStyle} value={unitOfferingId} onChange={(event)=>setUnitOfferingId(event.target.value)} required><option value="">Choose a unit offering</option>{teachingUnits.map((row)=><option key={row.unit_offering_id} value={row.unit_offering_id}>{row.institution_unit_offerings.academic_units.code} · {row.institution_unit_offerings.academic_units.name} — {row.institution_unit_offerings.programmes.name}, {row.institution_unit_offerings.learning_levels.name}, {row.institution_unit_offerings.institution_academic_terms.academic_year} {row.institution_unit_offerings.institution_academic_terms.semester} · {row.institution_unit_offerings.class_name||'General class'}</option>)}</select></label>
+      {selectedTeachingUnit&&<p className="muted">{selectedTeachingUnit.programmes.name} · {selectedTeachingUnit.learning_levels.name} · Year {selectedTeachingUnit.year_of_study} · {selectedTeachingUnit.institution_academic_terms.academic_year}, {selectedTeachingUnit.institution_academic_terms.semester}</p>}<label className="field-label">Assessment title<input style={inputStyle} required value={title} onChange={(event)=>setTitle(event.target.value)} /></label><label className="field-label">Type<select style={inputStyle} value={kind} onChange={(event)=>setKind(event.target.value as typeof kind)}><option value="quiz">Quiz</option><option value="cat">CAT</option><option value="examination">Formal examination</option></select></label><label className="field-label">Instructions<textarea style={inputStyle} rows={4} value={instructions} onChange={(event)=>setInstructions(event.target.value)} /></label>
+      <label className="field-label">Opens<input style={inputStyle} type="datetime-local" value={opens} onChange={(event)=>setOpens(event.target.value)} /></label><label className="field-label">Closes<input style={inputStyle} type="datetime-local" value={closes} onChange={(event)=>setCloses(event.target.value)} /></label><label className="field-label">Duration (minutes)<input style={inputStyle} type="number" min="1" max="600" value={duration} onChange={(event)=>setDuration(event.target.value)} /></label><label className="field-label">Maximum attempts<input style={inputStyle} type="number" min="1" max="10" value={maxAttempts} onChange={(event)=>setMaxAttempts(event.target.value)} /></label><Button variant="primary" type="submit" disabled={busy||!teachingUnits.length||!unitOfferingId}>Save draft</Button>
+    </form></Card>
+    <Card><h2>Question bank</h2><p className="muted">Questions and answer keys are stored separately; students cannot select unpublished question-bank records or keys.</p>{!teachingUnits.length&&<p className="muted">Question authoring appears after a unit offering is allocated to your account.</p>}<form onSubmit={(event)=>void createQuestion(event)}>
+      <label className="field-label">Question type<select style={inputStyle} value={questionType} onChange={(event)=>setQuestionType(event.target.value)}>{[['multiple_choice','Multiple choice'],['multiple_select','Multiple select'],['true_false','True or false'],['short_answer','Short answer'],['structured','Structured'],['essay','Essay'],['clinical_scenario','Clinical scenario']].map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label><label className="field-label">Question prompt<textarea style={inputStyle} required rows={4} value={questionPrompt} onChange={(event)=>setQuestionPrompt(event.target.value)} /></label><label className="field-label">Topic<input style={inputStyle} value={questionTopic} onChange={(event)=>setQuestionTopic(event.target.value)} /></label><label className="field-label">Marks<input style={inputStyle} type="number" min="0.01" step="0.01" value={questionMarks} onChange={(event)=>setQuestionMarks(event.target.value)} /></label>
+      {['multiple_choice','multiple_select'].includes(questionType)&&<><label className="field-label">Options (one per line)<textarea style={inputStyle} rows={5} value={optionText} onChange={(event)=>setOptionText(event.target.value)} placeholder={'Option A\nOption B'} /></label><label className="field-label">Correct option label(s)<input style={inputStyle} value={correctAnswer} onChange={(event)=>setCorrectAnswer(event.target.value)} placeholder="A or A,C" /></label></>}{questionType==='true_false'&&<label className="field-label">Correct answer<select style={inputStyle} value={correctAnswer} onChange={(event)=>setCorrectAnswer(event.target.value)}><option value="true">True</option><option value="false">False</option></select></label>}<Button type="submit" variant="primary" disabled={busy||!unitOfferingId}>Add question</Button>
+    </form></Card>
+    <Card><h2>Manage assessments</h2>{loading?<p>Loading assessments…</p>:assessments.length===0?<p>No assessment drafts yet.</p>:assessments.map((item)=><div className="list-row" key={item.id}><div><b>{item.title}</b><small>{item.unit_name} · {item.status} · {item.total_marks} marks</small></div><Button onClick={()=>void loadBank(item)}>Question set</Button><Button disabled={busy||item.status!=='draft'} onClick={()=>void publishAssessment(item)}>Publish</Button><Button onClick={()=>void loadMarking(item)}>Attempts</Button><Button disabled={busy||!['published','scheduled','closed','suspended'].includes(item.status)} onClick={()=>void publishResults(item)}>Release results</Button><Button disabled={busy||!['published','scheduled'].includes(item.status)} onClick={()=>void setStatus(item,'suspended')}>Suspend</Button><Button disabled={busy||!['published','scheduled','suspended'].includes(item.status)} onClick={()=>void setStatus(item,'closed')}>Close</Button><Button disabled={busy||item.status!=='suspended'} onClick={()=>void setStatus(item,item.opens_at&&new Date(item.opens_at).getTime()>Date.now()?'scheduled':'published')}>Resume</Button></div>)}</Card>
+    {selected&&<Card><h2>Build question set · {selected.title}</h2>{bank.length===0?<p>No questions match this unit in the question bank.</p>:bank.map((question)=><label className="list-row" key={question.id}><input type="checkbox" checked={pickedQuestions.includes(question.id)} onChange={(event)=>setPickedQuestions((current)=>event.target.checked?[...current,question.id]:current.filter((id)=>id!==question.id))}/><span>{question.prompt} · {question.marks} marks</span></label>)}<Button disabled={busy||selected.status!=='draft'} onClick={()=>void attachQuestions()}>Save selected questions</Button><label className="field-label">Pass mark (optional, maximum {selected.total_marks})<input style={inputStyle} type="number" min="0" max={selected.total_marks} step="0.01" value={passMark} onChange={(event)=>setPassMark(event.target.value)} /></label><Button disabled={busy||selected.status!=='draft'||!passMark} onClick={()=>void savePassMark(selected)}>Save pass mark</Button></Card>}
+    {selected&&<Card><h2>Attempts for {selected.title}</h2>{markingAttempts.map((row)=><div className="list-row" key={row.id}><div><b>Attempt {row.attempt_number}</b><small>{row.status} · {row.submitted_at?localDate(row.submitted_at):'Not submitted'}</small></div><Button onClick={()=>void openMarking(row)}>Review answers</Button></div>)}{markItems.length>0&&<><h3>Manual marking</h3>{markItems.filter((item)=>['short_answer','structured','essay','clinical_scenario'].includes(item.question_type)).map((item)=><div className="panel" key={item.question_id}><strong>{item.prompt}</strong><p>{String(markResponses[item.question_id]?.response??'No response submitted')}</p><input style={inputStyle} type="number" min="0" max={item.marks} step="0.01" placeholder={`Mark up to ${item.marks}`} value={markInputs[item.question_id]?.marks??''} onChange={(event)=>setMarkInputs((current)=>({...current,[item.question_id]:{marks:event.target.value,feedback:current[item.question_id]?.feedback??''}}))}/><textarea style={inputStyle} rows={3} placeholder="Feedback" value={markInputs[item.question_id]?.feedback??''} onChange={(event)=>setMarkInputs((current)=>({...current,[item.question_id]:{marks:current[item.question_id]?.marks??'',feedback:event.target.value}}))}/><Button disabled={busy||!markInputs[item.question_id]?.marks} onClick={()=>void grade(item)}>Save mark</Button></div>)}</>}</Card>}
+  </div>;
+}

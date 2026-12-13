@@ -5,6 +5,7 @@ import { hasModuleWorkspace } from './ModuleWorkspace';
 
 const existingScreens = new Set<ScreenId>([
   'overview', 'catalogue', 'learning', 'saved', 'materials', 'workspace', 'activity', 'profile',
+  'assignments',
   'subjects', 'resources', 'upload', 'students-activity', 'programmes', 'students', 'lecturers',
   'codes', 'academics', 'records', 'invitations', 'registrations', 'catalogue-admin', 'content-management', 'recovery-cases',
 ]);

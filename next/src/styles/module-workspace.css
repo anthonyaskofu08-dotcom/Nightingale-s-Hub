@@ -35,3 +35,24 @@
   .shorts-workspace>.grid.two{grid-template-columns:1fr}
   .shorts-workspace>.shorts-upload{padding:16px}
 }
+.research-editor {
+  min-height: 420px;
+  max-height: 70vh;
+  overflow: auto;
+  margin-top: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 24px;
+  color: var(--ink);
+  background: #fff;
+  line-height: 1.8;
+  outline-offset: 2px;
+}
+.research-editor:focus-visible { outline: 3px solid var(--teal); }
+.research-editor h1, .research-editor h2, .research-editor h3 { margin: 1.2em 0 .5em; }
+.research-editor blockquote { margin: 1em 0; border-left: 3px solid var(--border); padding-left: 1em; color: var(--muted); }
+@media print {
+  .sidebar, .topbar, .button-row, .research-workspace > :not(.research-editor) { display: none !important; }
+  .research-editor { max-height: none; overflow: visible; border: 0; }
+}
+.publication-saved-filter{display:flex;align-items:center;gap:9px;margin:14px 0;color:var(--navy);font-size:13px;font-weight:600}.publication-saved-filter input[type=checkbox]{width:18px;min-height:18px;margin:0;accent-color:var(--blue)}

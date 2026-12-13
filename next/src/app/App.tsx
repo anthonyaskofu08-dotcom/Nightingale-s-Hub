@@ -19,7 +19,7 @@ import StudentAccountScreens from '../modules/student/StudentAccountScreens';
 import LecturerAccountScreens from '../modules/lecturer/LecturerAccountScreens';
 import ModuleWorkspace, { hasModuleWorkspace } from '../modules/shared/ModuleWorkspace';
 
-const portalForRole: Record<string, Portal> = { independent_student: 'student', institutional_student: 'student', tutor: 'lecturer', lecturer: 'lecturer', institution_admin: 'admin', global_admin: 'global_admin' };
+const portalForRole: Record<string, Portal> = { independent_student: 'student', institutional_student: 'student', tutor: 'lecturer', lecturer: 'lecturer', institution_admin: 'admin', institution_finance: 'finance', global_admin: 'global_admin' };
 const pathwayForRole: Record<string, StudentPathway> = { independent_student: 'independent', institutional_student: 'institutional' };
 
 export default function App() {
@@ -30,16 +30,18 @@ export default function App() {
   const [portal, setPortal] = useState<Portal>('student');
   const [pathway, setPathway] = useState<StudentPathway>('independent');
   const [accessError, setAccessError] = useState('');
+  const [passwordRecovery, setPasswordRecovery] = useState(false);
 
   useEffect(() => {
     if (!isSupabaseConfigured) return;
     const client = requireSupabase();
     void client.auth.getSession().then(({ data }) => { setSession(data.session); setAccessError(''); setRoleReady(!data.session); setReady(true); }).catch(() => { setSession(null); setAccessError('Your secure session could not be restored. Please sign in again.'); setRoleReady(true); setReady(true); });
-    const { data: listener } = client.auth.onAuthStateChange((_event, nextSession) => { setSession(nextSession); setAccessError(''); setRoleReady(!nextSession); setReady(true); });
+    const { data: listener } = client.auth.onAuthStateChange((event, nextSession) => { if (event === 'PASSWORD_RECOVERY') setPasswordRecovery(true); if (event === 'SIGNED_OUT') setPasswordRecovery(false); setSession(nextSession); setAccessError(''); setRoleReady(!nextSession); setReady(true); });
     return () => listener.subscription.unsubscribe();
   }, []);
 
   useEffect(() => {
+    if (passwordRecovery || location.pathname === '/reset-password') { setRoleReady(true); return; }
     if (!session?.user) { setRoleReady(true); return; }
     let active = true;
     setRoleReady(false);
@@ -52,7 +54,7 @@ export default function App() {
       const { data, error } = await requireSupabase().from('role_assignments').select('role,status').eq('user_id', session.user.id).eq('status', 'active');
       if (!active) return;
       const roles = data?.map((item) => item.role) ?? [];
-      const role = ['global_admin','institution_admin','institutional_student','tutor','lecturer','independent_student'].find((candidate) => roles.includes(candidate) && portalForRole[candidate]);
+      const role = ['global_admin','institution_admin','institution_finance','institutional_student','tutor','lecturer','independent_student'].find((candidate) => roles.includes(candidate) && portalForRole[candidate]);
       if (role) { setPortal(portalForRole[role]); setPathway(pathwayForRole[role] ?? 'independent'); }
       else setAccessError(error ? 'Your account access could not be loaded. Please sign in again or contact support.' : 'Your account is awaiting activation. Contact your institution administrator for help.');
       setRoleReady(true);
@@ -63,33 +65,35 @@ export default function App() {
       setRoleReady(true);
     });
     return () => { active = false; };
-  }, [session]);
+  }, [session, passwordRecovery]);
 
+  if (location.pathname === '/reset-password') return <AuthScreens recoveryValid={passwordRecovery} onSession={(nextSession) => setSession(nextSession)} onDemo={() => setDemo(true)}/>;
   if (session && location.pathname === '/invitation') return <LinkInstitutionInvitation session={session} onLinked={() => location.replace('/')}/>;
   if (session && !roleReady && !accessError) return <main className="identity-page"><p>Loading your secure account permissions...</p></main>;
-  if (session && !accessError) return <DemoApp key={`${portal}-${pathway}`} authenticated displayName={String(session.user.user_metadata?.display_name ?? session.user.email ?? 'My account')} onLogout={() => { void signOut(); }} initialPortal={portal} initialPathway={pathway}/>;
+  if (session && !accessError) return <DemoApp key={`${portal}-${pathway}`} authenticated userId={session.user.id} displayName={String(session.user.user_metadata?.display_name ?? session.user.email ?? 'My account')} onLogout={() => { void signOut(); }} initialPortal={portal} initialPathway={pathway}/>;
   if (demo) return <DemoApp onLogout={() => setDemo(false)} initialPortal="student" initialPathway="independent"/>;
   if (!ready) return <main className="identity-page"><p>Loading secure account session...</p></main>;
   if (session && accessError) return <main className="identity-page"><div className="identity-card"><h1>{session.user.user_metadata?.registration_path === 'institution_applicant' ? 'Application pending review' : 'Account access'}</h1><p>{session.user.user_metadata?.registration_path === 'institution_applicant' ? 'Your email-confirmed institution application is submitted for review. No institution administrator access is active until verification and approval.' : accessError}</p><button className="button" onClick={() => void signOut()}>Log out</button></div></main>;
-  return <AuthScreens onSession={(nextSession) => setSession(nextSession)} onDemo={() => setDemo(true)}/>;
+  return <AuthScreens recoveryValid={passwordRecovery} onSession={(nextSession) => setSession(nextSession)} onDemo={() => setDemo(true)}/>;
 }
 
 const labels: Record<ScreenId, string> = {
-  overview: 'Overview', catalogue: 'Nursing Catalogue', learning: 'Learning Resource', saved: 'Saved Resources', materials: 'My Study Materials', workspace: 'Academic Workspace', activity: 'Learning Activity & Progress', profile: 'Profile',
+  overview: 'Overview', catalogue: 'Nursing Catalogue', learning: 'Learning Resource', saved: 'Saved Resources', materials: 'My Study Materials', workspace: 'Academic Workspace', activity: 'Learning Activity & Progress', profile: 'Profile', finance: 'Institution Finance',
   subjects: 'My Subjects', resources: 'Learning Resources', upload: 'Educational Materials', 'students-activity': 'Student Activity', programmes: 'Programme Management', students: 'Student Management', lecturers: 'Lecturer Management', codes: 'Access Codes', academics: 'Academic Administration', records: 'Official Records', invitations: 'Invitations', registrations: 'Institution Review', 'catalogue-admin': 'Academic Catalogue', 'recovery-cases': 'Exceptional Recovery Cases',
-  exams: 'Examination Centre', research: 'Assignment Research Centre', 'case-studies': 'Clinical Case Studies', pharmacology: 'Pharmacology Centre', 'anatomy-lab': 'Anatomy and Physiology Lab', 'ai-tutor': 'AI Nursing Tutor', progress: 'Student Progress Centre', notifications: 'Notifications', subscription: 'Subscription and Access', publications: 'Nightingale Publications', shorts: 'Nightingale Shorts',
-  'question-bank': 'Question Bank Management', 'assessment-prep': 'Examination Preparation', 'assignment-support': 'Assignment Support', 'teaching-history': 'Teaching Activity History',
-  'academic-years': 'Academic Years', intakes: 'Intakes and Cohorts', 'institution-subscription': 'Institution Subscription', 'institution-analytics': 'Institution Analytics', announcements: 'Institution Announcements',
+  exams: 'Examination Centre', research: 'Assignment Research Centre', assignments: 'Assignments', 'case-studies': 'Clinical Case Studies', pharmacology: 'Pharmacology Centre', 'anatomy-lab': 'Anatomy and Physiology Lab', 'ai-tutor': 'AI Nursing Tutor', progress: 'Student Progress Centre', notifications: 'Notifications', subscription: 'Subscription and Access', publications: 'Nightingale Publications', shorts: 'Nightingale Shorts',
+  'question-bank': 'Question Bank Management', 'assessment-prep': 'Examination Centre', 'assignment-support': 'Assignment Support', 'teaching-history': 'Teaching Activity History',
+  'academic-years': 'Academic Years', intakes: 'Intakes and Cohorts', 'institution-subscription': 'Institution Subscription', 'institution-analytics': 'Institution Analytics', announcements: 'Institution Announcements', timetable: 'Timetable and Classroom',
   'content-management': 'Platform Content Management', users: 'Platform User Management', institutions: 'Institution Management', 'library-admin': 'Global Academic Library', 'knowledge-engine': 'Knowledge Engine', 'resource-review': 'Resource Approval Queue', moderation: 'Content Moderation', 'publications-admin': 'Nightingale Publications Administration', 'shorts-admin': 'Nightingale Shorts Administration', 'platform-analytics': 'Platform Analytics', 'audit-log': 'Audit Log', 'announcements-admin': 'Platform Announcements', support: 'Support and Exceptional Cases', settings: 'System Configuration', 'system-activity': 'Administrator Activity History',
 };
 
-function DemoApp({ authenticated = false, displayName, onLogout, initialPortal, initialPathway }: { authenticated?: boolean; displayName?: string; onLogout: () => void; initialPortal: Portal; initialPathway: StudentPathway }) {
+function DemoApp({ authenticated = false, userId, displayName, onLogout, initialPortal, initialPathway }: { authenticated?: boolean; userId?: string; displayName?: string; onLogout: () => void; initialPortal: Portal; initialPathway: StudentPathway }) {
   const [portal, setPortal] = useState<Portal>(initialPortal);
   const [pathway, setPathway] = useState<StudentPathway>(initialPathway);
   const [screen, setScreen] = useState<ScreenId>('overview');
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 820px)').matches);
   const [menuOpen, setMenuOpen] = useState(false);
   const [programme, setProgramme] = useState<ProgrammeId>('diploma-nursing');
+  const [academicDetails, setAcademicDetails] = useState('');
   const [selected, setSelected] = useState('d1');
   const [bookmarks, setBookmarks] = useState<string[]>(['d2']);
   const [fileName, setFileName] = useState('');
@@ -99,6 +103,61 @@ function DemoApp({ authenticated = false, displayName, onLogout, initialPortal, 
   const [demoCodes, setDemoCodes] = useState(initialCodes);
   const titleRef = useRef<HTMLDivElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!authenticated || !userId || portal !== 'student') {
+      setAcademicDetails('');
+      return;
+    }
+
+    let active = true;
+
+    const loadAcademicDetails = async () => {
+      const client = requireSupabase();
+
+      const { data: enrolment, error } = await client
+        .from('student_enrolments')
+        .select('programme_id,learning_level_id,institution_id,year_of_study')
+        .eq('user_id', userId)
+        .eq('status', 'active')
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (error) throw error;
+      if (!enrolment) {
+        if (active) setAcademicDetails('No active enrolment found');
+        return;
+      }
+
+      const [programmeResult, levelResult, institutionResult] = await Promise.all([
+        client.from('programmes').select('name').eq('id', enrolment.programme_id).maybeSingle(),
+        client.from('learning_levels').select('name').eq('id', enrolment.learning_level_id).maybeSingle(),
+        enrolment.institution_id
+          ? client.from('institutions').select('name').eq('id', enrolment.institution_id).maybeSingle()
+          : Promise.resolve({ data: null, error: null }),
+      ]);
+
+      if (programmeResult.error) throw programmeResult.error;
+      if (levelResult.error) throw levelResult.error;
+      if (institutionResult.error) throw institutionResult.error;
+
+      const details = [
+        programmeResult.data?.name,
+        levelResult.data?.name,
+        enrolment.year_of_study ? `Year ${enrolment.year_of_study}` : null,
+        institutionResult.data?.name,
+      ].filter(Boolean).join(' · ');
+
+      if (active) setAcademicDetails(details || 'Academic details unavailable');
+    };
+
+    void loadAcademicDetails().catch(() => {
+      if (active) setAcademicDetails('Academic details could not be loaded');
+    });
+
+    return () => { active = false; };
+  }, [authenticated, userId, portal]);
 
   useEffect(() => {
     if (!toast) return;
@@ -134,7 +193,7 @@ function DemoApp({ authenticated = false, displayName, onLogout, initialPortal, 
   return <div className="app-shell">
     <Sidebar portal={portal} activeScreen={screen} isOpen={menuOpen} mobile={mobile} onNavigate={navigate} onClose={() => setMenuOpen(false)} authenticated={authenticated} displayName={displayName}/>
     <main className="main-content" inert={mobile && menuOpen}>
-      <Topbar portal={portal} pathway={pathway} title={labels[screen]} titleRef={titleRef} menuOpen={menuOpen} menuButtonRef={menuButtonRef} onMenuToggle={() => setMenuOpen((value) => !value)} onPortalChange={changePortal} onPathwayChange={setPathway} demoMode={!authenticated} onLogout={onLogout}/>
+      <Topbar portal={portal} pathway={pathway} title={labels[screen]} titleRef={titleRef} menuOpen={menuOpen} menuButtonRef={menuButtonRef} onMenuToggle={() => setMenuOpen((value) => !value)} onPortalChange={changePortal} onPathwayChange={setPathway} demoMode={!authenticated} onLogout={onLogout} displayName={displayName} academicDetails={academicDetails} onOverview={() => navigate('overview')}/>
       <div className="content">
 
         {screen === 'overview' && <HeroCarousel />}

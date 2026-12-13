@@ -3,7 +3,18 @@ import { useState } from 'react';
 import AssignmentWorkspace from './AssignmentWorkspace';
 import KnowledgeEngineReviewWorkspace from './KnowledgeEngineWorkspace';
 import StudentMaterialsWorkspace from '../student/StudentMaterialsWorkspace';
+import StudentLibraryWorkspace from '../student/StudentLibraryWorkspace';
+import StudentResearchWorkspace from '../student/StudentResearchWorkspace';
+import StudentTutorWorkspace from '../student/StudentTutorWorkspace';
+import ExaminationWorkspace from './ExaminationWorkspace';
+import NotificationsWorkspace from './NotificationsWorkspace';
+import StudentProgressWorkspace from '../student/StudentProgressWorkspace';
 import ShortsWorkspace from './ShortsWorkspace';
+import ClinicalCaseWorkspace from './ClinicalCaseWorkspace';
+import PublicationsWorkspace from './PublicationsWorkspace';
+import TimetableWorkspace from './TimetableWorkspace';
+import AnnouncementsWorkspace from './AnnouncementsWorkspace';
+import InstitutionFinanceWorkspace from './InstitutionFinanceWorkspace';
 import type { Portal, ScreenId } from '../../data/models';
 import { Button, Card, EmptyState, Eyebrow } from '../../components/ui/Primitives';
 import '../../styles/module-workspace.css';
@@ -20,8 +31,6 @@ type ModuleSpec = {
 function StudentModule({ screen }: { screen: ScreenId }) {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('All');
-  const [question, setQuestion] = useState('');
-  const [goal, setGoal] = useState('');
 
   const definitions: Partial<Record<ScreenId, {
     title: string;
@@ -151,18 +160,6 @@ function StudentModule({ screen }: { screen: ScreenId }) {
         </Card>
       )}
 
-      {screen === 'ai-tutor' && (
-        <Card>
-          <Eyebrow>LEARNING ASSISTANT</Eyebrow>
-          <h2>What would you like to understand?</h2>
-          <p className="muted">Enter a nursing or healthcare learning question.</p>
-          <label className="field-label" htmlFor="tutor-question">Your question</label>
-          <textarea id="tutor-question" className="field-input" rows={4} value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Type your learning question here..." />
-          <p className="muted">Your question can be prepared here. Tutor responses will be enabled when the approved AI service is connected.</p>
-          <Button disabled={!question.trim()} onClick={() => setQuestion(question.trim())}>Prepare question</Button>
-        </Card>
-      )}
-
       {(screen === 'publications' || screen === 'shorts') && (
         <Card>
           <Eyebrow>{screen === 'publications' ? 'PUBLICATION LIBRARY' : 'EDUCATIONAL MEDIA'}</Eyebrow>
@@ -190,26 +187,6 @@ function StudentModule({ screen }: { screen: ScreenId }) {
           <label className="field-label" htmlFor="student-content-search">Search</label>
           <input id="student-content-search" className="field-input" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search content..." />
           <p className="muted">Selected category: {category}</p>
-        </Card>
-      )}
-
-      {screen === 'notifications' && (
-        <Card>
-          <Eyebrow>STUDENT INBOX</Eyebrow>
-          <h2>Find a notification</h2>
-          <input className="field-input" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search notifications..." />
-        </Card>
-      )}
-
-      {screen === 'progress' && (
-        <Card>
-          <Eyebrow>PERSONAL DEVELOPMENT</Eyebrow>
-          <h2>My study goals</h2>
-          <p className="muted">Create a personal learning goal to guide your study.</p>
-          <label className="field-label" htmlFor="study-goal">Study goal</label>
-          <input id="study-goal" className="field-input" value={goal} onChange={(event) => setGoal(event.target.value)} placeholder="Enter a study goal..." />
-          <p className="muted">Your goal is currently held in this screen only. Account persistence will be added with the data integration.</p>
-          <Button disabled={!goal.trim()} onClick={() => setGoal(goal.trim())}>Prepare study goal</Button>
         </Card>
       )}
 
@@ -502,7 +479,7 @@ const modules: Partial<Record<ScreenId, ModuleSpec>> = {
 };
 
 export function hasModuleWorkspace(screen: ScreenId) {
-  return Boolean(modules[screen]);
+  return screen === 'timetable' || screen === 'announcements' || screen === 'finance' || Boolean(modules[screen]);
 }
 
 export default function ModuleWorkspace({
@@ -514,6 +491,20 @@ export default function ModuleWorkspace({
   portal: Portal;
   onNavigate: (screen: ScreenId) => void;
 }) {
+  if (screen === 'timetable') {
+    return <TimetableWorkspace role={portal}/>;
+  }
+  if (screen === 'announcements') {
+    return <AnnouncementsWorkspace role={portal}/>;
+  }
+  if (screen === 'finance') {
+    return <InstitutionFinanceWorkspace role={portal} />;
+  }
+
+  if (screen === 'exams' || screen === 'assessment-prep') {
+    return <ExaminationWorkspace role={portal === 'lecturer' || screen === 'assessment-prep' ? 'lecturer' : 'student'} />;
+  }
+
   if (screen === 'shorts') {
     return <ShortsWorkspace role={portal === 'lecturer' ? 'lecturer' : 'student'} />;
   }
@@ -523,6 +514,10 @@ export default function ModuleWorkspace({
   }
 
   if (screen === 'research') {
+    return <StudentResearchWorkspace />;
+  }
+
+  if (screen === 'assignments') {
     return <AssignmentWorkspace role="student" />;
   }
 
@@ -530,8 +525,32 @@ export default function ModuleWorkspace({
     return <AssignmentWorkspace role="lecturer" />;
   }
 
+  if (screen === 'catalogue' || screen === 'saved') {
+    return <StudentLibraryWorkspace screen={screen} />;
+  }
+
   if (screen === 'materials') {
     return <StudentMaterialsWorkspace />;
+  }
+
+  if (screen === 'ai-tutor' && portal === 'student') {
+    return <StudentTutorWorkspace />;
+  }
+
+  if (screen === 'notifications') {
+    return <NotificationsWorkspace onNavigate={onNavigate} />;
+  }
+
+  if (screen === 'progress' && portal === 'student') {
+    return <StudentProgressWorkspace />;
+  }
+
+  if (screen === 'case-studies') {
+    return <ClinicalCaseWorkspace canManage={portal === 'global_admin'} />;
+  }
+
+  if (screen === 'publications') {
+    return <PublicationsWorkspace canManage={portal === 'global_admin'} />;
   }
 
   const studentScreens: ScreenId[] = [
@@ -540,10 +559,9 @@ export default function ModuleWorkspace({
     'ai-tutor',
     'progress',
     'subscription',
-    'publications',
   ];
 
-  if (studentScreens.includes(screen) || (screen === 'notifications' && portal === 'student')) {
+  if (studentScreens.includes(screen)) {
     return <StudentModule screen={screen} />;
   }
 
