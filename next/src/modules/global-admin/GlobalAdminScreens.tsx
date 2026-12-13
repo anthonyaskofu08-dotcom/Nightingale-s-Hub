@@ -10,6 +10,7 @@ import {
 } from '../../services/identity/auth';
 import ShortsWorkspace from '../shared/ShortsWorkspace';
 import KnowledgeLibraryAdmin from './KnowledgeLibraryAdmin';
+import AIAcademicContentWorkspace from './AIAcademicContentWorkspace';
 import AccountManagement from './AccountManagement';
 import InstitutionManagement from './InstitutionManagement';
 import RegisteredUsers from './RegisteredUsers';
@@ -806,6 +807,12 @@ function ContentManagement() {
 
   const areas: ContentArea[] = [
     {
+      id: 'ai-engine',
+      name: 'AI Content and Assessment Engine',
+      description: 'Generate nursing notes, questions, model answers and marking schemes with OpenAI or Google Gemini.',
+      access: 'Generated content remains unpublished until authorised academic review.',
+    },
+    {
       id: 'shorts',
       name: 'Nightingale Shorts',
       description:
@@ -884,6 +891,10 @@ function ContentManagement() {
 
   if (activeArea === 'catalogue') {
     return <KnowledgeLibraryAdmin onBack={() => setActiveArea(null)} />;
+  }
+
+  if (activeArea === 'ai-engine' || activeArea === 'questions') {
+    return <AIAcademicContentWorkspace onBack={() => setActiveArea(null)} />;
   }
 
   if (activeArea === 'publications' || activeArea === 'cases') {
