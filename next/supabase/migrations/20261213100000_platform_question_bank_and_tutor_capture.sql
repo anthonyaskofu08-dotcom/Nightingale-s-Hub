@@ -69,15 +69,15 @@ begin
 
   if owner_user is null then return new; end if;
 
-  clean_prompt := trim(regexp_replace(new.content, '\\s+', ' ', 'g'));
+  clean_prompt := trim(regexp_replace(new.content, '\s+', ' ', 'g'));
   if length(clean_prompt) < 10 or length(clean_prompt) > 5000 then return new; end if;
-  if clean_prompt !~ '[?]' and clean_prompt !~* '^(what|why|how|when|where|which|who|explain|describe|define|compare|discuss|outline|list)\\b' then
+  if clean_prompt !~ '[?]' and clean_prompt !~* '^(what|why|how|when|where|which|who|explain|describe|define|compare|discuss|outline|list)\b' then
     return new;
   end if;
 
   -- Exclude obvious identifiers and patient-record prompts rather than copying them.
-  if clean_prompt ~* '[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}'
-     or clean_prompt ~* '(\\+?254|0)(7|1)[0-9]{8}'
+  if clean_prompt ~* '[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}'
+     or clean_prompt ~* '(\+?254|0)(7|1)[0-9]{8}'
      or clean_prompt ~* '(patient|client) (name|number|id|record)[:# ]'
      or clean_prompt ~* '(national id|passport|medical record number|mrn)[:# ]' then
     return new;
