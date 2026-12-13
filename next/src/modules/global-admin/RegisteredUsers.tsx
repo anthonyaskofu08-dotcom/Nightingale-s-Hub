@@ -22,14 +22,68 @@ type RegisteredAccount = {
 
 type InstitutionLabel = { id: string; name: string };
 
+function normalizeAccounts(value: unknown): RegisteredAccount[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((candidate): RegisteredAccount[] => {
+    if (!candidate || typeof candidate !== 'object') return [];
+    const item = candidate as Record<string, unknown>;
+    if (typeof item.id !== 'string' || !item.id) return [];
+    const roles = Array.isArray(item.roles)
+      ? item.roles.flatMap((role): RoleAssignment[] => {
+          if (!role || typeof role !== 'object') return [];
+          const row = role as Record<string, unknown>;
+          if (typeof row.id !== 'string' || typeof row.role !== 'string') return [];
+          return [{
+            id: row.id,
+            role: row.role,
+            institution_id: typeof row.institution_id === 'string' ? row.institution_id : null,
+            status: typeof row.status === 'string' ? row.status : 'unknown',
+            created_at: typeof row.created_at === 'string' ? row.created_at : undefined,
+          }];
+        })
+      : [];
+    return [{
+      id: item.id,
+      email: typeof item.email === 'string' ? item.email : '',
+      display_name: typeof item.display_name === 'string' ? item.display_name : '',
+      created_at: typeof item.created_at === 'string' ? item.created_at : '',
+      last_sign_in_at: typeof item.last_sign_in_at === 'string' ? item.last_sign_in_at : null,
+      banned_until: typeof item.banned_until === 'string' ? item.banned_until : null,
+      roles,
+    }];
+  });
+}
+
 function accountStatus(account: RegisteredAccount) {
-  if (account.banned_until && new Date(account.banned_until).getTime() > Date.now()) return 'Suspended';
+  const bannedUntil = account.banned_until ? new Date(account.banned_until).getTime() : NaN;
+  if (Number.isFinite(bannedUntil) && bannedUntil > Date.now()) return 'Suspended';
   const statuses = account.roles.map((item) => item.status);
   if (statuses.includes('active')) return statuses.includes('suspended') ? 'Partially restricted' : 'Active';
   if (statuses.includes('suspended')) return 'Role suspended';
   if (statuses.includes('pending')) return 'Pending';
   if (statuses.length && statuses.every((value) => value === 'revoked')) return 'Revoked';
   return statuses.length ? 'No active access' : 'No assigned role';
+}
+
+async function loadInstitutions() {
+  const client = requireSupabase();
+  const pageSize = 1000;
+  const rows: InstitutionLabel[] = [];
+  let from = 0;
+
+  while (true) {
+    const { data, error } = await client
+      .from('institutions')
+      .select('id,name')
+      .order('name')
+      .range(from, from + pageSize - 1);
+    if (error) throw error;
+    const batch = (data ?? []) as InstitutionLabel[];
+    rows.push(...batch);
+    if (batch.length < pageSize) break;
+    from += pageSize;
+  }
+  return rows;
 }
 
 export default function RegisteredUsers() {
@@ -46,15 +100,14 @@ export default function RegisteredUsers() {
     setError('');
     try {
       const client = requireSupabase();
-      const [{ data, error: invokeError }, institutionResult] = await Promise.all([
+      const [{ data, error: invokeError }, institutionRows] = await Promise.all([
         client.functions.invoke('manage-global-accounts', { body: { action: 'list' } }),
-        client.from('institutions').select('id,name').order('name').limit(1000),
+        loadInstitutions(),
       ]);
       if (invokeError) throw invokeError;
       if (data?.error) throw new Error(data.error);
-      if (institutionResult.error) throw institutionResult.error;
-      setAccounts(Array.isArray(data?.accounts) ? data.accounts as RegisteredAccount[] : []);
-      setInstitutions((institutionResult.data ?? []) as InstitutionLabel[]);
+      setAccounts(normalizeAccounts(data?.accounts));
+      setInstitutions(institutionRows);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Registered users could not be loaded.');
     } finally {
@@ -78,7 +131,8 @@ export default function RegisteredUsers() {
   }, [accounts, institutionNames, roleFilter, search, statusFilter]);
 
   const activeCount = accounts.filter((account) => accountStatus(account) === 'Active').length;
-  const suspendedCount = accounts.filter((account) => accountStatus(account).toLowerCase().includes('suspend')).length;
+  const restrictedStatuses = new Set(['Suspended', 'Partially restricted', 'Role suspended']);
+  const suspendedCount = accounts.filter((account) => restrictedStatuses.has(accountStatus(account))).length;
 
   return (
     <div className="module-workspace">
@@ -136,8 +190,8 @@ export default function RegisteredUsers() {
                     <td><strong>{account.display_name || 'Name unavailable'}</strong><div>{account.email || 'Email unavailable'}</div><small>{account.id}</small></td>
                     <td>{account.roles.length ? account.roles.map((item) => <div key={item.id}>{item.role.replaceAll('_', ' ')} · {item.institution_id ? institutionNames.get(item.institution_id) ?? 'Institution unavailable' : 'Platform-wide'}</div>) : 'No role assigned'}</td>
                     <td><span className="status-chip">{accountStatus(account)}</span></td>
-                    <td>{new Date(account.created_at).toLocaleDateString()}</td>
-                    <td>{account.last_sign_in_at ? new Date(account.last_sign_in_at).toLocaleString() : 'Never signed in'}</td>
+                    <td>{account.created_at && Number.isFinite(new Date(account.created_at).getTime()) ? new Date(account.created_at).toLocaleDateString() : 'Unavailable'}</td>
+                    <td>{account.last_sign_in_at && Number.isFinite(new Date(account.last_sign_in_at).getTime()) ? new Date(account.last_sign_in_at).toLocaleString() : 'Never signed in'}</td>
                   </tr>
                 ))}
               </tbody>
