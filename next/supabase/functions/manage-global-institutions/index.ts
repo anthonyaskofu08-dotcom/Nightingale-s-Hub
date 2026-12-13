@@ -115,10 +115,15 @@ Deno.serve(async (request) => {
     });
 
     if (auditError) {
-      await admin.from('institutions')
+      const rollback = await admin.from('institutions')
         .update({ status: institution.status, updated_at: new Date().toISOString() })
         .eq('id', institutionId)
-        .eq('status', nextStatus);
+        .eq('status', nextStatus)
+        .select('id')
+        .maybeSingle();
+      if (rollback.error || !rollback.data) {
+        return respond({ error: 'The audit record failed and the status rollback could not be confirmed. Manual intervention is required.' }, 500);
+      }
       return respond({ error: 'The audit record could not be saved. The status change was rolled back.' }, 500);
     }
 

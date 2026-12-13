@@ -22,6 +22,16 @@ type RegisteredAccount = {
 
 type InstitutionLabel = { id: string; name: string };
 
+function accountStatus(account: RegisteredAccount) {
+  if (account.banned_until && new Date(account.banned_until).getTime() > Date.now()) return 'Suspended';
+  const statuses = account.roles.map((item) => item.status);
+  if (statuses.includes('active')) return statuses.includes('suspended') ? 'Partially restricted' : 'Active';
+  if (statuses.includes('suspended')) return 'Role suspended';
+  if (statuses.includes('pending')) return 'Pending';
+  if (statuses.length && statuses.every((value) => value === 'revoked')) return 'Revoked';
+  return statuses.length ? 'No active access' : 'No assigned role';
+}
+
 export default function RegisteredUsers() {
   const [accounts, setAccounts] = useState<RegisteredAccount[]>([]);
   const [institutions, setInstitutions] = useState<InstitutionLabel[]>([]);
@@ -55,16 +65,6 @@ export default function RegisteredUsers() {
   useEffect(() => { void reload(); }, [reload]);
 
   const institutionNames = useMemo(() => new Map(institutions.map((item) => [item.id, item.name])), [institutions]);
-  const accountStatus = (account: RegisteredAccount) => {
-    if (account.banned_until && new Date(account.banned_until).getTime() > Date.now()) return 'Suspended';
-    const statuses = account.roles.map((item) => item.status);
-    if (statuses.includes('active')) return statuses.includes('suspended') ? 'Partially restricted' : 'Active';
-    if (statuses.includes('suspended')) return 'Role suspended';
-    if (statuses.includes('pending')) return 'Pending';
-    if (statuses.length && statuses.every((value) => value === 'revoked')) return 'Revoked';
-    return statuses.length ? 'No active access' : 'No assigned role';
-  };
-
   const visible = useMemo(() => {
     const term = search.trim().toLowerCase();
     return accounts.filter((account) => {
