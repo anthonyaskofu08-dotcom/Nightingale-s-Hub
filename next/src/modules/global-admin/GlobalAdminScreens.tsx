@@ -76,6 +76,8 @@ export default function GlobalAdminScreens({
   useEffect(() => {
     if (
       screen === 'content-management' ||
+      screen === 'institutions' ||
+      screen === 'platform-analytics' ||
       screen === 'catalogue-admin' ||
       screen === 'recovery-cases'
     ) {
