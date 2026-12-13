@@ -1,8 +1,7 @@
-﻿import { preflight, respond, serviceClient, userClient } from '../_shared/core.ts';
+import { preflight, readJson, respond, serviceClient, userClient } from '../_shared/core.ts';
 
 const allowedRoles = [
   'independent_student',
-  'institutional_student',
   'tutor',
   'lecturer',
   'institution_admin',
@@ -10,12 +9,16 @@ const allowedRoles = [
 ];
 
 const institutionRoles = [
-  'institutional_student',
   'tutor',
   'lecturer',
   'institution_admin',
   'institution_finance',
 ];
+
+const AUTH_BAN_DURATION = '876000h';
+const ACCOUNT_PAGE_SIZE = 1000;
+const QUERY_BATCH_SIZE = 100;
+const QUERY_PAGE_SIZE = 1000;
 
 async function authorize(request: Request) {
   const caller = userClient(request);
@@ -61,64 +64,96 @@ async function audit(
   if (error) throw new Error('The account action could not be audited.');
 }
 
-Deno.serve(async (request) => {
-  const option = preflight(request);
-  if (option) return option;
+async function setRoleStatuses(
+  admin: ReturnType<typeof serviceClient>,
+  userId: string,
+  roleIds: string[],
+  fromStatus: string,
+  toStatus: string,
+) {
+  if (!roleIds.length) return { ok: true, changedIds: [] as string[] };
 
-  try {
-    if (request.method !== 'POST') {
-      return respond({ error: 'Method not allowed.' }, 405);
+  const { data, error } = await admin
+    .from('role_assignments')
+    .update({ status: toStatus })
+    .eq('user_id', userId)
+    .eq('status', fromStatus)
+    .in('id', roleIds)
+    .select('id');
+
+  const changedIds = (data ?? []).map((row) => row.id as string);
+  return {
+    ok: !error && changedIds.length === roleIds.length,
+    changedIds,
+  };
+}
+
+async function rollbackRoleStatuses(
+  admin: ReturnType<typeof serviceClient>,
+  userId: string,
+  roleIds: string[],
+  fromStatus: string,
+  toStatus: string,
+) {
+  if (!roleIds.length) return true;
+  const result = await setRoleStatuses(admin, userId, roleIds, fromStatus, toStatus);
+  return result.ok;
+}
+
+async function listAccounts(admin: ReturnType<typeof serviceClient>) {
+  const users = [];
+  let page = 1;
+
+  while (true) {
+    const result = await admin.auth.admin.listUsers({
+      page,
+      perPage: ACCOUNT_PAGE_SIZE,
+    });
+
+    if (result.error) {
+      throw new Error('Accounts could not be loaded.');
     }
 
-    const { admin, actor } = await authorize(request);
-    const body = await request.json();
-    const action = String(body.action ?? '');
+    const batch = result.data.users ?? [];
+    users.push(...batch);
+    if (batch.length < ACCOUNT_PAGE_SIZE) break;
+    page += 1;
+  }
 
-    if (action === 'list') {
-      const users: Array<Record<string, unknown>> = [];
+  const profileMap = new Map<string, string>();
+  const roleMap = new Map<string, Array<Record<string, unknown>>>();
+  const ids = users.map((user) => user.id);
 
-      let page = 1;
+  for (let offset = 0; offset < ids.length; offset += QUERY_BATCH_SIZE) {
+    const batchIds = ids.slice(offset, offset + QUERY_BATCH_SIZE);
+    const profiles = await admin
+      .from('profiles')
+      .select('id,display_name')
+      .in('id', batchIds);
 
-      while (true) {
-        const result = await admin.auth.admin.listUsers({
-          page,
-          perPage: 1000,
-        });
+    if (profiles.error) {
+      throw new Error('Account profiles could not be loaded.');
+    }
 
-        if (result.error) {
-          return respond({ error: 'Accounts could not be loaded.' }, 500);
-        }
+    for (const profile of profiles.data ?? []) {
+      profileMap.set(profile.id, profile.display_name ?? '');
+    }
 
-        const batch = result.data.users ?? [];
-        users.push(...batch);
+    let rangeStart = 0;
+    while (true) {
+      const assignments = await admin
+        .from('role_assignments')
+        .select('id,user_id,role,institution_id,status,created_at')
+        .in('user_id', batchIds)
+        .order('created_at', { ascending: true })
+        .range(rangeStart, rangeStart + QUERY_PAGE_SIZE - 1);
 
-        if (batch.length < 1000) break;
-        page++;
+      if (assignments.error) {
+        throw new Error('Account roles could not be loaded.');
       }
 
-      const ids = users.map((user) => user.id);
-      const [profiles, assignments] = ids.length
-        ? await Promise.all([
-            admin.from('profiles').select('id,display_name').in('id', ids),
-            admin.from('role_assignments')
-              .select('id,user_id,role,institution_id,status,created_at')
-              .in('user_id', ids),
-          ])
-        : [
-            { data: [], error: null },
-            { data: [], error: null },
-          ];
-
-      if (profiles.error || assignments.error) {
-        return respond({ error: 'Account details could not be loaded.' }, 500);
-      }
-
-      const profileMap = new Map(
-        (profiles.data ?? []).map((profile) => [profile.id, profile]),
-      );
-
-      const roleMap = new Map<string, unknown[]>();
-      for (const assignment of assignments.data ?? []) {
+      const rows = assignments.data ?? [];
+      for (const assignment of rows) {
         const current = roleMap.get(assignment.user_id) ?? [];
         current.push({
           id: assignment.id,
@@ -130,17 +165,54 @@ Deno.serve(async (request) => {
         roleMap.set(assignment.user_id, current);
       }
 
-      return respond({
-        accounts: users.map((user) => ({
-          id: user.id,
-          email: user.email ?? '',
-          created_at: user.created_at,
-          last_sign_in_at: user.last_sign_in_at ?? null,
-          display_name: profileMap.get(user.id)?.display_name ?? '',
-          roles: roleMap.get(user.id) ?? [],
-          banned_until: user.banned_until ?? null,
-        })),
-      });
+      if (rows.length < QUERY_PAGE_SIZE) break;
+      rangeStart += QUERY_PAGE_SIZE;
+    }
+  }
+
+  return users.map((user) => ({
+    id: user.id,
+    email: user.email ?? '',
+    created_at: user.created_at,
+    last_sign_in_at: user.last_sign_in_at ?? null,
+    display_name: profileMap.get(user.id) ?? '',
+    roles: roleMap.get(user.id) ?? [],
+    banned_until: user.banned_until ?? null,
+  }));
+}
+
+async function rollbackCreatedAccount(
+  admin: ReturnType<typeof serviceClient>,
+  userId: string,
+) {
+  const roleDelete = await admin.from('role_assignments').delete().eq('user_id', userId);
+  const profileDelete = await admin.from('profiles').delete().eq('id', userId);
+  const authDelete = await admin.auth.admin.deleteUser(userId);
+  return !roleDelete.error && !profileDelete.error && !authDelete.error;
+}
+
+function isCurrentlyBanned(user: { banned_until?: string | null }) {
+  if (!user.banned_until) return false;
+  const until = new Date(user.banned_until).getTime();
+  return Number.isFinite(until) && until > Date.now();
+}
+
+Deno.serve(async (request) => {
+  const option = preflight(request);
+  if (option) return option;
+
+  if (request.method !== 'POST') {
+    return respond({ error: 'Method not allowed.' }, 405);
+  }
+
+  try {
+    const { admin, actor } = await authorize(request);
+    const body = await readJson(request, 64 * 1024);
+    const action = String(body.action ?? '');
+
+    if (action === 'list') {
+      const accounts = await listAccounts(admin);
+      return respond({ accounts });
     }
 
     if (action === 'create') {
@@ -150,12 +222,12 @@ Deno.serve(async (request) => {
       const role = String(body.role ?? '');
       const institutionId = String(body.institutionId ?? '').trim() || null;
 
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
         return respond({ error: 'Enter a valid email address.' }, 400);
       }
 
-      if (password.length < 10) {
-        return respond({ error: 'The password must contain at least 10 characters.' }, 400);
+      if (password.length < 10 || password.length > 128) {
+        return respond({ error: 'The password must contain between 10 and 128 characters.' }, 400);
       }
 
       if (!displayName || displayName.length > 150) {
@@ -163,7 +235,7 @@ Deno.serve(async (request) => {
       }
 
       if (!allowedRoles.includes(role)) {
-        return respond({ error: 'Choose a valid account type.' }, 400);
+        return respond({ error: 'Choose a supported account type. Institutional student enrolment is managed through the institution workflow.' }, 400);
       }
 
       if (institutionRoles.includes(role) && !institutionId) {
@@ -177,12 +249,15 @@ Deno.serve(async (request) => {
       if (institutionId) {
         const institution = await admin
           .from('institutions')
-          .select('id')
+          .select('id,status')
           .eq('id', institutionId)
           .maybeSingle();
 
         if (institution.error || !institution.data) {
           return respond({ error: 'The selected institution could not be found.' }, 400);
+        }
+        if (!['approved', 'published'].includes(institution.data.status)) {
+          return respond({ error: 'Accounts cannot be provisioned for an institution that is not approved or published.' }, 409);
         }
       }
 
@@ -200,7 +275,6 @@ Deno.serve(async (request) => {
       }
 
       const userId = created.data.user.id;
-
       const profile = await admin.from('profiles').upsert({
         id: userId,
         display_name: displayName,
@@ -217,8 +291,12 @@ Deno.serve(async (request) => {
           });
 
       if (profile.error || assignment.error) {
-        await admin.auth.admin.deleteUser(userId);
-        return respond({ error: 'Account setup failed. The incomplete account was rolled back.' }, 500);
+        const rolledBack = await rollbackCreatedAccount(admin, userId);
+        return respond({
+          error: rolledBack
+            ? 'Account setup failed. The incomplete account was rolled back.'
+            : 'Account setup failed and automatic rollback was incomplete. Manual review is required.',
+        }, 500);
       }
 
       try {
@@ -227,9 +305,11 @@ Deno.serve(async (request) => {
           institution_id: institutionId,
         });
       } catch {
-        await admin.auth.admin.deleteUser(userId);
+        const rolledBack = await rollbackCreatedAccount(admin, userId);
         return respond({
-          error: 'Account creation was rolled back because the audit record could not be saved.',
+          error: rolledBack
+            ? 'Account creation was rolled back because the audit record could not be saved.'
+            : 'The audit record failed and account rollback was incomplete. Manual review is required.',
         }, 500);
       }
 
@@ -237,10 +317,7 @@ Deno.serve(async (request) => {
     }
 
     const userId = String(body.userId ?? '').trim();
-
-    if (!userId) {
-      return respond({ error: 'Select an account.' }, 400);
-    }
+    if (!userId) return respond({ error: 'Select an account.' }, 400);
 
     if (userId === actor.id && ['suspend', 'remove'].includes(action)) {
       return respond({ error: 'You cannot suspend or remove your own account.' }, 400);
@@ -260,61 +337,53 @@ Deno.serve(async (request) => {
     }
 
     const target = await admin.auth.admin.getUserById(userId);
-
     if (target.error || !target.data.user) {
       return respond({ error: 'The selected account could not be found.' }, 404);
     }
 
     if (action === 'suspend') {
-      const suspendedRoleIds = (targetRoles.data ?? [])
+      if (isCurrentlyBanned(target.data.user)) {
+        return respond({ error: 'This account is already suspended.' }, 409);
+      }
+
+      const roleIds = (targetRoles.data ?? [])
         .filter((item) => item.status === 'active')
-        .map((item) => item.id);
+        .map((item) => item.id as string);
 
-      if (suspendedRoleIds.length) {
-        const changedRoles = await admin
-          .from('role_assignments')
-          .update({ status: 'suspended' })
-          .eq('user_id', userId)
-          .in('id', suspendedRoleIds);
-
-        if (changedRoles.error) {
-          return respond({ error: 'The account roles could not be suspended.' }, 500);
-        }
+      const changed = await setRoleStatuses(admin, userId, roleIds, 'active', 'suspended');
+      if (!changed.ok) {
+        const rolledBack = await rollbackRoleStatuses(admin, userId, changed.changedIds, 'suspended', 'active');
+        return respond({
+          error: rolledBack
+            ? 'Account roles changed concurrently. Refresh the account and try again.'
+            : 'Account role suspension was partial and rollback could not be confirmed. Manual review is required.',
+        }, 409);
       }
 
       const banned = await admin.auth.admin.updateUserById(userId, {
-        ban_duration: '876000h',
+        ban_duration: AUTH_BAN_DURATION,
       });
 
       if (banned.error) {
-        if (suspendedRoleIds.length) {
-          await admin.from('role_assignments')
-            .update({ status: 'active' })
-            .eq('user_id', userId)
-            .in('id', suspendedRoleIds);
-        }
-
-        return respond({ error: 'The account could not be suspended.' }, 500);
+        const rolledBack = await rollbackRoleStatuses(admin, userId, changed.changedIds, 'suspended', 'active');
+        return respond({
+          error: rolledBack
+            ? 'The account could not be suspended. Its role changes were rolled back.'
+            : 'The account could not be suspended and role rollback could not be confirmed. Manual review is required.',
+        }, 500);
       }
 
       try {
         await audit(admin, actor.id, 'account_suspended', userId, {
-          suspended_role_assignment_ids: suspendedRoleIds,
+          suspended_role_assignment_ids: changed.changedIds,
         });
       } catch {
-        await admin.auth.admin.updateUserById(userId, {
-          ban_duration: 'none',
-        });
-
-        if (suspendedRoleIds.length) {
-          await admin.from('role_assignments')
-            .update({ status: 'active' })
-            .eq('user_id', userId)
-            .in('id', suspendedRoleIds);
-        }
-
+        const unbanned = await admin.auth.admin.updateUserById(userId, { ban_duration: 'none' });
+        const rolesRestored = await rollbackRoleStatuses(admin, userId, changed.changedIds, 'suspended', 'active');
         return respond({
-          error: 'Suspension was rolled back because the audit record could not be saved.',
+          error: !unbanned.error && rolesRestored
+            ? 'Suspension was rolled back because the audit record could not be saved.'
+            : 'The audit record failed and suspension rollback could not be fully confirmed. Manual review is required.',
         }, 500);
       }
 
@@ -322,79 +391,76 @@ Deno.serve(async (request) => {
     }
 
     if (action === 'activate') {
-      const lastSuspension = await admin
+      if (!isCurrentlyBanned(target.data.user)) {
+        return respond({ error: 'This account is not currently suspended.' }, 409);
+      }
+
+      const lastLifecycleEvent = await admin
         .from('audit_events')
-        .select('metadata')
-        .eq('action', 'account_suspended')
+        .select('action,outcome,metadata,created_at')
         .eq('target_type', 'account')
         .eq('target_id', userId)
+        .in('action', ['account_suspended', 'account_activated'])
+        .eq('outcome', 'success')
         .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle();
 
-      if (lastSuspension.error) {
-        return respond({ error: 'The previous account suspension could not be checked.' }, 500);
+      if (lastLifecycleEvent.error || !lastLifecycleEvent.data ||
+          lastLifecycleEvent.data.action !== 'account_suspended') {
+        return respond({ error: 'The latest account lifecycle event does not confirm an outstanding suspension. Manual review is required.' }, 409);
       }
 
-      const suspensionMetadata = lastSuspension.data?.metadata as
-        Record<string, unknown> | undefined;
-
-      const previousRoleIds = Array.isArray(
-        suspensionMetadata?.suspended_role_assignment_ids,
-      )
-        ? suspensionMetadata.suspended_role_assignment_ids.filter(
-            (id): id is string => typeof id === 'string',
-          )
+      const metadata = lastLifecycleEvent.data.metadata as Record<string, unknown> | null;
+      const roleIdsValue = metadata?.suspended_role_assignment_ids;
+      const previousRoleIds = Array.isArray(roleIdsValue)
+        ? [...new Set(roleIdsValue.filter((id): id is string => typeof id === 'string'))]
         : [];
 
-      const enabled = await admin.auth.admin.updateUserById(userId, {
-        ban_duration: 'none',
-      });
-
-      if (enabled.error) {
-        return respond({ error: 'The account could not be reactivated.' }, 500);
+      const currentRoleMap = new Map((targetRoles.data ?? []).map((item) => [item.id, item.status]));
+      if (previousRoleIds.some((id) => currentRoleMap.get(id) !== 'suspended')) {
+        return respond({ error: 'The original role state has changed since suspension. Manual review is required.' }, 409);
       }
 
-      if (previousRoleIds.length) {
-        const restored = await admin
-          .from('role_assignments')
-          .update({ status: 'active' })
-          .eq('user_id', userId)
-          .eq('status', 'suspended')
-          .in('id', previousRoleIds);
+      const restored = await setRoleStatuses(admin, userId, previousRoleIds, 'suspended', 'active');
+      if (!restored.ok) {
+        const rolledBack = await rollbackRoleStatuses(admin, userId, restored.changedIds, 'active', 'suspended');
+        return respond({
+          error: rolledBack
+            ? 'Account roles changed concurrently. Refresh and try again.'
+            : 'Account reactivation was partial and role rollback could not be confirmed. Manual review is required.',
+        }, 409);
+      }
 
-        if (restored.error) {
-          await admin.auth.admin.updateUserById(userId, {
-            ban_duration: '876000h',
-          });
-
-          return respond({ error: 'The account roles could not be reactivated.' }, 500);
-        }
+      const enabled = await admin.auth.admin.updateUserById(userId, { ban_duration: 'none' });
+      if (enabled.error) {
+        const rolesSuspended = await rollbackRoleStatuses(admin, userId, restored.changedIds, 'active', 'suspended');
+        return respond({
+          error: rolesSuspended
+            ? 'The account could not be reactivated. Its role changes were rolled back.'
+            : 'The account could not be reactivated and role rollback could not be confirmed. Manual review is required.',
+        }, 500);
       }
 
       try {
         await audit(admin, actor.id, 'account_activated', userId, {
-          restored_role_assignment_ids: previousRoleIds,
+          restored_role_assignment_ids: restored.changedIds,
         });
       } catch {
-        if (previousRoleIds.length) {
-          await admin.from('role_assignments')
-            .update({ status: 'suspended' })
-            .eq('user_id', userId)
-            .in('id', previousRoleIds);
-        }
-
-        await admin.auth.admin.updateUserById(userId, {
-          ban_duration: '876000h',
+        const banned = await admin.auth.admin.updateUserById(userId, {
+          ban_duration: AUTH_BAN_DURATION,
         });
-
+        const rolesSuspended = await rollbackRoleStatuses(admin, userId, restored.changedIds, 'active', 'suspended');
         return respond({
-          error: 'Reactivation was rolled back because the audit record could not be saved.',
+          error: !banned.error && rolesSuspended
+            ? 'Reactivation was rolled back because the audit record could not be saved.'
+            : 'The audit record failed and reactivation rollback could not be fully confirmed. Manual review is required.',
         }, 500);
       }
 
       return respond({ updated: true });
     }
+
     if (action === 'remove') {
       const auditRecord = await admin.from('audit_events').insert({
         actor_id: actor.id,
@@ -402,9 +468,7 @@ Deno.serve(async (request) => {
         target_type: 'account',
         target_id: userId,
         outcome: 'pending',
-        metadata: {
-          email: target.data.user.email ?? '',
-        },
+        metadata: { email: target.data.user.email ?? '' },
       }).select('id').single();
 
       if (auditRecord.error || !auditRecord.data) {
@@ -414,7 +478,6 @@ Deno.serve(async (request) => {
       }
 
       const removed = await admin.auth.admin.deleteUser(userId);
-
       if (removed.error) {
         const auditUpdate = await admin.from('audit_events')
           .update({
@@ -424,25 +487,27 @@ Deno.serve(async (request) => {
               error: removed.error.message,
             },
           })
-          .eq('id', auditRecord.data.id);
+          .eq('id', auditRecord.data.id)
+          .eq('outcome', 'pending');
 
-        if (auditUpdate.error) {
-          return respond({
-            error: 'Account removal failed, and its audit outcome could not be updated.',
-          }, 500);
-        }
-
-        return respond({ error: 'The account could not be removed.' }, 500);
+        return respond({
+          error: auditUpdate.error
+            ? 'Account removal failed and its pending audit record could not be reconciled. Manual review is required.'
+            : 'The account could not be removed.',
+        }, 500);
       }
 
       const auditUpdate = await admin.from('audit_events')
         .update({ outcome: 'success' })
-        .eq('id', auditRecord.data.id);
+        .eq('id', auditRecord.data.id)
+        .eq('outcome', 'pending');
 
       if (auditUpdate.error) {
         return respond({
-          error: 'The account was removed, but its audit outcome could not be updated. Review the pending audit record.',
-        }, 500);
+          removed: true,
+          auditReconciliationRequired: true,
+          message: 'The account was removed, but its audit record remains pending and requires reconciliation.',
+        }, 200);
       }
 
       return respond({ removed: true });
@@ -453,11 +518,13 @@ Deno.serve(async (request) => {
     const message = cause instanceof Error
       ? cause.message
       : 'The account operation could not be completed.';
-
     const status = message.includes('not authorized') ? 403
       : message.includes('Sign in') ? 401
+      : message === 'payload too large' || message === 'invalid request' ? 400
+      : message === 'Accounts could not be loaded.' ||
+        message === 'Account profiles could not be loaded.' ||
+        message === 'Account roles could not be loaded.' ? 500
       : 400;
-
     return respond({ error: message }, status);
   }
 });
