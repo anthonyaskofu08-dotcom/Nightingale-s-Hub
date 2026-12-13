@@ -8,6 +8,7 @@ const existingScreens = new Set<ScreenId>([
   'assignments',
   'subjects', 'resources', 'upload', 'students-activity', 'programmes', 'students', 'lecturers',
   'codes', 'academics', 'records', 'invitations', 'registrations', 'catalogue-admin', 'content-management', 'recovery-cases',
+  'users', 'institutions', 'platform-analytics',
 ]);
 
 describe('portal navigation', () => {
