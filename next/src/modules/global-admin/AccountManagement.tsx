@@ -22,7 +22,6 @@ type Account = {
 
 const roleOptions = [
   ['independent_student', 'Independent student'],
-  ['institutional_student', 'Institutional student'],
   ['tutor', 'Tutor'],
   ['lecturer', 'Lecturer'],
   ['institution_admin', 'Institution administrator'],
@@ -30,7 +29,6 @@ const roleOptions = [
 ];
 
 const institutionRoles = new Set([
-  'institutional_student',
   'tutor',
   'lecturer',
   'institution_admin',
@@ -143,10 +141,12 @@ export default function AccountManagement() {
     setNotice('');
 
     try {
-      await invoke({ action, userId: account.id });
+      const result = await invoke({ action, userId: account.id });
       setNotice(
         action === 'remove'
-          ? 'Account permanently removed.'
+          ? result?.auditReconciliationRequired
+            ? 'Account removed. Its audit record remains pending and requires reconciliation.'
+            : 'Account permanently removed.'
           : action === 'suspend'
             ? 'Account suspended.'
             : 'Account reactivated.',
