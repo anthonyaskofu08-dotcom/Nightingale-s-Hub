@@ -27,6 +27,8 @@ export default function AIAcademicContentWorkspace({ onBack }: { onBack: () => v
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [generatedNote, setGeneratedNote] = useState<{ title: string; id: string } | null>(null);
+  const [questionText, setQuestionText] = useState('');
+  const [savingQuestion, setSavingQuestion] = useState(false);
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -63,6 +65,30 @@ export default function AIAcademicContentWorkspace({ onBack }: { onBack: () => v
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Academic content generation failed.');
     } finally { setGenerating(false); }
+  }
+
+  async function addQuestion(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (questionText.trim().length < 10) {
+      setError('Enter a complete question (at least 10 characters).');
+      return;
+    }
+    setSavingQuestion(true); setError(''); setMessage('');
+    try {
+      const result = await requireSupabase().functions.invoke('generate-academic-content', {
+        body: { action: 'add_question', prompt: questionText.trim() },
+      });
+      if (result.error) {
+        const context = (result.error as { context?: { error?: string; message?: string } }).context;
+        throw new Error(context?.error || context?.message || result.error.message);
+      }
+      if (result.data?.error) throw new Error(result.data.error);
+      setMessage(result.data?.message || 'Question saved for review.');
+      setQuestionText('');
+      await reload();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The question could not be saved.');
+    } finally { setSavingQuestion(false); }
   }
 
   async function reviewQuestion(question: Question, status: 'approved' | 'published' | 'rejected') {
