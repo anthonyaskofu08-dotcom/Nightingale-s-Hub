@@ -11,6 +11,9 @@ import {
 import ShortsWorkspace from '../shared/ShortsWorkspace';
 import KnowledgeLibraryAdmin from './KnowledgeLibraryAdmin';
 import AccountManagement from './AccountManagement';
+import InstitutionManagement from './InstitutionManagement';
+import RegisteredUsers from './RegisteredUsers';
+import ModuleWorkspace from '../shared/ModuleWorkspace';
 
 type Registration = {
   id: string;
@@ -162,6 +165,14 @@ export default function GlobalAdminScreens({
 
   if (screen === 'users') {
     return <AccountManagement />;
+  }
+
+  if (screen === 'institutions') {
+    return <InstitutionManagement notify={notify} />;
+  }
+
+  if (screen === 'platform-analytics') {
+    return <RegisteredUsers />;
   }
 
   if (screen === 'content-management') {
@@ -873,33 +884,48 @@ function ContentManagement() {
     return <KnowledgeLibraryAdmin onBack={() => setActiveArea(null)} />;
   }
 
+  if (activeArea === 'publications' || activeArea === 'cases') {
+    return (
+      <div className="module-workspace">
+        <div className="button-row">
+          <Button variant="secondary" onClick={() => setActiveArea(null)}>
+            Back to Content Management
+          </Button>
+        </div>
+        <ModuleWorkspace
+          screen={activeArea === 'publications' ? 'publications' : 'case-studies'}
+          portal="global_admin"
+          onNavigate={() => setActiveArea(null)}
+        />
+      </div>
+    );
+  }
+
   if (selectedArea) {
     return (
       <>
         <div className="button-row">
-          <Button
-            variant="secondary"
-            onClick={() => setActiveArea(null)}
-          >
+          <Button variant="secondary" onClick={() => setActiveArea(null)}>
             Back to Content Management
           </Button>
         </div>
-
         <Eyebrow>PLATFORM CONTENT GOVERNANCE</Eyebrow>
         <h1>{selectedArea.name}</h1>
         <p className="muted">{selectedArea.description}</p>
-
         <Card>
           <h2>Access and management boundary</h2>
           <p>{selectedArea.access}</p>
-          <span className="status-chip">
-            Service integration pending
-          </span>
-          <p className="muted">
-            This area will connect to its verified database records and
-            authorised management services. No placeholder records or
-            unauthorised access are introduced.
-          </p>
+          {activeArea === 'materials' ? (
+            <>
+              <p><b>Private student materials are not available to global administrators.</b></p>
+              <p className="muted">Student uploads and extracted learning content remain owner-scoped. Institution-owned teaching materials remain within their institution's authorised workspace. No global browsing or content extraction is permitted from this screen.</p>
+            </>
+          ) : (
+            <>
+              <p><b>Institution-owned assessment and question-bank records remain institution-scoped.</b></p>
+              <p className="muted">Global administrators do not receive access to institutional examination questions, answer keys, student attempts or marking data through this content directory. Institution administrators and authorised lecturers manage those records within their own scope.</p>
+            </>
+          )}
         </Card>
       </>
     );
