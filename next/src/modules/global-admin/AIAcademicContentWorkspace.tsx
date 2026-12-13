@@ -6,7 +6,7 @@ import { requireSupabase } from '../../services/supabase/client';
 type Question = {
   id: string; prompt: string; question_type: string;
   options: Array<{ label: string; text: string }>;
-  model_answer: string; marking_scheme: Array<{ criterion: string; marks: number; guidance?: string }>;
+  correct_answer: unknown; model_answer: string; marking_scheme: Array<{ criterion: string; marks: number; guidance?: string }>;
   explanation: string; subject: string | null; unit_name: string | null; topic: string | null;
   difficulty: string; marks: number; origin: string; generation_provider: string | null;
   review_status: string; created_at: string;
@@ -137,6 +137,7 @@ export default function AIAcademicContentWorkspace({ onBack }: { onBack: () => v
           <h3>{question.prompt}</h3>
           <p className="muted">{[question.subject, question.unit_name, question.topic].filter(Boolean).join(' · ')}</p>
           {question.options?.length > 0 && <ol>{question.options.map((option, index) => <li key={index}>{option.label ? option.label + '. ' : ''}{option.text}</li>)}</ol>}
+          {question.correct_answer !== null && question.correct_answer !== undefined && <p><b>Correct answer:</b> {typeof question.correct_answer === 'string' ? question.correct_answer : JSON.stringify(question.correct_answer)}</p>}
           {question.model_answer && <p><b>Model answer:</b> {question.model_answer}</p>}
           {question.marking_scheme?.length > 0 && <div><b>Marking scheme</b><ul>{question.marking_scheme.map((item, index) => <li key={index}>{item.criterion} — {item.marks} marks{item.guidance ? ' (' + item.guidance + ')' : ''}</li>)}</ul></div>}
           {question.explanation && <p><b>Explanation:</b> {question.explanation}</p>}
