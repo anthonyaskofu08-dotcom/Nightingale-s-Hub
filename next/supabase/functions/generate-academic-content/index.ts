@@ -231,6 +231,19 @@ Deno.serve(async (request) => {
         publication_status: "draft",
       }).select("id,title,publication_status").single();
       if (insertError || !resource) throw new Error("Generated note could not be saved as a draft.");
+      const { error: provenanceError } = await admin.from("knowledge_resource_provenance").insert({
+        resource_id: resource.id,
+        source_kind: "independently_authored",
+        source_reference: "Original AI-generated content created from an administrator-supplied topic prompt; no private upload or external source text was supplied.",
+        source_title: "Nightingale Hub AI-generated learning resource",
+        source_license: "Original AI-assisted educational content; no third-party source text supplied.",
+        permission_status: "permitted",
+        verification_status: "verified",
+      });
+      if (provenanceError) {
+        await admin.from("knowledge_library_resources").delete().eq("id", resource.id);
+        throw new Error("The generated note could not be saved with its provenance record.");
+      }
       await writeAudit(admin, actorId, "generate_platform_nursing_note", "knowledge_library_resource", resource.id, { provider, model, subject, unit, topic });
       return respond({ success: true, contentType, provider, model, resource, message: "Nursing note generated and saved as an unpublished draft. Review and verification are still required." });
     }
