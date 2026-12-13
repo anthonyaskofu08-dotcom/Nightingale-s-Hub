@@ -43,30 +43,64 @@ export default function InstitutionManagement({ notify }: { notify: (message: st
     setError('');
     try {
       const client = requireSupabase();
-      const [institutionResult, applicationResult, verificationResult] = await Promise.all([
-        client.from('institutions')
+      const pageSize = 1000;
+      const institutionRows: Institution[] = [];
+      let institutionOffset = 0;
+      while (true) {
+        const result = await client.from('institutions')
           .select('id,name,institution_type,location,official_contact,status,created_at,updated_at')
           .order('name')
-          .limit(1000),
-        client.from('institution_registrations')
+          .range(institutionOffset, institutionOffset + pageSize - 1);
+        if (result.error) throw result.error;
+        const batch = (result.data ?? []) as Institution[];
+        institutionRows.push(...batch);
+        if (batch.length < pageSize) break;
+        institutionOffset += pageSize;
+      }
+
+      const applicationRows: Omit<Application, 'verified'>[] = [];
+      let applicationOffset = 0;
+      while (true) {
+        const result = await client.from('institution_registrations')
           .select('id,applicant_id,institution_name,institution_type,location,official_contact,status,institution_id,submitted_at,decision_reason')
           .order('submitted_at', { ascending: false })
-          .limit(500),
-        client.from('institution_verification_records').select('registration_id,result'),
-      ]);
-      if (institutionResult.error) throw institutionResult.error;
-      if (applicationResult.error) throw applicationResult.error;
-      if (verificationResult.error) throw verificationResult.error;
-      const verified = new Set((verificationResult.data ?? [])
-        .filter((record) => record.result === 'verified')
-        .map((record) => record.registration_id));
-      setInstitutions((institutionResult.data ?? []) as Institution[]);
-      setApplications((applicationResult.data ?? []).map((row) => ({
+          .range(applicationOffset, applicationOffset + pageSize - 1);
+        if (result.error) throw result.error;
+        const batch = (result.data ?? []) as Omit<Application, 'verified'>[];
+        applicationRows.push(...batch);
+        if (batch.length < pageSize) break;
+        applicationOffset += pageSize;
+      }
+
+      const verifiedIds = new Set<string>();
+      const applicationIds = applicationRows.map((row) => row.id);
+      for (let offset = 0; offset < applicationIds.length; offset += 100) {
+        const idBatch = applicationIds.slice(offset, offset + 100);
+        let verificationOffset = 0;
+        while (true) {
+          const result = await client.from('institution_verification_records')
+            .select('registration_id,result')
+            .in('registration_id', idBatch)
+            .range(verificationOffset, verificationOffset + pageSize - 1);
+          if (result.error) throw result.error;
+          const batch = result.data ?? [];
+          for (const record of batch) {
+            if (record.result === 'verified') verifiedIds.add(record.registration_id);
+          }
+          if (batch.length < pageSize) break;
+          verificationOffset += pageSize;
+        }
+      }
+
+      setInstitutions(institutionRows);
+      setApplications(applicationRows.map((row) => ({
         ...row,
-        verified: verified.has(row.id),
+        verified: verifiedIds.has(row.id),
       })) as Application[]);
+      return true;
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Institution records could not be loaded.');
+      return false;
     } finally {
       setLoading(false);
     }
@@ -103,7 +137,7 @@ export default function InstitutionManagement({ notify }: { notify: (message: st
       });
       if (invokeError) throw invokeError;
       if (data?.error) throw new Error(data.error);
-      await reload();
+      if (!await reload()) return;
       notify(action === 'verify' ? 'Institution verification recorded.'
         : action === 'approve' ? 'Institution approved and its administrator access is scoped.'
         : action === 'publish' ? 'Institution published.'
@@ -128,7 +162,7 @@ export default function InstitutionManagement({ notify }: { notify: (message: st
       });
       if (invokeError) throw invokeError;
       if (data?.error) throw new Error(data.error);
-      await reload();
+      if (!await reload()) return;
       notify(action === 'suspend' ? 'Institution suspended. The previous status was recorded for audited reactivation.' : 'Institution reactivated to its previous status.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The institution status could not be changed.');
