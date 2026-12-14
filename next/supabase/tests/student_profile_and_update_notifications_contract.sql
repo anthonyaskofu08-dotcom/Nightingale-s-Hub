@@ -80,6 +80,18 @@ begin
 
   if not exists (
     select 1 from pg_trigger
+    where tgname='published_assignment_update_notifications'
+      and not tgisinternal
+  ) or not exists (
+    select 1 from pg_trigger
+    where tgname='published_assessment_update_notifications'
+      and not tgisinternal
+  ) then
+    raise exception 'Published assignment and assessment revisions must notify affected students';
+  end if;
+
+  if not exists (
+    select 1 from pg_trigger
     where tgname='class_session_notifications'
       and not tgisinternal
   ) or not exists (
