@@ -1,5 +1,5 @@
 ﻿import type { RefObject } from 'react';
-import type { Portal, StudentPathway } from '../data/models';
+import type { Portal, ScreenId, StudentPathway } from '../data/models';
 
 const portalNames: Record<Portal, string> = {
   student: 'Student Portal',
@@ -24,6 +24,7 @@ type Props = {
   displayName?: string;
   academicDetails?: string;
   onOverview: () => void;
+  onNavigate: (screen: ScreenId) => void;
 };
 
 export function Topbar({
@@ -41,6 +42,7 @@ export function Topbar({
   displayName,
   academicDetails,
   onOverview,
+  onNavigate,
 }: Props) {
   return (
     <header className="topbar">
@@ -120,6 +122,16 @@ export function Topbar({
               <p className="profile-menu-academic">
                 {academicDetails || 'Academic details are loading...'}
               </p>
+              {portal === 'student' && (
+                <div className="profile-menu-actions">
+                  <button type="button" className="button" onClick={() => onNavigate('notifications')}>
+                    Notifications
+                  </button>
+                  <button type="button" className="button" onClick={() => onNavigate('profile')}>
+                    View full profile
+                  </button>
+                </div>
+              )}
               <button type="button" className="button profile-menu-logout" onClick={onLogout}>
                 Log out
               </button>
