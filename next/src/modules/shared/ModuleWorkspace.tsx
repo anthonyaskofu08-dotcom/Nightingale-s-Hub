@@ -15,6 +15,7 @@ import PublicationsWorkspace from './PublicationsWorkspace';
 import TimetableWorkspace from './TimetableWorkspace';
 import AnnouncementsWorkspace from './AnnouncementsWorkspace';
 import InstitutionFinanceWorkspace from './InstitutionFinanceWorkspace';
+import StudentFeeStatementWorkspace from '../student/StudentFeeStatementWorkspace';
 import type { Portal, ScreenId } from '../../data/models';
 import { Button, Card, EmptyState, Eyebrow } from '../../components/ui/Primitives';
 import '../../styles/module-workspace.css';
@@ -190,14 +191,7 @@ function StudentModule({ screen }: { screen: ScreenId }) {
         </Card>
       )}
 
-      {screen === 'subscription' && (
-        <Card>
-          <Eyebrow>ACCESS INFORMATION</Eyebrow>
-          <h2>My learning access</h2>
-          <p className="muted">Review the services and learning resources available to your account.</p>
-          <p className="muted">No payment details are collected on this screen.</p>
-        </Card>
-      )}
+      {screen === 'subscription' && <StudentFeeStatementWorkspace />}
 
       <div className="section-heading">
         <div>
