@@ -287,7 +287,7 @@ begin
     select p_institution_id,result_id,(x.value->>'invoice_id')::uuid,(x.value->>'amount')::numeric from jsonb_array_elements(p_allocations) x(value);
   insert into public.institution_finance_journals(institution_id,period_id,reference,description,debit_total,credit_total,created_by,idempotency_key,source_type,source_id)
     values(p_institution_id,period_row.id,'PAY-'||receipt,'Student fee payment '||left(trim(p_payment_reference),120),p_amount,p_amount,auth.uid(),p_idempotency_key,'fee_payment',result_id)
-    returning id into journal_id;
+    returning id into v_journal_id;
   insert into public.institution_finance_journal_lines(institution_id,journal_id,account_id,line_number,description,debit,credit)
     values(p_institution_id,v_journal_id,p_cash_account_id,1,'Cash or bank received',p_amount,0),
       (p_institution_id,v_journal_id,cfg.receivables_account_id,2,'Reduce student receivable',0,p_amount);
