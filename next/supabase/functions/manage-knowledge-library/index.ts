@@ -341,10 +341,10 @@ Deno.serve(async (request: Request) => {
 
       const text = [content.title, content.summary, content.content_markdown].join("\n");
       const privacyPatterns = [
-        /[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i,
-        /(\\+?254|0)(7|1)[0-9]{8}/,
-        /(patient|client)\\s+(name|number|id|record)\\s*[:#]/i,
-        /(national id|passport|medical record number|mrn)\\s*[:#]/i,
+        /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i,
+        /(\+?254|0)(7|1)[0-9]{8}/,
+        /(patient|client)\s+(name|number|id|record)\s*[:#]/i,
+        /(national id|passport|medical record number|mrn)\s*[:#]/i,
       ];
       if (privacyPatterns.some((pattern) => pattern.test(text))) {
         await admin.from("knowledge_library_resources").update({
