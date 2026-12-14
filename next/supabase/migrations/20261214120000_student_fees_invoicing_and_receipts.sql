@@ -234,9 +234,9 @@ begin
     values(i.institution_id,v_journal_id,cfg.receivables_account_id,1,'Student accounts receivable',i.subtotal,0),
       (i.institution_id,v_journal_id,cfg.tuition_income_account_id,2,'Tuition and student fees',0,i.subtotal);
   update public.institution_fee_invoices set status='awaiting_posting',journal_id=v_journal_id,updated_at=now() where id=i.id;
-  return journal_id;
+  return v_journal_id;
 end;
-$$;
+$;
 revoke all on function public.issue_institution_fee_invoice(uuid) from public,anon;
 grant execute on function public.issue_institution_fee_invoice(uuid) to authenticated;
 
@@ -260,7 +260,7 @@ begin
     into allocation_count,allocation_total from jsonb_array_elements(p_allocations) x(value);
   if allocation_count<1 or allocation_count>30 or allocation_total<>p_amount then raise exception 'Allocate the full payment amount to one or more invoices'; end if;
   if exists(select 1 from jsonb_array_elements(p_allocations) x(value)
-    where x.value->>'invoice_id' is null or coalesce((x.value->>'amount')::numeric,0)<=0) then raise exception 'Invalid payment allocation'; end if;
+    where x.value->>'invoice_id' is null or coalesce((x.value->>'amount')::numeric,0)<=0 or (x.value->>'amount')::numeric<>round((x.value->>'amount')::numeric,2)) then raise exception 'Invalid payment allocation'; end if;
   perform i.id from public.institution_fee_invoices i
     join jsonb_array_elements(p_allocations) x(value) on i.id=(x.value->>'invoice_id')::uuid
     where i.institution_id=p_institution_id and i.student_id=p_student_id for update;
@@ -268,6 +268,7 @@ begin
     join public.institution_fee_invoices i on i.id=(x.value->>'invoice_id')::uuid
     where i.institution_id<>p_institution_id or i.student_id<>p_student_id or i.status not in ('issued','partially_paid')
       or (x.value->>'amount')::numeric > i.subtotal-i.amount_paid) then raise exception 'Payment allocation exceeds an eligible invoice balance'; end if;
+  if (select count(*) from jsonb_array_elements(p_allocations) x(value) join public.institution_fee_invoices i on i.id=(x.value->>'invoice_id')::uuid) <> (select count(distinct (x.value->>'invoice_id')) from jsonb_array_elements(p_allocations) x(value)) then raise exception 'Allocate each invoice only once per payment'; end if;
   if (select count(distinct i.period_id) from public.institution_fee_invoices i
       join jsonb_array_elements(p_allocations) x(value) on i.id=(x.value->>'invoice_id')::uuid)<>1 then
     raise exception 'A single payment must be allocated within one financial period';
