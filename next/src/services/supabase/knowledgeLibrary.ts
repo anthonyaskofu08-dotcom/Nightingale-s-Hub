@@ -73,3 +73,14 @@ export async function withdrawKnowledgeResource(resourceId: string): Promise<voi
 export async function deleteKnowledgeResource(resourceId: string): Promise<void> {
   await invokeManagement({ action: 'delete', resourceId });
 }
+
+export async function publishKnowledgeResource(
+  resourceId: string,
+  confirmSourceRights: boolean,
+): Promise<void> {
+  await invokeManagement({
+    action: 'publish',
+    resourceId,
+    confirmSourceRights,
+  });
+}
