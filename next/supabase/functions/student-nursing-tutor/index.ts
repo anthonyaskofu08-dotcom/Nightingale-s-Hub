@@ -178,7 +178,7 @@ Deno.serve(async (request) => {
         502,
       );
     }
-    const assessmentPrompt = `Create an assessment record for this nursing education question. Use only the question, tutor answer and supplied learning-resource context. Return JSON with: question_type (short_answer, structured, essay, clinical_scenario, multiple_choice, multiple_select, or true_false), subject, unit_name, topic, difficulty (introductory, moderate, advanced), marks (positive number up to 100), model_answer, marking_scheme (array of {criterion, marks, guidance}), explanation. The marking-scheme marks must add exactly to marks. Use short_answer unless another type is clearly appropriate. Do not invent clinical doses, thresholds, policies or references. If the evidence is insufficient, state uncertainty in explanation.\n\nQuestion: ${question}\n\nTutor answer: ${answer.trim().slice(0, 12000)}\n\nLearning context: ${sourceText.slice(0, 12000)}`;
+    const assessmentPrompt = `Create an assessment record for this nursing education question. Use only the question, tutor answer and supplied learning-resource context. Return JSON with: question_type (short_answer, structured, essay, or clinical_scenario), subject, unit_name, topic, difficulty (introductory, moderate, advanced), marks (positive number up to 100), model_answer, marking_scheme (array of {criterion, marks, guidance}), explanation. The marking-scheme marks must add exactly to marks. Use short_answer unless another type is clearly appropriate. Do not invent clinical doses, thresholds, policies or references. If the evidence is insufficient, state uncertainty in explanation.\n\nQuestion: ${question}\n\nTutor answer: ${answer.trim().slice(0, 12000)}\n\nLearning context: ${sourceText.slice(0, 12000)}`;
     const assessmentResponse = await fetch("https://api.openai.com/v1/chat/completions", {
       method: "POST",
       signal: AbortSignal.timeout(45000),
@@ -214,7 +214,7 @@ Deno.serve(async (request) => {
       Math.abs(rubricTotal - marks) > 0.01) {
       return respond({ error: "The tutor could not validate the generated marking scheme. Please retry." }, 502);
     }
-    const allowedTypes = ["short_answer", "structured", "essay", "clinical_scenario", "multiple_choice", "multiple_select", "true_false"];
+    const allowedTypes = ["short_answer", "structured", "essay", "clinical_scenario"];
     const questionType = allowedTypes.includes(String(assessment.question_type)) ? String(assessment.question_type) : "short_answer";
     const allowedDifficulty = ["introductory", "moderate", "advanced"];
     const difficulty = allowedDifficulty.includes(String(assessment.difficulty)) ? String(assessment.difficulty) : "moderate";
