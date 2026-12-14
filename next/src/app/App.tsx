@@ -57,7 +57,7 @@ export default function App() {
       const { data, error } = await requireSupabase().from('role_assignments').select('role,status').eq('user_id', session.user.id).eq('status', 'active');
       if (!active) return;
       const roles = data?.map((item) => item.role) ?? [];
-      const role = ['global_admin','institution_admin','institution_finance','institutional_student','tutor','lecturer','independent_student'].find((candidate) => roles.includes(candidate) && portalForRole[candidate]);
+      const role = ['global_admin','institution_admin','institution_finance','institutional_student','tutor','lecturer','independent_lecturer','independent_student'].find((candidate) => roles.includes(candidate) && portalForRole[candidate]);
       if (role) { setPortal(portalForRole[role]); setPathway(pathwayForRole[role] ?? 'independent'); }
       else setAccessError(error ? 'Your account access could not be loaded. Please sign in again or contact support.' : 'Your account is awaiting activation. Contact your institution administrator for help.');
       setRoleReady(true);
