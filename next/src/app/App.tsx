@@ -114,7 +114,23 @@ function DemoApp({ authenticated = false, userId, displayName, onLogout, initial
 
     const loadAcademicDetails = async () => {
       const client = requireSupabase();
+      const { data: profileRows, error: profileError } = await client.rpc('get_my_student_profile');
+      const profile = Array.isArray(profileRows) ? profileRows[0] : profileRows;
 
+      if (!profileError && profile) {
+        const details = [
+          profile.admission_number ? `ADM ${profile.admission_number}` : null,
+          profile.programme_name,
+          profile.academic_level,
+          profile.year_of_study ? `Year ${profile.year_of_study}` : null,
+          profile.institution_name,
+        ].filter(Boolean).join(' · ');
+        if (active) setAcademicDetails(details || 'Academic details unavailable');
+        return;
+      }
+
+      // Keep existing academic details visible until the profile-summary
+      // migration is applied; the new RPC adds admission and fee identifiers.
       const { data: enrolment, error } = await client
         .from('student_enrolments')
         .select('programme_id,learning_level_id,institution_id,year_of_study')
