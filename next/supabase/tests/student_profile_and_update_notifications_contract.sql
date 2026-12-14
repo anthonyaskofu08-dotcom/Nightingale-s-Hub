@@ -34,7 +34,11 @@ begin
   end if;
 
   if has_table_privilege('authenticated','public.student_platform_subscriptions','INSERT')
-     or has_table_privilege('authenticated','public.student_platform_subscription_payments','INSERT') then
+     or has_table_privilege('authenticated','public.student_platform_subscriptions','UPDATE')
+     or has_table_privilege('authenticated','public.student_platform_subscriptions','DELETE')
+     or has_table_privilege('authenticated','public.student_platform_subscription_payments','INSERT')
+     or has_table_privilege('authenticated','public.student_platform_subscription_payments','UPDATE')
+     or has_table_privilege('authenticated','public.student_platform_subscription_payments','DELETE') then
     raise exception 'Students must not be able to create or alter verified subscription records';
   end if;
 
