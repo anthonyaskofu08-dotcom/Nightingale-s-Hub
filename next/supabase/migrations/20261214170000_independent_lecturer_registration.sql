@@ -41,7 +41,7 @@ begin
     raise exception 'email verification required';
   end if;
 
-  if user_record.raw_user_meta_data->>'registration_path' <> 'independent_lecturer' then
+  if user_record.raw_user_meta_data->>'registration_path' is distinct from 'independent_lecturer' then
     raise exception 'independent lecturer registration required';
   end if;
 
