@@ -14,8 +14,6 @@ export default function InstitutionBankReconciliation({institutionId,accounts,pe
   const [lines,setLines]=useState<StatementLine[]>([]);
   const [ledgerLines,setLedgerLines]=useState<LedgerLine[]>([]);
   const [selectedId,setSelectedId]=useState('');
-  const [selectedAccount,setSelectedAccount]=useState('');
-  const [selectedPeriod,setSelectedPeriod]=useState('');
   const [loading,setLoading]=useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
