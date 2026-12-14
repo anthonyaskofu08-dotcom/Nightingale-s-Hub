@@ -226,9 +226,6 @@ Deno.serve(async (request) => {
       const { data: current, error: currentError } = await admin.from("platform_question_bank")
         .select("id,review_status").eq("id", id).maybeSingle();
       if (currentError || !current) throw new Error("Question not found.");
-      if (status === "published" && current.review_status !== "approved") {
-        throw new Error("A question must be approved before it can be published.");
-      }
       if (status === "approved" && current.review_status === "rejected") {
         throw new Error("Rejected questions must be returned to review before approval.");
       }
