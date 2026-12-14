@@ -83,7 +83,7 @@ export default function AIAcademicContentWorkspace({ onBack }: { onBack: () => v
         throw new Error(context?.error || context?.message || result.error.message);
       }
       if (result.data?.error) throw new Error(result.data.error);
-      setMessage(result.data?.message || 'Question saved for review.');
+      setMessage(result.data?.message || 'Question added to the central bank.');
       setQuestionText('');
       await reload();
     } catch (cause) {
@@ -114,7 +114,7 @@ export default function AIAcademicContentWorkspace({ onBack }: { onBack: () => v
       </div>
       <Eyebrow>OPENAI · GOOGLE GEMINI · CENTRAL KNOWLEDGE ENGINE</Eyebrow>
       <h1>AI Content and Assessment Engine</h1>
-      <p className="muted">Generate nursing notes, questions, model answers and marking schemes. Generated content remains unpublished until reviewed.</p>
+      <p className="muted">Generate nursing notes, questions, model answers and marking schemes. Generated questions enter the central bank automatically. Notes remain drafts until their checks are complete.</p>
       <Card>
         <h2>Add one question</h2>
         <p className="muted">Enter the question only. Nightingale will identify its type and likely subject, generate a suggested answer and marking scheme, and check for duplicates.</p>
@@ -171,7 +171,7 @@ export default function AIAcademicContentWorkspace({ onBack }: { onBack: () => v
         {message && <p role="status" className="muted">{message}</p>}
         {generatedNote && <div className="identity-success"><b>{generatedNote.title}</b><p>Saved as an unpublished Nursing Catalogue draft. Resource ID: {generatedNote.id}</p></div>}
       </Card>
-      <div className="section-heading"><div><Eyebrow>PLATFORM-WIDE QUESTION BANK</Eyebrow><h2>Question review queue</h2></div><span className="status-chip">{questions.length} questions</span></div>
+      <div className="section-heading"><div><Eyebrow>PLATFORM-WIDE QUESTION BANK</Eyebrow><h2>Central Question Bank</h2></div><span className="status-chip">{questions.length} questions</span></div>
       {loading ? <Card>Loading central questions…</Card> : questions.length === 0 ? <Card>No central questions have been collected or generated yet.</Card> : questions.map((question) => (
         <Card key={question.id}>
           <div className="section-heading"><span className="status-chip">{question.review_status}</span><span className="muted"> · {question.origin} · {question.generation_provider || 'platform'} · {question.difficulty} · {question.marks} marks</span></div>
