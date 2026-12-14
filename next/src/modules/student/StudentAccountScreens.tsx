@@ -1,4 +1,4 @@
-
+﻿
 import { useEffect, useState } from 'react';
 import type { FormEvent, ChangeEvent } from 'react';
 import type { ScreenId, StudentPathway } from '../../data/models';
@@ -130,7 +130,7 @@ export default function StudentAccountScreens({
     let active = true;
     setLoadingProfile(true);
     setError('');
-    void requireSupabase().rpc('get_my_student_profile').then(({ data, error: profileError }) => {
+    void Promise.resolve(requireSupabase().rpc('get_my_student_profile')).then(({ data, error: profileError }) => {
       if (profileError) throw profileError;
       const row = Array.isArray(data) ? data[0] : data;
       if (active) setStudentProfile(row ? row as StudentProfileSummary : null);
@@ -277,28 +277,28 @@ export default function StudentAccountScreens({
 
           <Card>
             <h2>Learning progress</h2>
-            {overviewLoading ? <p role="status">Loading released assessment progress…</p> : (
+            {overviewLoading ? <p role="status">Loading released assessment progressâ€¦</p> : (
               <div className="stats">
                 <div className="stat"><small>Released results</small><strong>{progressSummary.releasedResults}</strong></div>
-                <div className="stat"><small>Average released score</small><strong>{progressSummary.averageScore === null ? '—' : `${progressSummary.averageScore.toFixed(1)}%`}</strong></div>
+                <div className="stat"><small>Average released score</small><strong>{progressSummary.averageScore === null ? 'â€”' : `${progressSummary.averageScore.toFixed(1)}%`}</strong></div>
               </div>
             )}
           </Card>
 
           <Card>
             <h2>Your recent learning</h2>
-            {overviewLoading ? <p role="status">Loading your learning activity…</p> :
+            {overviewLoading ? <p role="status">Loading your learning activityâ€¦</p> :
               activity.length === 0 ? <EmptyState title="No recent activity">Your completed learning and academic activity will appear here.</EmptyState> :
               activity.slice(0, 5).map((item) => (
                 <article className="list-row" key={item.id}>
-                  <div><strong>{item.title}</strong><small>{item.activity_type.replaceAll('_', ' ')} · {new Date(item.occurred_at).toLocaleString()}</small></div>
+                  <div><strong>{item.title}</strong><small>{item.activity_type.replaceAll('_', ' ')} Â· {new Date(item.occurred_at).toLocaleString()}</small></div>
                 </article>
               ))}
           </Card>
 
           <Card>
             <h2>Featured from Nightingale Shorts</h2>
-            {overviewLoading ? <p role="status">Loading featured learning video…</p> :
+            {overviewLoading ? <p role="status">Loading featured learning videoâ€¦</p> :
               featuredShort && featuredShortUrl ? (
                 <>
                   <video controls playsInline preload="metadata" src={featuredShortUrl} style={{ width: '100%', maxHeight: 420, borderRadius: 12, background: '#10243a' }} />
@@ -310,13 +310,13 @@ export default function StudentAccountScreens({
 
           <Card>
             <h2>Explore a nursing topic</h2>
-            {overviewLoading ? <p role="status">Selecting a topic from the Library…</p> :
+            {overviewLoading ? <p role="status">Selecting a topic from the Libraryâ€¦</p> :
               featuredTopic ? (
                 <>
                   <Eyebrow>{featuredTopic.subject || featuredTopic.resource_type.replaceAll('_', ' ')}</Eyebrow>
                   <h3>{featuredTopic.title}</h3>
                   <p>{featuredTopic.summary}</p>
-                  <p className="muted">{featuredTopic.content_markdown.slice(0, 900)}{featuredTopic.content_markdown.length > 900 ? '…' : ''}</p>
+                  <p className="muted">{featuredTopic.content_markdown.slice(0, 900)}{featuredTopic.content_markdown.length > 900 ? 'â€¦' : ''}</p>
                 </>
               ) : <EmptyState title="No published topic available">Published academic resources will appear here when they are available in your Library.</EmptyState>}
           </Card>
@@ -420,7 +420,7 @@ export default function StudentAccountScreens({
 
           <Card>
             <h2>Academic and admission details</h2>
-            {loadingProfile ? <p role="status">Loading your verified academic record…</p> :
+            {loadingProfile ? <p role="status">Loading your verified academic recordâ€¦</p> :
               studentProfile ? (
                 <div className="grid two">
                   <div><small className="muted">Admission number</small><strong>{studentProfile.admission_number || 'Not assigned'}</strong></div>
@@ -436,7 +436,7 @@ export default function StudentAccountScreens({
             <>
               <Card>
                 <h2>School fees summary</h2>
-                {loadingProfile ? <p role="status">Loading your fee balance…</p> :
+                {loadingProfile ? <p role="status">Loading your fee balanceâ€¦</p> :
                   studentProfile ? (
                     <>
                       <div className="stats">
@@ -461,9 +461,9 @@ export default function StudentAccountScreens({
             <p>Your private learning history records published resources opened, assignments submitted, feedback released and assessment results released.</p>
           </Card>
           {error&&<p role="alert" className="identity-error">{error}</p>}
-          {loadingActivity?<Card><p role="status">Loading your learning activity…</p></Card>:activity.length===0?<EmptyState title="No learning activity recorded yet">Open an approved catalogue resource, submit coursework or review a released result to begin your private activity history.</EmptyState>:<>
+          {loadingActivity?<Card><p role="status">Loading your learning activityâ€¦</p></Card>:activity.length===0?<EmptyState title="No learning activity recorded yet">Open an approved catalogue resource, submit coursework or review a released result to begin your private activity history.</EmptyState>:<>
             <div className="stats"><div className="stat"><small>Recent learning events</small><strong>{activity.length}</strong></div><div className="stat"><small>Resources opened</small><strong>{activity.filter((item)=>item.activity_type==='resource_opened').length}</strong></div><div className="stat"><small>Coursework and result events</small><strong>{activity.filter((item)=>item.activity_type!=='resource_opened').length}</strong></div></div>
-            <Card><h2>Recent activity</h2>{activity.map((item)=><article className="list-row" key={item.id}><div><strong>{item.title}</strong><small>{item.activity_type.replaceAll('_',' ')} · {new Date(item.occurred_at).toLocaleString()}</small></div></article>)}</Card>
+            <Card><h2>Recent activity</h2>{activity.map((item)=><article className="list-row" key={item.id}><div><strong>{item.title}</strong><small>{item.activity_type.replaceAll('_',' ')} Â· {new Date(item.occurred_at).toLocaleString()}</small></div></article>)}</Card>
           </>}
         </>
       )}
