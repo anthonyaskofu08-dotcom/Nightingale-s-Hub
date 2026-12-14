@@ -13,6 +13,19 @@ import { requireSupabase } from '../../services/supabase/client';
 import { listMyLearningActivity, type LearningActivity } from '../../services/supabase/learningActivity';
 import { listApprovedLearningResources, type ApprovedLearningResource } from '../../services/supabase/studentLibrary';
 import { getNightingaleShortUrl, listNightingaleShorts, type NightingaleShort } from '../../services/supabase/nightingaleShorts';
+import StudentFeeStatementWorkspace from './StudentFeeStatementWorkspace';
+
+type StudentProfileSummary = {
+  admission_number: string | null;
+  programme_name: string | null;
+  academic_level: string | null;
+  year_of_study: string | null;
+  institution_name: string | null;
+  fee_account_reference: string | null;
+  total_fees: number;
+  total_fees_paid: number;
+  outstanding_balance: number;
+};
 
 export default function StudentAccountScreens({
   screen,
@@ -37,6 +50,8 @@ export default function StudentAccountScreens({
   const [featuredShort, setFeaturedShort] = useState<NightingaleShort | null>(null);
   const [featuredShortUrl, setFeaturedShortUrl] = useState('');
   const [featuredTopic, setFeaturedTopic] = useState<ApprovedLearningResource | null>(null);
+  const [studentProfile, setStudentProfile] = useState<StudentProfileSummary | null>(null);
+  const [loadingProfile, setLoadingProfile] = useState(false);
 
   useEffect(() => {
     setProfileName(displayName);
@@ -86,6 +101,23 @@ export default function StudentAccountScreens({
       if (active) setError(cause instanceof Error ? cause.message : 'Your learning overview could not be loaded.');
     }).finally(() => {
       if (active) setOverviewLoading(false);
+    });
+    return () => { active = false; };
+  }, [screen]);
+
+  useEffect(() => {
+    if (screen !== 'profile') return;
+    let active = true;
+    setLoadingProfile(true);
+    setError('');
+    void requireSupabase().rpc('get_my_student_profile').then(({ data, error: profileError }) => {
+      if (profileError) throw profileError;
+      const row = Array.isArray(data) ? data[0] : data;
+      if (active) setStudentProfile(row ? row as StudentProfileSummary : null);
+    }).catch((cause: unknown) => {
+      if (active) setError(cause instanceof Error ? cause.message : 'Your academic profile could not be loaded.');
+    }).finally(() => {
+      if (active) setLoadingProfile(false);
     });
     return () => { active = false; };
   }, [screen]);
@@ -338,31 +370,58 @@ export default function StudentAccountScreens({
       )}
 
       {screen === 'profile' && (
-        <Card>
-          <h2>Profile details</h2>
+        <>
+          <Card>
+            <h2>Profile details</h2>
+            <form onSubmit={saveProfile}>
+              <Field
+                name="displayName"
+                label="Display name"
+                value={profileName}
+                onChange={(event) => setProfileName(event.target.value)}
+                required
+              />
+              <Button variant="primary" type="submit" disabled={busy}>
+                Save profile
+              </Button>
+            </form>
+            <p className="identity-small">Your display name is saved to your account.</p>
+          </Card>
 
-          <form onSubmit={saveProfile}>
-            <Field
-              name="displayName"
-              label="Display name"
-              value={profileName}
-              onChange={(event) => setProfileName(event.target.value)}
-              required
-            />
+          <Card>
+            <h2>Academic and admission details</h2>
+            {loadingProfile ? <p role="status">Loading your verified academic record…</p> :
+              studentProfile ? (
+                <div className="grid two">
+                  <div><small className="muted">Admission number</small><strong>{studentProfile.admission_number || 'Not assigned'}</strong></div>
+                  <div><small className="muted">Programme / course</small><strong>{studentProfile.programme_name || 'Not recorded'}</strong></div>
+                  <div><small className="muted">Academic level</small><strong>{studentProfile.academic_level || 'Not recorded'}</strong></div>
+                  <div><small className="muted">Year of study</small><strong>{studentProfile.year_of_study || 'Not recorded'}</strong></div>
+                  {pathway === 'institutional' && <div><small className="muted">Institution</small><strong>{studentProfile.institution_name || 'Not recorded'}</strong></div>}
+                </div>
+              ) : <EmptyState title="Academic record unavailable">Your programme, admission number and year of study will appear here when your verified registration record is available.</EmptyState>}
+          </Card>
 
-            <Button
-              variant="primary"
-              type="submit"
-              disabled={busy}
-            >
-              Save profile
-            </Button>
-          </form>
-
-          <p className="identity-small">
-            Your display name is saved to your account.
-          </p>
-        </Card>
+          {pathway === 'institutional' && (
+            <>
+              <Card>
+                <h2>School fees summary</h2>
+                {loadingProfile ? <p role="status">Loading your fee balance…</p> :
+                  studentProfile ? (
+                    <>
+                      <div className="stats">
+                        <div className="stat"><small>Total fees charged</small><strong>{new Intl.NumberFormat('en-KE',{style:'currency',currency:'KES'}).format(Number(studentProfile.total_fees || 0))}</strong></div>
+                        <div className="stat"><small>Total fees paid</small><strong>{new Intl.NumberFormat('en-KE',{style:'currency',currency:'KES'}).format(Number(studentProfile.total_fees_paid || 0))}</strong></div>
+                        <div className="stat"><small>Outstanding balance</small><strong>{new Intl.NumberFormat('en-KE',{style:'currency',currency:'KES'}).format(Number(studentProfile.outstanding_balance || 0))}</strong></div>
+                      </div>
+                      <p className="muted">Fee account/reference: {studentProfile.fee_account_reference || 'Not assigned by institution'}</p>
+                    </>
+                  ) : <p className="muted">Fee information is unavailable until your student record is linked.</p>}
+              </Card>
+              <StudentFeeStatementWorkspace />
+            </>
+          )}
+        </>
       )}
 
       {screen === 'activity' && (
