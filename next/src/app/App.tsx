@@ -78,9 +78,9 @@ export default function App() {
 }
 
 const labels: Record<ScreenId, string> = {
-  overview: 'Overview', catalogue: 'Nursing Catalogue', learning: 'Learning Resource', saved: 'Saved Resources', materials: 'My Study Materials', workspace: 'Academic Workspace', activity: 'Learning Activity & Progress', profile: 'Profile', finance: 'Institution Finance',
+  overview: 'Overview', catalogue: 'Library', learning: 'Learning Resource', saved: 'Saved Resources', materials: 'My Study Materials', workspace: 'Academic Workspace', activity: 'Learning Activity & Progress', profile: 'My Profile', finance: 'Institution Finance',
   subjects: 'My Subjects', resources: 'Learning Resources', upload: 'Educational Materials', 'students-activity': 'Student Activity', programmes: 'Programme Management', students: 'Student Management', lecturers: 'Lecturer Management', codes: 'Access Codes', academics: 'Academic Administration', records: 'Official Records', invitations: 'Invitations', registrations: 'Institution Review', 'catalogue-admin': 'Academic Catalogue', 'recovery-cases': 'Exceptional Recovery Cases',
-  exams: 'Examination Centre', research: 'Assignment Research Centre', assignments: 'Assignments', 'case-studies': 'Clinical Case Studies', pharmacology: 'Pharmacology Centre', 'anatomy-lab': 'Anatomy and Physiology Lab', 'ai-tutor': 'AI Nursing Tutor', progress: 'Student Progress Centre', notifications: 'Notifications', subscription: 'Subscription and Access', publications: 'Nightingale Publications', shorts: 'Nightingale Shorts',
+  exams: 'Examination Centre', research: 'Assignment Research', assignments: 'Assignments', 'case-studies': 'Clinical Case Studies', pharmacology: 'Pharmacology Centre', 'anatomy-lab': 'Anatomy and Physiology Lab', 'ai-tutor': 'AI Nursing Tutor', progress: 'Progress Centre', notifications: 'Notifications', subscription: 'My Subscription', publications: 'Nightingale Publications', shorts: 'Shorts',
   'question-bank': 'Question Bank Management', 'assessment-prep': 'Examination Centre', 'assignment-support': 'Assignment Support', 'teaching-history': 'Teaching Activity History',
   'academic-years': 'Academic Years', intakes: 'Intakes and Cohorts', 'institution-subscription': 'Institution Subscription', 'institution-analytics': 'Institution Analytics', announcements: 'Institution Announcements', timetable: 'Timetable and Classroom',
   'content-management': 'Platform Content Management', users: 'Platform User Management', institutions: 'Institution Management', 'library-admin': 'Global Academic Library', 'knowledge-engine': 'Knowledge Engine', 'resource-review': 'Resource Approval Queue', moderation: 'Content Moderation', 'publications-admin': 'Nightingale Publications Administration', 'shorts-admin': 'Nightingale Shorts Administration', 'platform-analytics': 'Platform Analytics', 'audit-log': 'Audit Log', 'announcements-admin': 'Platform Announcements', support: 'Support and Exceptional Cases', settings: 'System Configuration', 'system-activity': 'Administrator Activity History',
@@ -114,7 +114,23 @@ function DemoApp({ authenticated = false, userId, displayName, onLogout, initial
 
     const loadAcademicDetails = async () => {
       const client = requireSupabase();
+      const { data: profileRows, error: profileError } = await client.rpc('get_my_student_profile');
+      const profile = Array.isArray(profileRows) ? profileRows[0] : profileRows;
 
+      if (!profileError && profile) {
+        const details = [
+          profile.admission_number ? `ADM ${profile.admission_number}` : null,
+          profile.programme_name,
+          profile.academic_level,
+          profile.year_of_study ? `Year ${profile.year_of_study}` : null,
+          profile.institution_name,
+        ].filter(Boolean).join(' · ');
+        if (active) setAcademicDetails(details || 'Academic details unavailable');
+        return;
+      }
+
+      // Keep existing academic details visible until the profile-summary
+      // migration is applied; the new RPC adds admission and fee identifiers.
       const { data: enrolment, error } = await client
         .from('student_enrolments')
         .select('programme_id,learning_level_id,institution_id,year_of_study')
@@ -193,7 +209,7 @@ function DemoApp({ authenticated = false, userId, displayName, onLogout, initial
   return <div className="app-shell">
     <Sidebar portal={portal} activeScreen={screen} isOpen={menuOpen} mobile={mobile} onNavigate={navigate} onClose={() => setMenuOpen(false)} authenticated={authenticated} displayName={displayName}/>
     <main className="main-content" inert={mobile && menuOpen}>
-      <Topbar portal={portal} pathway={pathway} title={labels[screen]} titleRef={titleRef} menuOpen={menuOpen} menuButtonRef={menuButtonRef} onMenuToggle={() => setMenuOpen((value) => !value)} onPortalChange={changePortal} onPathwayChange={setPathway} demoMode={!authenticated} onLogout={onLogout} displayName={displayName} academicDetails={academicDetails} onOverview={() => navigate('overview')}/>
+      <Topbar portal={portal} pathway={pathway} title={labels[screen]} titleRef={titleRef} menuOpen={menuOpen} menuButtonRef={menuButtonRef} onMenuToggle={() => setMenuOpen((value) => !value)} onPortalChange={changePortal} onPathwayChange={setPathway} demoMode={!authenticated} onLogout={onLogout} displayName={displayName} academicDetails={academicDetails} onOverview={() => navigate('overview')} onNavigate={navigate}/>
       <div className="content">
 
         {screen === 'overview' && <HeroCarousel />}

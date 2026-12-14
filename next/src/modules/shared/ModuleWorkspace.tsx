@@ -15,7 +15,7 @@ import PublicationsWorkspace from './PublicationsWorkspace';
 import TimetableWorkspace from './TimetableWorkspace';
 import AnnouncementsWorkspace from './AnnouncementsWorkspace';
 import InstitutionFinanceWorkspace from './InstitutionFinanceWorkspace';
-import StudentFeeStatementWorkspace from '../student/StudentFeeStatementWorkspace';
+import StudentSubscriptionWorkspace from '../student/StudentSubscriptionWorkspace';
 import type { Portal, ScreenId } from '../../data/models';
 import { Button, Card, EmptyState, Eyebrow } from '../../components/ui/Primitives';
 import '../../styles/module-workspace.css';
@@ -191,7 +191,6 @@ function StudentModule({ screen }: { screen: ScreenId }) {
         </Card>
       )}
 
-      {screen === 'subscription' && <StudentFeeStatementWorkspace />}
 
       <div className="section-heading">
         <div>
@@ -216,6 +215,54 @@ function StudentModule({ screen }: { screen: ScreenId }) {
         <EmptyState title="No matching sections">Try another search term.</EmptyState>
       )}
     </>
+  );
+}
+
+function StudentLibraryHub() {
+  const [section, setSection] = useState<'resources' | 'publications' | 'cases' | 'saved'>('resources');
+  return (
+    <div className="module-workspace">
+      <Eyebrow>SHARED ACADEMIC LIBRARY</Eyebrow>
+      <p className="muted">Learning resources, books, publications, research and clinical case studies available to your academic pathway.</p>
+      <div className="button-row" aria-label="Library sections">
+        <Button variant={section === 'resources' ? 'primary' : 'secondary'} onClick={() => setSection('resources')}>Learning resources</Button>
+        <Button variant={section === 'publications' ? 'primary' : 'secondary'} onClick={() => setSection('publications')}>Books and publications</Button>
+        <Button variant={section === 'cases' ? 'primary' : 'secondary'} onClick={() => setSection('cases')}>Clinical case studies</Button>
+        <Button variant={section === 'saved' ? 'primary' : 'secondary'} onClick={() => setSection('saved')}>Saved resources</Button>
+      </div>
+      {section === 'resources' && <StudentLibraryWorkspace screen="catalogue" />}
+      {section === 'publications' && <PublicationsWorkspace canManage={false} />}
+      {section === 'cases' && <ClinicalCaseWorkspace canManage={false} />}
+      {section === 'saved' && <StudentLibraryWorkspace screen="saved" />}
+    </div>
+  );
+}
+
+function StudentResearchHub() {
+  const [section, setSection] = useState<'writing' | 'ai'>('writing');
+  return (
+    <div className="module-workspace">
+      <Eyebrow>ASSIGNMENT RESEARCH</Eyebrow>
+      <div className="button-row" aria-label="Assignment research sections">
+        <Button variant={section === 'writing' ? 'primary' : 'secondary'} onClick={() => setSection('writing')}>Research and writing</Button>
+        <Button variant={section === 'ai' ? 'primary' : 'secondary'} onClick={() => setSection('ai')}>AI nursing research support</Button>
+      </div>
+      {section === 'writing' ? <StudentResearchWorkspace /> : <StudentTutorWorkspace />}
+    </div>
+  );
+}
+
+function StudentExaminationHub() {
+  const [section, setSection] = useState<'assessments' | 'assignments'>('assessments');
+  return (
+    <div className="module-workspace">
+      <Eyebrow>ASSESSMENTS AND COURSEWORK</Eyebrow>
+      <div className="button-row" aria-label="Examination centre sections">
+        <Button variant={section === 'assessments' ? 'primary' : 'secondary'} onClick={() => setSection('assessments')}>Examinations and CATs</Button>
+        <Button variant={section === 'assignments' ? 'primary' : 'secondary'} onClick={() => setSection('assignments')}>Assignments</Button>
+      </div>
+      {section === 'assessments' ? <ExaminationWorkspace role="student" /> : <AssignmentWorkspace role="student" />}
+    </div>
   );
 }
 
@@ -497,6 +544,14 @@ export default function ModuleWorkspace({
     return <InstitutionFinanceWorkspace role={portal} />;
   }
 
+  if (screen === 'subscription' && portal === 'student') {
+    return <StudentSubscriptionWorkspace />;
+  }
+
+  if (screen === 'exams' && portal === 'student') {
+    return <StudentExaminationHub />;
+  }
+
   if (screen === 'exams' || screen === 'assessment-prep') {
     return <ExaminationWorkspace role={portal === 'lecturer' || screen === 'assessment-prep' ? 'lecturer' : 'student'} />;
   }
@@ -509,6 +564,10 @@ export default function ModuleWorkspace({
     return <ShortsWorkspace role="global_admin" />;
   }
 
+  if (screen === 'research' && portal === 'student') {
+    return <StudentResearchHub />;
+  }
+
   if (screen === 'research') {
     return <StudentResearchWorkspace />;
   }
@@ -519,6 +578,10 @@ export default function ModuleWorkspace({
 
   if (screen === 'assignment-support') {
     return <AssignmentWorkspace role="lecturer" />;
+  }
+
+  if (screen === 'catalogue' && portal === 'student') {
+    return <StudentLibraryHub />;
   }
 
   if (screen === 'catalogue' || screen === 'saved') {

@@ -201,7 +201,9 @@ input[type=checkbox]{width:18px!important;min-height:18px!important;accent-color
   }
 
   .profile-menu-label {
-    display: none;
+    display: inline;
+    white-space: nowrap;
+    font-size: 10px;
   }
 
   .topbar-controls select {
@@ -230,4 +232,70 @@ input[type=checkbox]{width:18px!important;min-height:18px!important;accent-color
   .topbar-brand span {
     font-size: 11px;
   }
+}
+
+
+.profile-menu-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 12px 0 8px;
+  color: var(--navy);
+  font-size: 11px;
+}
+
+.profile-menu-actions .button,
+.profile-menu-panel > .button {
+  min-height: 34px;
+  padding: 7px 10px;
+  font-size: 10px;
+}
+
+.profile-notification-list {
+  display: grid;
+  max-height: 310px;
+  gap: 6px;
+  overflow-y: auto;
+  margin: 8px 0 12px;
+}
+
+.profile-notification {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 9px 10px;
+  color: var(--ink);
+  background: #fff;
+  text-align: left;
+}
+
+.profile-notification.unread {
+  border-color: #c8e3e0;
+  background: #f2faf9;
+}
+
+.profile-notification strong {
+  font-size: 11px;
+}
+
+.profile-notification span {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.45;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.profile-notification small {
+  color: #8294a4;
+  font-size: 9px;
+}
+
+.profile-notification-list + .button {
+  width: 100%;
 }
