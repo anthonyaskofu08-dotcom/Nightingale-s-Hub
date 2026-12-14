@@ -185,6 +185,7 @@ declare
   clean_question text := trim(p_question);
   clean_answer text := trim(p_answer);
   conversation_title text;
+  privacy_text text;
   safe_type text := case when p_question_type in ('short_answer','structured','essay','clinical_scenario') then p_question_type else 'short_answer' end;
   safe_difficulty text := case when p_difficulty in ('introductory','moderate','advanced') then p_difficulty else 'moderate' end;
   safe_marks numeric := case when p_marks > 0 and p_marks <= 100 then p_marks else 5 end;
@@ -205,10 +206,18 @@ begin
   if clean_answer is null or length(clean_answer) not between 1 and 20000 then
     raise exception 'invalid answer';
   end if;
-  if clean_question ~* '[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}'
-     or clean_question ~* '(\+?254|0)(7|1)[0-9]{8}'
-     or clean_question ~* '(patient|client)\s+(name|number|id|record)\s*[:#]'
-     or clean_question ~* '(national id|passport|medical record number|mrn)\s*[:#]' then
+  privacy_text := concat_ws(' ',
+    clean_question,
+    clean_answer,
+    coalesce(p_model_answer, ''),
+    coalesce(p_explanation, ''),
+    safe_rubric::text
+  );
+  if privacy_text ~* '[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}'
+     or privacy_text ~* '(\+?254|0)(7|1)[0-9]{8}'
+     or privacy_text ~* '(patient|client)\s+(name|number|id|record)\s*[:#]'
+     or privacy_text ~* '(national id|passport|medical record number|mrn)\s*[:#]'
+     or privacy_text ~* 'date of birth\s*[:#]' then
     raise exception 'remove patient-identifying information before saving';
   end if;
   if coalesce(array_length(p_resource_ids, 1), 0) not between 1 and 5 then
@@ -255,13 +264,7 @@ begin
 
   -- The question is available in the central bank immediately with its AI-generated
   -- model answer and marking scheme. No administrator approval is required.
-  if length(clean_question) >= 10 and jsonb_array_length(safe_rubric) > 0
-     and clean_question !~* '[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}'
-     and clean_question !~* '(\+?254|0)(7|1)[0-9]{8}'
-     and clean_question !~* '(patient|client) (name|number|id|record)[:# ]'
-     and clean_question !~* '(national id|passport|medical record number|mrn)[:# ]'
-  then
-    insert into public.platform_question_bank(
+  if length(clean_question) >= 10 and jsonb_array_length(safe_rubric) > 0    insert into public.platform_question_bank(
       prompt, question_type, model_answer, marking_scheme, explanation,
       subject, unit_name, topic, difficulty, marks,
       origin, source_owner_id, source_message_id, question_fingerprint,
