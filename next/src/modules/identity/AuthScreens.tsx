@@ -85,7 +85,10 @@ export default function AuthScreens({ onSession, onDemo, recoveryValid }: Props)
     body = <RegistrationForm programmes={programmes} levels={levels} catalogueError={catalogueError} busy={busy} error={error} message={message} back={() => go('/register')} submit={submit}/>;
   }
   else if (route === '/register/tutor') {
-    body = <TutorRegistrationNotice go={go} back={() => go('/register')}/>;
+    body = <TutorRegistrationNotice go={go} back={() => go('/register')} />;
+  }
+  else if (route === '/register/lecturer') {
+    body = <IndependentLecturerRegistration busy={busy} error={error} message={message} back={() => go('/register')} submit={submit} />;
   }
   else if (route === '/login/institution') {
     body = <InstitutionLogin institutions={institutions} busy={busy} error={error} message={message} back={() => go('/')} submit={submit}/>;
@@ -128,8 +131,11 @@ function RegistrationChoice({ go, back }: {
         Student Account
       </Button>
 
+      <Button onClick={() => go('/register/lecturer')}>
+        Independent Lecturer Account
+      </Button>
       <Button onClick={() => go('/register/tutor')}>
-        Tutor / Lecturer Account
+        Institution-employed Lecturer / Tutor
       </Button>
 
       <Button onClick={() => go('/register/institution')}>
@@ -150,9 +156,9 @@ function TutorRegistrationNotice({ go, back }: { go: (to: string) => void; back:
   return <>
     <button className="text-button" onClick={back}>Back</button>
     <p className="identity-kicker">LECTURER AND TUTOR ACCESS</p>
-    <h1>Institution-managed onboarding</h1>
+    <h1>Institution-employed lecturer access</h1>
     <p className="muted">
-      Lecturer and tutor accounts are issued by an approved institution using your official Tutor ID and an institutional invitation link.
+      If you teach for a college or university, your institution issues your Tutor ID and invitation. Independent lecturers can create their own account without an institutional invitation.
     </p>
     <div className="callout">
       If your institution administrator has sent you an invitation link or token, use it below to verify your Tutor ID and set your password.
@@ -165,6 +171,40 @@ function TutorRegistrationNotice({ go, back }: { go: (to: string) => void; back:
         Log in with Tutor ID
       </Button>
     </div>
+  </>;
+}
+
+
+function IndependentLecturerRegistration(p: {
+  busy: boolean;
+  error: string;
+  message: string;
+  back: () => void;
+  submit: (event: FormEvent, action: () => Promise<unknown>, success?: string) => void;
+}) {
+  return <>
+    <button className="text-button" onClick={p.back}>Back</button>
+    <p className="identity-kicker">INDEPENDENT LECTURER</p>
+    <h1>Create your lecturer account</h1>
+    <p className="muted">Register directly without a school code, Tutor ID, or institutional invitation.</p>
+    <form onSubmit={(event) => p.submit(event, async () => {
+      const form = new FormData(event.currentTarget);
+      const { registerIndependentLecturer } = await import('../../services/identity/auth');
+      return registerIndependentLecturer({
+        name: String(form.get('name')),
+        email: String(form.get('email')),
+        password: String(form.get('password')),
+      });
+    }, 'Check your email to verify your lecturer account. Independent lecturer access to premium notes and resources requires a subscription.')}>
+      <Field name="name" label="Full name" autoComplete="name" required />
+      <Field name="email" label="Email address" type="email" autoComplete="email" required />
+      <Field name="password" label="Password" type="password" autoComplete="new-password" minLength={10} required />
+      <Feedback error={p.error} message={p.message} />
+      <Button variant="primary" type="submit" disabled={p.busy}>
+        {p.busy ? 'Creating account...' : 'Create lecturer account'}
+      </Button>
+    </form>
+    <p className="identity-small">Employed by an institution? Use the institution-issued Tutor ID and invitation instead.</p>
   </>;
 }
 
