@@ -49,8 +49,13 @@ Deno.serve(async (request: Request) => {
   if (early) return early;
   if (request.method !== "POST") return respond({ error: "Method not allowed." }, 405);
 
+  let cleanupAdmin: ReturnType<typeof serviceClient> | null = null;
+  let cleanupPath: string | null = null;
+  let preserveSource = false;
+
   try {
     const { admin, actorId } = await requireGlobalAdmin(request);
+    cleanupAdmin = admin;
     const body = await readJson(request, 1024 * 1024);
     const action = body.action;
 
@@ -83,14 +88,16 @@ Deno.serve(async (request: Request) => {
       const path = clean(body.path, 500);
       const fileName = clean(body.fileName, 180);
       const ext = extension(fileName);
-      if (!path.startsWith("global-admin/" + actorId + "/") || !TYPES[ext]) {
+      if (!path.startsWith("global-admin/" + actorId + "/") || !TYPES[ext] || extension(path) !== ext) {
         return respond({ error: "The uploaded file could not be verified." }, 400);
       }
+      cleanupPath = path;
 
       const { data: source, error: downloadError } = await admin.storage.from(BUCKET).download(path);
       if (downloadError || !source) throw new Error("The uploaded file could not be read.");
       if (source.size < 1 || source.size > MAX_FILE_SIZE) {
         await admin.storage.from(BUCKET).remove([path]);
+        cleanupPath = null;
         return respond({ error: "Files must be between 1 byte and 25 MB." }, 400);
       }
 
@@ -98,6 +105,7 @@ Deno.serve(async (request: Request) => {
       const sourceText = extracted.text.replace(/\u0000/g, "").trim();
       if (sourceText.length < 100) {
         await admin.storage.from(BUCKET).remove([path]);
+        cleanupPath = null;
         return respond({ error: "Not enough readable text was found in this file." }, 422);
       }
 
@@ -114,6 +122,7 @@ Deno.serve(async (request: Request) => {
       if (duplicateError) throw new Error("Duplicate checking is temporarily unavailable.");
       if (existing) {
         await admin.storage.from(BUCKET).remove([path]);
+        cleanupPath = null;
         return respond({ success: true, duplicate: true, resource: existing });
       }
 
@@ -151,7 +160,7 @@ Deno.serve(async (request: Request) => {
         throw new Error("The note was extracted, but its source record could not be saved.");
       }
 
-      await admin.from("audit_events").insert({
+      const { error: auditError } = await admin.from("audit_events").insert({
         actor_id: actorId,
         institution_id: null,
         action: "bulk_import_unit_note",
@@ -160,12 +169,23 @@ Deno.serve(async (request: Request) => {
         outcome: "success",
         metadata: { source_file: fileName, subject, unit, format: extracted.format, characters: extracted.characters },
       });
+      if (auditError) {
+        await admin.from("knowledge_resource_provenance").delete().eq("resource_id", resource.id);
+        await admin.from("knowledge_library_resources").delete().eq("id", resource.id);
+        throw new Error("The import audit record could not be saved. The note was rolled back.");
+      }
 
+      preserveSource = true;
+      cleanupPath = null;
       return respond({ success: true, duplicate: false, resource, subject, unit });
     }
 
     return respond({ error: "Unknown upload action." }, 400);
   } catch (error) {
+    if (cleanupAdmin && cleanupPath && !preserveSource) {
+      const { error: cleanupError } = await cleanupAdmin.storage.from(BUCKET).remove([cleanupPath]);
+      if (cleanupError) console.error("Failed upload cleanup requires reconciliation:", cleanupError.message);
+    }
     const message = error instanceof Error ? error.message : "Upload failed.";
     if (message === "unauthorized") return respond({ error: "Please sign in again." }, 401);
     if (message === "forbidden") return respond({ error: "An active Global Administrator role is required." }, 403);
