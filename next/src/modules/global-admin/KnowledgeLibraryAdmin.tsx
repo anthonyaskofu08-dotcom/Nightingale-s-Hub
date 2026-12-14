@@ -1,6 +1,7 @@
-﻿import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Button, Card, Eyebrow } from '../../components/ui/Primitives';
+import BulkUnitNotesUpload from './BulkUnitNotesUpload';
 import {
   deleteKnowledgeResource,
   listKnowledgeResources,
@@ -213,6 +214,7 @@ export default function KnowledgeLibraryAdmin({ onBack }: { onBack: () => void }
         Manage central learning resources. Edits return resources to draft until
         privacy, source and quality checks pass again.
       </p>
+      <BulkUnitNotesUpload onImported={() => void reload()} />
       <Card>
         <label className="field-label" htmlFor="knowledge-library-search">Search resources</label>
         <input id="knowledge-library-search" className="field-input" type="search"
