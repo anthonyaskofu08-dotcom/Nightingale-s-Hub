@@ -216,12 +216,22 @@ Deno.serve(async (request: Request) => {
   }
 
   let limit = DEFAULT_LIMIT;
+  let resourceId: string | null = null;
 
   try {
     const body = await request.json().catch(() => ({}));
     const requestedLimit = Number(body?.limit);
+    const requestedResourceId = typeof body?.resource_id === "string"
+      ? body.resource_id.trim()
+      : "";
 
-    if (Number.isInteger(requestedLimit) && requestedLimit > 0) {
+    if (requestedResourceId) {
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestedResourceId)) {
+        return jsonResponse(400, { error: "A valid resource ID is required." });
+      }
+      resourceId = requestedResourceId;
+      limit = 1;
+    } else if (Number.isInteger(requestedLimit) && requestedLimit > 0) {
       limit = Math.min(requestedLimit, MAX_LIMIT);
     }
   } catch {
@@ -240,7 +250,22 @@ Deno.serve(async (request: Request) => {
       .from("knowledge_library_resources")
       .select("id, title, summary, content_markdown")
       .eq("publication_status", "draft")
+      .order("created_at", { ascending: true })
       .limit(limit);
+
+    if (resourceId) {
+      // A targeted verification run must not publish or inspect unrelated drafts.
+      const targeted = await supabase
+        .from("knowledge_library_resources")
+        .select("id, title, summary, content_markdown")
+        .eq("id", resourceId)
+        .eq("publication_status", "draft")
+        .maybeSingle();
+      if (targeted.error) throw new Error("Could not retrieve the selected draft.");
+      const selected = targeted.data ? [targeted.data] : [];
+      // Replace the batch with the one explicitly requested by the administrator.
+      (resources as Resource[]).splice(0, (resources ?? []).length, ...selected);
+    }
 
     if (resourceError) {
       throw new Error("Could not retrieve resource drafts.");
