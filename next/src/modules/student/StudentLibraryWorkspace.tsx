@@ -103,7 +103,7 @@ export default function StudentLibraryWorkspace({ screen }: { screen: Extract<Sc
 
   return <div className="module-workspace">
     <Eyebrow>{screen === 'saved' ? 'YOUR LEARNING LIBRARY' : 'APPROVED LEARNING MATERIALS'}</Eyebrow>
-    <h1>{screen === 'saved' ? 'Saved Resources' : 'Nursing Catalogue'}</h1>
+    <h1>{screen === 'saved' ? 'Saved Resources' : 'Library'}</h1>
     <p className="muted">Browse published resources by subject, programme level, resource type or learning concept. Your saved items are private to your account.</p>
     <label className="field-label" htmlFor="learning-library-search">Search learning resources</label>
     <input id="learning-library-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search title, subject, level or topic" />
