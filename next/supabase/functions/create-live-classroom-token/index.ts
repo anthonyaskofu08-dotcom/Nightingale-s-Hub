@@ -62,18 +62,23 @@ Deno.serve(async (request) => {
     }
 
     const userId = auth.user.id;
-    const [{ data: globalAdmin }, { data: institutionAdmin }, { data: teaching }, { data: enrolled }, { data: profile }] = await Promise.all([
+    const [{ data: globalAdmin, error: globalError }, { data: institutionAdmin, error: adminError }, { data: teaching, error: teachingError }, { data: enrolled, error: enrolmentError }, { data: profile, error: profileError }, { data: activeRoles, error: rolesError }] = await Promise.all([
       admin.from("role_assignments").select("id").eq("user_id", userId).eq("role", "global_admin").eq("status", "active").is("institution_id", null).limit(1),
       admin.from("role_assignments").select("id").eq("user_id", userId).eq("role", "institution_admin").eq("institution_id", session.institution_id).eq("status", "active").limit(1),
       admin.from("lecturer_unit_allocations").select("id").eq("lecturer_id", userId).eq("unit_offering_id", session.unit_offering_id).eq("status", "active").limit(1),
       admin.from("student_unit_enrolments").select("id").eq("student_id", userId).eq("unit_offering_id", session.unit_offering_id).eq("status", "enrolled").limit(1),
       admin.from("profiles").select("display_name").eq("id", userId).maybeSingle(),
+      admin.from("role_assignments").select("role").eq("user_id", userId).eq("institution_id", session.institution_id).eq("status", "active"),
     ]);
+    if (globalError || adminError || teachingError || enrolmentError || profileError || rolesError) {
+      return respond({ error: "Your class access could not be verified." }, 503);
+    }
 
     const isGlobalAdmin = Boolean(globalAdmin?.length);
     const isInstitutionAdmin = Boolean(institutionAdmin?.length);
-    const isTeacher = Boolean(teaching?.length);
-    const isStudent = Boolean(enrolled?.length);
+    const activeRoleNames = new Set((activeRoles ?? []).map((row) => row.role));
+    const isTeacher = Boolean(teaching?.length) && (activeRoleNames.has("lecturer") || activeRoleNames.has("tutor"));
+    const isStudent = Boolean(enrolled?.length) && activeRoleNames.has("institutional_student");
     const { data: activeMembership } = await admin
       .from("institution_memberships")
       .select("id")
