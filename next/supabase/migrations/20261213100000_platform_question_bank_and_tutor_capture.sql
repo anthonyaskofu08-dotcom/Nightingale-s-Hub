@@ -185,7 +185,7 @@ declare
   clean_question text := trim(p_question);
   clean_answer text := trim(p_answer);
   conversation_title text;
-  safe_type text := case when p_question_type in ('multiple_choice','multiple_select','true_false','short_answer','structured','essay','clinical_scenario') then p_question_type else 'short_answer' end;
+  safe_type text := case when p_question_type in ('short_answer','structured','essay','clinical_scenario') then p_question_type else 'short_answer' end;
   safe_difficulty text := case when p_difficulty in ('introductory','moderate','advanced') then p_difficulty else 'moderate' end;
   safe_marks numeric := case when p_marks > 0 and p_marks <= 100 then p_marks else 5 end;
   safe_rubric jsonb := case when jsonb_typeof(p_marking_scheme) = 'array' then p_marking_scheme else '[]'::jsonb end;
