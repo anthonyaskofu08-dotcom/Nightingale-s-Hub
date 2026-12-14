@@ -11,6 +11,8 @@ import {
 } from '../../services/supabase/studentWorkspace';
 import { requireSupabase } from '../../services/supabase/client';
 import { listMyLearningActivity, type LearningActivity } from '../../services/supabase/learningActivity';
+import { listApprovedLearningResources, type ApprovedLearningResource } from '../../services/supabase/studentLibrary';
+import { getNightingaleShortUrl, listNightingaleShorts, type NightingaleShort } from '../../services/supabase/nightingaleShorts';
 
 export default function StudentAccountScreens({
   screen,
@@ -31,6 +33,10 @@ export default function StudentAccountScreens({
   const [message, setMessage] = useState('');
   const [activity, setActivity] = useState<LearningActivity[]>([]);
   const [loadingActivity, setLoadingActivity] = useState(false);
+  const [overviewLoading, setOverviewLoading] = useState(false);
+  const [featuredShort, setFeaturedShort] = useState<NightingaleShort | null>(null);
+  const [featuredShortUrl, setFeaturedShortUrl] = useState('');
+  const [featuredTopic, setFeaturedTopic] = useState<ApprovedLearningResource | null>(null);
 
   useEffect(() => {
     setProfileName(displayName);
@@ -48,6 +54,39 @@ export default function StudentAccountScreens({
         if (active) setError(cause instanceof Error ? cause.message : 'Your study notes could not be loaded.');
       })
       .finally(() => { if (active) setLoadingNotes(false); });
+    return () => { active = false; };
+  }, [screen]);
+
+  useEffect(() => {
+    if (screen !== 'overview') return;
+    let active = true;
+    setOverviewLoading(true);
+    void Promise.all([
+      listMyLearningActivity(),
+      listApprovedLearningResources(),
+      listNightingaleShorts('student'),
+    ]).then(async ([events, resources, shorts]) => {
+      if (!active) return;
+      setActivity(events);
+      const topic = resources.length
+        ? resources[Math.floor(Math.random() * resources.length)]
+        : null;
+      setFeaturedTopic(topic);
+      const featured = shorts
+        .filter((item) => item.moderationStatus === 'approved' && item.publishedAt && !item.removedAt)
+        .sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''))[0] ?? null;
+      setFeaturedShort(featured);
+      if (featured) {
+        const url = await getNightingaleShortUrl(featured.storagePath);
+        if (active) setFeaturedShortUrl(url);
+      } else {
+        setFeaturedShortUrl('');
+      }
+    }).catch((cause: unknown) => {
+      if (active) setError(cause instanceof Error ? cause.message : 'Your learning overview could not be loaded.');
+    }).finally(() => {
+      if (active) setOverviewLoading(false);
+    });
     return () => { active = false; };
   }, [screen]);
 
@@ -185,19 +224,39 @@ export default function StudentAccountScreens({
           </Card>
 
           <Card>
-            <h2>Programme and academic level</h2>
-            <p className="muted">
-              Your programme, academic level, year of study and institution
-              will appear here once your academic records are connected.
-            </p>
+            <h2>Your recent learning</h2>
+            {overviewLoading ? <p role="status">Loading your learning activity…</p> :
+              activity.length === 0 ? <EmptyState title="No recent activity">Your completed learning and academic activity will appear here.</EmptyState> :
+              activity.slice(0, 5).map((item) => (
+                <article className="list-row" key={item.id}>
+                  <div><strong>{item.title}</strong><small>{item.activity_type.replaceAll('_', ' ')} · {new Date(item.occurred_at).toLocaleString()}</small></div>
+                </article>
+              ))}
           </Card>
 
           <Card>
-            <h2>Personal workspace</h2>
-            <p>
-              Use your Academic Workspace to organise personal study notes
-              and keep track of your learning work.
-            </p>
+            <h2>Featured from Nightingale Shorts</h2>
+            {overviewLoading ? <p role="status">Loading featured learning video…</p> :
+              featuredShort && featuredShortUrl ? (
+                <>
+                  <video controls playsInline preload="metadata" src={featuredShortUrl} style={{ width: '100%', maxHeight: 420, borderRadius: 12, background: '#10243a' }} />
+                  <h3>{featuredShort.title}</h3>
+                  {featuredShort.description && <p className="muted">{featuredShort.description}</p>}
+                </>
+              ) : <EmptyState title="No featured video available">Approved nursing and healthcare videos will appear here when published.</EmptyState>}
+          </Card>
+
+          <Card>
+            <h2>Explore a nursing topic</h2>
+            {overviewLoading ? <p role="status">Selecting a topic from the Library…</p> :
+              featuredTopic ? (
+                <>
+                  <Eyebrow>{featuredTopic.subject || featuredTopic.resource_type.replaceAll('_', ' ')}</Eyebrow>
+                  <h3>{featuredTopic.title}</h3>
+                  <p>{featuredTopic.summary}</p>
+                  <p className="muted">{featuredTopic.content_markdown.slice(0, 900)}{featuredTopic.content_markdown.length > 900 ? '…' : ''}</p>
+                </>
+              ) : <EmptyState title="No published topic available">Published academic resources will appear here when they are available in your Library.</EmptyState>}
           </Card>
         </>
       )}
