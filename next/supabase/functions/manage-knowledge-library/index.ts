@@ -324,6 +324,13 @@ Deno.serve(async (request: Request) => {
       if (sourceIsUploaded && body.confirmSourceRights !== true) {
         throw new Error("Confirm that publication rights for the uploaded material have been verified.");
       }
+      const unverifiedSources = provenance.filter((item) =>
+        item.source_kind !== "private_upload" &&
+        (item.permission_status !== "permitted" || item.verification_status !== "verified")
+      );
+      if (unverifiedSources.length) {
+        throw new Error("Every non-upload source must have verified permission before publication.");
+      }
 
       const { data: content, error: contentError } = await admin
         .from("knowledge_library_resources")
@@ -332,7 +339,7 @@ Deno.serve(async (request: Request) => {
         .single();
       if (contentError || !content) throw new Error("The resource content could not be checked.");
 
-      const text = [content.title, content.summary, content.content_markdown].join("\\n");
+      const text = [content.title, content.summary, content.content_markdown].join("\n");
       const privacyPatterns = [
         /[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i,
         /(\\+?254|0)(7|1)[0-9]{8}/,
