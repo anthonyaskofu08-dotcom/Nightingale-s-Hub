@@ -76,29 +76,36 @@ export default function StudentAccountScreens({
     if (screen !== 'overview') return;
     let active = true;
     setOverviewLoading(true);
-    void Promise.all([
+    setFeaturedShortUrl('');
+    void Promise.allSettled([
       listMyLearningActivity(),
       listApprovedLearningResources(),
       listNightingaleShorts('student'),
-    ]).then(async ([events, resources, shorts]) => {
+    ]).then(async ([eventsResult, resourcesResult, shortsResult]) => {
       if (!active) return;
-      setActivity(events);
+      if (eventsResult.status === 'fulfilled') setActivity(eventsResult.value);
+      else setActivity([]);
+      const resources = resourcesResult.status === 'fulfilled' ? resourcesResult.value : [];
       const topic = resources.length
         ? resources[Math.floor(Math.random() * resources.length)]
         : null;
       setFeaturedTopic(topic);
+      const shorts = shortsResult.status === 'fulfilled' ? shortsResult.value : [];
       const featured = shorts
         .filter((item) => item.moderationStatus === 'approved' && item.publishedAt && !item.removedAt)
         .sort((a, b) => (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''))[0] ?? null;
       setFeaturedShort(featured);
       if (featured) {
-        const url = await getNightingaleShortUrl(featured.storagePath);
-        if (active) setFeaturedShortUrl(url);
-      } else {
-        setFeaturedShortUrl('');
+        try {
+          const url = await getNightingaleShortUrl(featured.storagePath);
+          if (active) setFeaturedShortUrl(url);
+        } catch {
+          if (active) setFeaturedShortUrl('');
+        }
       }
-    }).catch((cause: unknown) => {
-      if (active) setError(cause instanceof Error ? cause.message : 'Your learning overview could not be loaded.');
+      if (active && (eventsResult.status === 'rejected' || resourcesResult.status === 'rejected' || shortsResult.status === 'rejected')) {
+        setError('Some overview information could not be refreshed. Other available learning information is still shown.');
+      }
     }).finally(() => {
       if (active) setOverviewLoading(false);
     });
@@ -136,7 +143,7 @@ export default function StudentAccountScreens({
 
   const title =
     screen === 'overview'
-      ? 'Student dashboard'
+      ? 'Overview'
       : screen === 'workspace'
         ? 'Academic workspace'
         : screen === 'profile'
