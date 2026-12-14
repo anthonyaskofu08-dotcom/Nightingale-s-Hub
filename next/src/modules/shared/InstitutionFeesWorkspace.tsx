@@ -40,7 +40,8 @@ export default function InstitutionFeesWorkspace({ institutionId, accounts, peri
         client.from('institution_finance_settings').select('receivables_account_id,tuition_income_account_id').eq('institution_id',institutionId).maybeSingle(),
       ]);
       for(const result of [directory,invoiceRows,paymentRows,structureRows,settingRow]) if(result.error) throw result.error;
-      setStudents((directory.data??[]).map(row=>({user_id:row.user_id,name:String(row.display_name||row.user_id)})));
+      const directoryRows = (directory.data ?? []) as Array<{ user_id: string; display_name: string | null }>;
+      setStudents(directoryRows.map((row) => ({ user_id: row.user_id, name: String(row.display_name || row.user_id) })));
       setInvoices((invoiceRows.data??[]) as Invoice[]);
       setPayments((paymentRows.data??[]) as Payment[]);
       setStructures((structureRows.data??[]) as FeeStructure[]);
