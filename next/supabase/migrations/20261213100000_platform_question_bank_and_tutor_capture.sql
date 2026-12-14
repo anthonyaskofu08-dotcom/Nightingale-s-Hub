@@ -246,7 +246,6 @@ begin
   -- The question is available in the central bank immediately with its AI-generated
   -- model answer and marking scheme. No administrator approval is required.
   if length(clean_question) >= 10 and jsonb_array_length(safe_rubric) > 0
-     and clean_question ~* '[?]|^(what|why|how|when|where|which|who|explain|describe|define|compare|discuss|outline|list)\b'
      and clean_question !~* '[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}'
      and clean_question !~* '(\+?254|0)(7|1)[0-9]{8}'
      and clean_question !~* '(patient|client) (name|number|id|record)[:# ]'
