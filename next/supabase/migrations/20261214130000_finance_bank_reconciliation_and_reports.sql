@@ -166,22 +166,23 @@ revoke all on function public.get_institution_finance_trial_balance(uuid,uuid) f
 grant execute on function public.get_institution_finance_trial_balance(uuid,uuid) to authenticated;
 
 create or replace function public.get_institution_fee_aging(p_institution_id uuid)
-returns table(invoice_id uuid,invoice_number text,student_id uuid,due_date date,balance numeric,days_overdue integer,aging_bucket text)
-language plpgsql stable security definer set search_path=pg_catalog,public as $$
+returns table(invoice_id uuid,invoice_number text,student_id uuid,student_name text,due_date date,balance numeric,days_overdue integer,aging_bucket text)
+language plpgsql stable security definer set search_path=pg_catalog,public as $
 begin
   if not public.has_institution_finance_permission(p_institution_id,'view') then raise exception 'Institution finance view permission required'; end if;
-  return query select i.id,i.invoice_number,i.student_id,i.due_date,(i.subtotal-i.amount_paid)::numeric,
+  return query select i.id,i.invoice_number,i.student_id,
+    coalesce(nullif(trim(p.display_name),''),i.student_id::text),i.due_date,(i.subtotal-i.amount_paid)::numeric,
     greatest(0,current_date-i.due_date),
     case when current_date<=i.due_date then 'current'
       when current_date-i.due_date<=30 then '1-30 days'
       when current_date-i.due_date<=60 then '31-60 days'
       when current_date-i.due_date<=90 then '61-90 days'
       else 'over 90 days' end
-  from public.institution_fee_invoices i
+  from public.institution_fee_invoices i left join public.profiles p on p.id=i.student_id
   where i.institution_id=p_institution_id and i.status in ('issued','partially_paid')
   order by i.due_date;
 end;
-$$;
+$;
 revoke all on function public.get_institution_fee_aging(uuid) from public,anon;
 grant execute on function public.get_institution_fee_aging(uuid) to authenticated;
 
