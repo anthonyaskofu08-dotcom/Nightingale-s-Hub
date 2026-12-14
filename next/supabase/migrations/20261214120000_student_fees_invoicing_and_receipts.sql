@@ -217,7 +217,7 @@ grant execute on function public.create_institution_fee_invoice(uuid,uuid,uuid,t
 create or replace function public.issue_institution_fee_invoice(p_invoice_id uuid)
 returns uuid language plpgsql security definer set search_path=pg_catalog,public as $$
 declare i public.institution_fee_invoices%rowtype; cfg public.institution_finance_settings%rowtype;
-  period_row public.institution_finance_periods%rowtype; journal_id uuid; line_count integer;
+  period_row public.institution_finance_periods%rowtype; v_journal_id uuid; line_count integer;
 begin
   select * into i from public.institution_fee_invoices where id=p_invoice_id for update;
   if not found or not public.has_institution_finance_permission(i.institution_id,'record') or i.status<>'draft' then raise exception 'Draft invoice and finance record permission required'; end if;
@@ -229,11 +229,11 @@ begin
   if line_count=0 then raise exception 'Invoice requires at least one line'; end if;
   insert into public.institution_finance_journals(institution_id,period_id,reference,description,debit_total,credit_total,created_by,idempotency_key,source_type,source_id)
     values(i.institution_id,i.period_id,'INV-'||i.invoice_number,'Invoice issued: '||i.description,i.subtotal,i.subtotal,auth.uid(),i.id,'fee_invoice',i.id)
-    returning id into journal_id;
+    returning id into v_journal_id;
   insert into public.institution_finance_journal_lines(institution_id,journal_id,account_id,line_number,description,debit,credit)
-    values(i.institution_id,journal_id,cfg.receivables_account_id,1,'Student accounts receivable',i.subtotal,0),
-      (i.institution_id,journal_id,cfg.tuition_income_account_id,2,'Tuition and student fees',0,i.subtotal);
-  update public.institution_fee_invoices set status='awaiting_posting',journal_id=issue_institution_fee_invoice.journal_id,updated_at=now() where id=i.id;
+    values(i.institution_id,v_journal_id,cfg.receivables_account_id,1,'Student accounts receivable',i.subtotal,0),
+      (i.institution_id,v_journal_id,cfg.tuition_income_account_id,2,'Tuition and student fees',0,i.subtotal);
+  update public.institution_fee_invoices set status='awaiting_posting',journal_id=v_journal_id,updated_at=now() where id=i.id;
   return journal_id;
 end;
 $$;
@@ -245,7 +245,7 @@ create or replace function public.create_institution_fee_payment(
   p_amount numeric,p_paid_at timestamptz,p_cash_account_id uuid,p_allocations jsonb,
   p_notes text,p_idempotency_key uuid
 ) returns uuid language plpgsql security definer set search_path=pg_catalog,public as $$
-declare result_id uuid; journal_id uuid; cfg public.institution_finance_settings%rowtype;
+declare result_id uuid; v_journal_id uuid; cfg public.institution_finance_settings%rowtype;
   period_row public.institution_finance_periods%rowtype; allocation_total numeric(14,2); allocation_count integer;
   receipt text; first_invoice public.institution_fee_invoices%rowtype;
 begin
@@ -261,10 +261,17 @@ begin
   if allocation_count<1 or allocation_count>30 or allocation_total<>p_amount then raise exception 'Allocate the full payment amount to one or more invoices'; end if;
   if exists(select 1 from jsonb_array_elements(p_allocations) x(value)
     where x.value->>'invoice_id' is null or coalesce((x.value->>'amount')::numeric,0)<=0) then raise exception 'Invalid payment allocation'; end if;
+  perform i.id from public.institution_fee_invoices i
+    join jsonb_array_elements(p_allocations) x(value) on i.id=(x.value->>'invoice_id')::uuid
+    where i.institution_id=p_institution_id and i.student_id=p_student_id for update;
   if exists(select 1 from jsonb_array_elements(p_allocations) x(value)
     join public.institution_fee_invoices i on i.id=(x.value->>'invoice_id')::uuid
     where i.institution_id<>p_institution_id or i.student_id<>p_student_id or i.status not in ('issued','partially_paid')
       or (x.value->>'amount')::numeric > i.subtotal-i.amount_paid) then raise exception 'Payment allocation exceeds an eligible invoice balance'; end if;
+  if (select count(distinct i.period_id) from public.institution_fee_invoices i
+      join jsonb_array_elements(p_allocations) x(value) on i.id=(x.value->>'invoice_id')::uuid)<>1 then
+    raise exception 'A single payment must be allocated within one financial period';
+  end if;
   select i.* into first_invoice from public.institution_fee_invoices i
     join jsonb_array_elements(p_allocations) x(value) on i.id=(x.value->>'invoice_id')::uuid
     order by i.due_date limit 1;
@@ -282,9 +289,9 @@ begin
     values(p_institution_id,period_row.id,'PAY-'||receipt,'Student fee payment '||left(trim(p_payment_reference),120),p_amount,p_amount,auth.uid(),p_idempotency_key,'fee_payment',result_id)
     returning id into journal_id;
   insert into public.institution_finance_journal_lines(institution_id,journal_id,account_id,line_number,description,debit,credit)
-    values(p_institution_id,journal_id,p_cash_account_id,1,'Cash or bank received',p_amount,0),
-      (p_institution_id,journal_id,cfg.receivables_account_id,2,'Reduce student receivable',0,p_amount);
-  update public.institution_fee_payments set journal_id=journal_id where id=result_id;
+    values(p_institution_id,v_journal_id,p_cash_account_id,1,'Cash or bank received',p_amount,0),
+      (p_institution_id,v_journal_id,cfg.receivables_account_id,2,'Reduce student receivable',0,p_amount);
+  update public.institution_fee_payments set journal_id=v_journal_id where id=result_id;
   return result_id;
 end;
 $$;
@@ -346,7 +353,7 @@ end;
 $$;
 revoke all on function public.apply_institution_fee_journal_posting() from public,anon,authenticated;
 drop trigger if exists apply_fee_journal_posting on public.institution_finance_journals;
-create trigger apply_fee_journal_posting after update of status on public.institution_finance_journals
+create trigger apply_fee_journal_posting after insert or update of status on public.institution_finance_journals
 for each row execute function public.apply_institution_fee_journal_posting();
 
 create or replace function public.get_institution_fee_dashboard(p_institution_id uuid,p_period_id uuid default null)
