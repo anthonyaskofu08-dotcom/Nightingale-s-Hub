@@ -25,7 +25,9 @@ returns trigger
 language plpgsql
 security definer
 set search_path = pg_catalog, public
-as $$
+as $
+declare
+  next_number bigint;
 begin
   if new.status = 'active'
      and new.institution_id is null
@@ -37,10 +39,11 @@ begin
          and ra.status = 'active'
          and ra.institution_id is null
      ) then
+    next_number := nextval('public.independent_student_admission_number_seq');
     insert into public.student_admission_numbers(user_id, admission_number)
     values (
       new.user_id,
-      'NH-IND-' || case when length(nextval('public.independent_student_admission_number_seq')::text) < 8 then lpad(currval('public.independent_student_admission_number_seq')::text, 8, '0') else currval('public.independent_student_admission_number_seq')::text end
+      'NH-IND-' || case when length(next_number::text) < 8 then lpad(next_number::text, 8, '0') else next_number::text end
     )
     on conflict (user_id) do nothing;
   end if;
