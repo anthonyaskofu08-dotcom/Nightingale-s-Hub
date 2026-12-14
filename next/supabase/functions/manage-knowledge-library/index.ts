@@ -332,70 +332,50 @@ Deno.serve(async (request: Request) => {
         throw new Error("Every non-upload source must have verified permission before publication.");
       }
 
-      const { data: content, error: contentError } = await admin
-        .from("knowledge_library_resources")
-        .select("title,summary,content_markdown")
-        .eq("id", resourceId)
-        .single();
-      if (contentError || !content) throw new Error("The resource content could not be checked.");
-
-      const text = [content.title, content.summary, content.content_markdown].join("\n");
-      const privacyPatterns = [
-        /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i,
-        /(\+?254|0)(7|1)[0-9]{8}/,
-        /(patient|client)\s+(name|number|id|record)\s*[:#]/i,
-        /(national id|passport|medical record number|mrn)\s*[:#]/i,
-      ];
-      if (privacyPatterns.some((pattern) => pattern.test(text))) {
-        await admin.from("knowledge_library_resources").update({
-          privacy_check_status: "flagged",
-          publication_status: "draft",
-          publication_block_reason: "The content contains possible personal or patient-identifying information.",
-          published_at: null,
-          updated_at: new Date().toISOString(),
-        }).eq("id", resourceId);
-        throw new Error("Possible personal or patient-identifying information was found. Remove it before publication.");
-      }
-
-      if (content.title.trim().length < 8 || content.summary.trim().length < 30 ||
-          content.content_markdown.trim().length < 500) {
-        throw new Error("The resource does not yet meet the minimum content-quality requirements.");
-      }
-
-      const auditId = await writeAudit(admin, actorId, "publish", resourceId, {
-        title: content.title,
-        source_kinds: provenance.map((item) => item.source_kind),
-        source_rights_confirmed: sourceIsUploaded,
-      });
-
       if (sourceIsUploaded) {
         const { error: permissionUpdateError } = await admin
           .from("knowledge_resource_provenance")
           .update({ permission_status: "permitted", verification_status: "verified" })
           .eq("resource_id", resourceId)
           .eq("source_kind", "private_upload");
-        if (permissionUpdateError) {
-          await finishAudit(admin, auditId, "failed", permissionUpdateError.message);
-          throw new Error("Source permission could not be recorded.");
-        }
+        if (permissionUpdateError) throw new Error("Source permission could not be recorded.");
       }
 
-      const { error: publishError } = await admin
-        .from("knowledge_library_resources")
-        .update({
-          privacy_check_status: "clear",
-          source_check_status: "verified",
-          quality_check_status: "passed",
-          publication_status: "published",
-          publication_block_reason: null,
-          published_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        })
-        .eq("id", resourceId)
-        .in("publication_status", ["draft", "withdrawn"]);
-      await finishAudit(admin, auditId, publishError ? "failed" : "success", publishError?.message);
-      if (publishError) throw new Error("The resource could not be published.");
-      return respond({ success: true, message: "Resource passed publication checks and is now available in the Nursing Catalogue." });
+      const auditId = await writeAudit(admin, actorId, "publish_verification", resourceId, {
+        source_kinds: provenance.map((item) => item.source_kind),
+        source_rights_confirmed: sourceIsUploaded,
+      });
+      const supabaseUrl = Deno.env.get("SUPABASE_URL");
+      const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+      if (!supabaseUrl || !serviceRoleKey) {
+        await finishAudit(admin, auditId, "failed", "verification service not configured");
+        throw new Error("The publication verification service is not configured.");
+      }
+
+      const verificationResponse = await fetch(
+        `${supabaseUrl}/functions/v1/verify-knowledge-resources`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${serviceRoleKey}`,
+            "apikey": serviceRoleKey,
+          },
+          body: JSON.stringify({ resource_id: resourceId }),
+          signal: AbortSignal.timeout(100000),
+        },
+      );
+      const verification = await verificationResponse.json().catch(() => null);
+      const published = verification?.published === 1;
+      await finishAudit(admin, auditId, published ? "success" : "failed",
+        verification?.results?.[0]?.feedback ?? verification?.error ?? "Resource did not pass all publication checks.");
+      if (!verificationResponse.ok || !published) {
+        const feedback = verification?.results?.[0]?.feedback;
+        throw new Error(typeof feedback === "string" && feedback.trim()
+          ? `The resource did not pass publication checks: ${feedback}`
+          : "The resource did not pass all privacy, source, academic and clinical-safety checks.");
+      }
+      return respond({ success: true, message: "Resource passed privacy, source, academic and clinical-safety checks and is now published." });
     }
 
     if (action === "withdraw") {
