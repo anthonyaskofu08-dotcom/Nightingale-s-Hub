@@ -112,7 +112,12 @@ grant select on public.student_tutor_conversations, public.student_tutor_message
 grant all on public.student_tutor_conversations, public.student_tutor_messages
   to service_role;
 
-create table if not exists public.student_tutor_rate_limits (
+-- The previous tutor migration used a five-per-minute window table. Replace that
+-- ephemeral counter so the new single-request reservation schema is unambiguous.
+drop function if exists public.reserve_student_tutor_request();
+drop table if exists public.student_tutor_rate_limits;
+
+create table public.student_tutor_rate_limits (
   user_id uuid primary key references auth.users(id) on delete cascade,
   last_request_at timestamptz not null
 );
@@ -157,6 +162,10 @@ $$;
 
 revoke all on function public.reserve_student_tutor_request() from public, anon;
 grant execute on function public.reserve_student_tutor_request() to authenticated;
+
+-- Remove the earlier four-argument RPC. Leaving it callable would bypass
+-- the active-student and privacy checks in the secured replacement below.
+drop function if exists public.record_student_tutor_exchange(uuid, text, text, uuid[]);
 
 create or replace function public.record_student_tutor_exchange(
   p_conversation_id uuid,
