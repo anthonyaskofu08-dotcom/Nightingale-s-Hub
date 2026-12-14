@@ -5,6 +5,28 @@ export type AccountRole = 'independent_student' | 'institutional_student' | 'tut
 export type AcademicChoice = { programmeId: string; learningLevelId: string };
 
 
+
+export async function registerIndependentLecturer(input: { name: string; email: string; password: string }) {
+  const client = requireSupabase();
+  const { data, error } = await client.auth.signUp({
+    email: input.email.trim(),
+    password: input.password,
+    options: {
+      emailRedirectTo: `${window.location.origin}/`,
+      data: {
+        display_name: input.name.trim(),
+        registration_path: 'independent_lecturer',
+      },
+    },
+  });
+  if (error) throw error;
+  if (data.session) {
+    const { error: completionError } = await client.rpc('complete_independent_lecturer_registration');
+    if (completionError) throw completionError;
+  }
+  return data;
+}
+
 export async function registerIndependentStudent(input: { name: string; email: string; password: string } & AcademicChoice) {
   const client = requireSupabase();
 
