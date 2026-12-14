@@ -311,6 +311,86 @@ Deno.serve(async (request: Request) => {
       });
     }
 
+    if (action === "publish") {
+      const { data: provenance, error: provenanceError } = await admin
+        .from("knowledge_resource_provenance")
+        .select("id,source_kind,permission_status,verification_status")
+        .eq("resource_id", resourceId);
+      if (provenanceError || !provenance?.length) {
+        throw new Error("A verified source record is required before publication.");
+      }
+
+      const sourceIsUploaded = provenance.some((item) => item.source_kind === "private_upload");
+      if (sourceIsUploaded && body.confirmSourceRights !== true) {
+        throw new Error("Confirm that publication rights for the uploaded material have been verified.");
+      }
+
+      const { data: content, error: contentError } = await admin
+        .from("knowledge_library_resources")
+        .select("title,summary,content_markdown")
+        .eq("id", resourceId)
+        .single();
+      if (contentError || !content) throw new Error("The resource content could not be checked.");
+
+      const text = [content.title, content.summary, content.content_markdown].join("\\n");
+      const privacyPatterns = [
+        /[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i,
+        /(\\+?254|0)(7|1)[0-9]{8}/,
+        /(patient|client)\\s+(name|number|id|record)\\s*[:#]/i,
+        /(national id|passport|medical record number|mrn)\\s*[:#]/i,
+      ];
+      if (privacyPatterns.some((pattern) => pattern.test(text))) {
+        await admin.from("knowledge_library_resources").update({
+          privacy_check_status: "flagged",
+          publication_status: "draft",
+          publication_block_reason: "The content contains possible personal or patient-identifying information.",
+          published_at: null,
+          updated_at: new Date().toISOString(),
+        }).eq("id", resourceId);
+        throw new Error("Possible personal or patient-identifying information was found. Remove it before publication.");
+      }
+
+      if (content.title.trim().length < 8 || content.summary.trim().length < 30 ||
+          content.content_markdown.trim().length < 500) {
+        throw new Error("The resource does not yet meet the minimum content-quality requirements.");
+      }
+
+      const auditId = await writeAudit(admin, actorId, "publish", resourceId, {
+        title: content.title,
+        source_kinds: provenance.map((item) => item.source_kind),
+        source_rights_confirmed: sourceIsUploaded,
+      });
+
+      if (sourceIsUploaded) {
+        const { error: permissionUpdateError } = await admin
+          .from("knowledge_resource_provenance")
+          .update({ permission_status: "permitted", verification_status: "verified" })
+          .eq("resource_id", resourceId)
+          .eq("source_kind", "private_upload");
+        if (permissionUpdateError) {
+          await finishAudit(admin, auditId, "failed", permissionUpdateError.message);
+          throw new Error("Source permission could not be recorded.");
+        }
+      }
+
+      const { error: publishError } = await admin
+        .from("knowledge_library_resources")
+        .update({
+          privacy_check_status: "clear",
+          source_check_status: "verified",
+          quality_check_status: "passed",
+          publication_status: "published",
+          publication_block_reason: null,
+          published_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", resourceId)
+        .in("publication_status", ["draft", "withdrawn"]);
+      await finishAudit(admin, auditId, publishError ? "failed" : "success", publishError?.message);
+      if (publishError) throw new Error("The resource could not be published.");
+      return respond({ success: true, message: "Resource passed publication checks and is now available in the Nursing Catalogue." });
+    }
+
     if (action === "withdraw") {
       const auditId = await writeAudit(
         admin,
