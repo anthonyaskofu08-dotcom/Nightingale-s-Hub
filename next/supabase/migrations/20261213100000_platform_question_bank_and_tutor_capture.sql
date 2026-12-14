@@ -47,59 +47,211 @@ create policy platform_question_bank_global_admin_read
 revoke all on public.platform_question_bank from anon, authenticated;
 grant all on public.platform_question_bank to service_role;
 
--- Capture only question-shaped tutor prompts. The source message and owner remain
--- restricted fields; the Global Admin interface never displays student identity.
-create or replace function public.capture_tutor_question_to_platform_bank()
-returns trigger
+
+-- Tutor persistence is created independently of question capture. The Edge Function
+-- enriches each eligible question with an AI model answer and marking scheme before
+-- the authenticated persistence RPC writes the exchange and bank record.
+alter table public.platform_question_bank
+  alter column review_status set default 'published';
+
+alter table public.platform_question_bank
+  add column if not exists published_at timestamptz;
+
+update public.platform_question_bank
+set review_status = 'published',
+    published_at = coalesce(published_at, created_at)
+where review_status in ('review', 'approved');
+
+create table if not exists public.student_tutor_conversations (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references auth.users(id) on delete cascade,
+  title text not null default 'Nursing study conversation'
+    check (length(trim(title)) between 1 and 180),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.student_tutor_messages (
+  id uuid primary key default gen_random_uuid(),
+  conversation_id uuid not null references public.student_tutor_conversations(id) on delete cascade,
+  role text not null check (role in ('user', 'assistant')),
+  content text not null check (length(trim(content)) between 1 and 20000),
+  sources jsonb not null default '[]'::jsonb check (jsonb_typeof(sources) = 'array'),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists student_tutor_conversations_owner_updated_idx
+  on public.student_tutor_conversations(owner_id, updated_at desc);
+create index if not exists student_tutor_messages_conversation_created_idx
+  on public.student_tutor_messages(conversation_id, created_at);
+
+alter table public.student_tutor_conversations enable row level security;
+alter table public.student_tutor_messages enable row level security;
+
+drop policy if exists student_tutor_conversations_owner_read
+  on public.student_tutor_conversations;
+create policy student_tutor_conversations_owner_read
+  on public.student_tutor_conversations for select to authenticated
+  using (owner_id = auth.uid());
+
+drop policy if exists student_tutor_messages_owner_read
+  on public.student_tutor_messages;
+create policy student_tutor_messages_owner_read
+  on public.student_tutor_messages for select to authenticated
+  using (exists (
+    select 1 from public.student_tutor_conversations c
+    where c.id = conversation_id and c.owner_id = auth.uid()
+  ));
+
+revoke all on public.student_tutor_conversations, public.student_tutor_messages
+  from anon, authenticated;
+grant select on public.student_tutor_conversations, public.student_tutor_messages
+  to authenticated;
+grant all on public.student_tutor_conversations, public.student_tutor_messages
+  to service_role;
+
+create table if not exists public.student_tutor_rate_limits (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  last_request_at timestamptz not null
+);
+
+create or replace function public.reserve_student_tutor_request()
+returns boolean
 language plpgsql
 security definer
 set search_path = pg_catalog, public
 as $$
 declare
-  owner_user uuid;
-  clean_prompt text;
-  fingerprint text;
+  requester uuid := auth.uid();
+  previous_request timestamptz;
 begin
-  if new.role <> 'user' then return new; end if;
-
-  select c.owner_id into owner_user
-  from public.student_tutor_conversations c
-  where c.id = new.conversation_id;
-
-  if owner_user is null then return new; end if;
-
-  clean_prompt := trim(regexp_replace(new.content, '\s+', ' ', 'g'));
-  if length(clean_prompt) < 10 or length(clean_prompt) > 5000 then return new; end if;
-  if clean_prompt !~ '[?]' and clean_prompt !~* '^(what|why|how|when|where|which|who|explain|describe|define|compare|discuss|outline|list)\b' then
-    return new;
+  if requester is null then
+    raise exception 'authentication required';
   end if;
 
-  -- Exclude obvious identifiers and patient-record prompts rather than copying them.
-  if clean_prompt ~* '[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}'
-     or clean_prompt ~* '(\+?254|0)(7|1)[0-9]{8}'
-     or clean_prompt ~* '(patient|client) (name|number|id|record)[:# ]'
-     or clean_prompt ~* '(national id|passport|medical record number|mrn)[:# ]' then
-    return new;
+  insert into public.student_tutor_rate_limits(user_id, last_request_at)
+  values (requester, '-infinity'::timestamptz)
+  on conflict (user_id) do nothing;
+
+  select last_request_at into previous_request
+  from public.student_tutor_rate_limits
+  where user_id = requester
+  for update;
+
+  if previous_request > now() - interval '60 seconds' then
+    return false;
   end if;
 
-  fingerprint := md5(lower(clean_prompt));
-  insert into public.platform_question_bank(
-    prompt, origin, source_owner_id, source_message_id,
-    question_fingerprint, review_status
-  ) values (
-    clean_prompt, 'student_tutor', owner_user, new.id,
-    fingerprint, 'review'
-  )
-  on conflict do nothing;
+  update public.student_tutor_rate_limits
+  set last_request_at = now()
+  where user_id = requester;
 
-  return new;
+  return true;
 end;
 $$;
 
-drop trigger if exists capture_tutor_question_to_platform_bank
-  on public.student_tutor_messages;
-create trigger capture_tutor_question_to_platform_bank
-after insert on public.student_tutor_messages
-for each row execute function public.capture_tutor_question_to_platform_bank();
+revoke all on function public.reserve_student_tutor_request() from public, anon;
+grant execute on function public.reserve_student_tutor_request() to authenticated;
 
-revoke all on function public.capture_tutor_question_to_platform_bank() from public, anon, authenticated;
+create or replace function public.record_student_tutor_exchange(
+  p_conversation_id uuid,
+  p_question text,
+  p_answer text,
+  p_resource_ids uuid[]
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+  requester uuid := auth.uid();
+  conversation uuid;
+  question_message uuid;
+  clean_question text := trim(p_question);
+  clean_answer text := trim(p_answer);
+  conversation_title text;
+begin
+  if requester is null then raise exception 'authentication required'; end if;
+  if clean_question is null or length(clean_question) not between 5 and 5000 then
+    raise exception 'invalid question';
+  end if;
+  if clean_answer is null or length(clean_answer) not between 1 and 20000 then
+    raise exception 'invalid answer';
+  end if;
+  if coalesce(array_length(p_resource_ids, 1), 0) not between 1 and 5 then
+    raise exception 'invalid resource selection';
+  end if;
+  if exists (
+    select 1 from unnest(p_resource_ids) requested(id)
+    where not exists (
+      select 1 from public.knowledge_library_resources r
+      where r.id = requested.id and r.publication_status = 'published'
+    )
+  ) then
+    raise exception 'selected resource unavailable';
+  end if;
+
+  if p_conversation_id is null then
+    conversation_title := left(regexp_replace(clean_question, '\s+', ' ', 'g'), 100);
+    insert into public.student_tutor_conversations(owner_id, title)
+    values (requester, conversation_title)
+    returning id into conversation;
+  else
+    update public.student_tutor_conversations
+    set updated_at = now()
+    where id = p_conversation_id and owner_id = requester
+    returning id into conversation;
+    if conversation is null then raise exception 'conversation access denied'; end if;
+  end if;
+
+  insert into public.student_tutor_messages(conversation_id, role, content)
+  values (conversation, 'user', clean_question)
+  returning id into question_message;
+
+  insert into public.student_tutor_messages(conversation_id, role, content, sources)
+  values (
+    conversation, 'assistant', clean_answer,
+    coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', r.id, 'title', r.title, 'subject', r.subject, 'published_at', r.published_at
+      ))
+      from public.knowledge_library_resources r
+      where r.id = any(p_resource_ids)
+    ), '[]'::jsonb)
+  );
+
+  -- The question is available in the central bank immediately. The tutor answer
+  -- is retained as its model answer; the content-generation service can enrich
+  -- the assessment rubric without introducing an administrator approval gate.
+  if length(clean_question) >= 10
+     and clean_question ~* '[?]|^(what|why|how|when|where|which|who|explain|describe|define|compare|discuss|outline|list)\b'
+     and clean_question !~* '[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}'
+     and clean_question !~* '(\+?254|0)(7|1)[0-9]{8}'
+     and clean_question !~* '(patient|client) (name|number|id|record)[:# ]'
+     and clean_question !~* '(national id|passport|medical record number|mrn)[:# ]'
+  then
+    insert into public.platform_question_bank(
+      prompt, question_type, model_answer, marking_scheme, explanation,
+      origin, source_owner_id, source_message_id, question_fingerprint,
+      review_status, published_at
+    ) values (
+      clean_question, 'short_answer', clean_answer, '[]'::jsonb,
+      'Captured from a learner tutor question; answer is grounded in the selected published learning resources.',
+      'student_tutor', requester, question_message,
+      md5(lower(regexp_replace(clean_question, '\s+', ' ', 'g'))),
+      'published', now()
+    )
+    on conflict do nothing;
+  end if;
+
+  return conversation;
+end;
+$$;
+
+revoke all on function public.record_student_tutor_exchange(uuid, text, text, uuid[])
+  from public, anon;
+grant execute on function public.record_student_tutor_exchange(uuid, text, text, uuid[])
+  to authenticated;
+
+commit;
