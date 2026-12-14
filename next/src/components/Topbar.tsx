@@ -94,7 +94,7 @@ export function Topbar({
         row.id === item.id ? { ...row, read_at: new Date().toISOString() } : row
       ));
     }
-    onNavigate(item.target_screen as ScreenId);
+    onNavigate((item.target_screen === 'assignments' ? 'exams' : item.target_screen) as ScreenId);
   };
 
   const unreadCount = notifications.filter((item) => !item.read_at).length;
