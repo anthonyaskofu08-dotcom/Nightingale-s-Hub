@@ -33,6 +33,66 @@ Deno.serve(async (request) => {
     const { admin, actorId } = await authorize(request);
     const body = await readJson(request, 16 * 1024);
     const action = String(body.action ?? '');
+    if (action === 'create_with_admin') {
+      const name = String(body.name ?? '').trim();
+      const institutionType = String(body.institutionType ?? '').trim();
+      const location = String(body.location ?? '').trim();
+      const officialContact = String(body.officialContact ?? '').trim();
+      const adminName = String(body.adminName ?? '').trim();
+      const adminEmail = String(body.adminEmail ?? '').trim().toLowerCase();
+      if (!name || name.length > 180 || !institutionType || institutionType.length > 80 ||
+          !location || location.length > 180 || !officialContact || officialContact.length > 254 ||
+          !adminName || adminName.length > 150 ||
+          !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(adminEmail) || adminEmail.length > 254) {
+        return respond({ error: 'Complete the school and administrator details with a valid email.' }, 400);
+      }
+
+      const existing = await admin.auth.admin.getUserByEmail(adminEmail);
+      if (existing.data.user) {
+        return respond({ error: 'That email already belongs to an account. Use Account Management to assign an existing account instead.' }, 409);
+      }
+
+      const createdInstitution = await admin.from('institutions').insert({
+        name, institution_type: institutionType, location, official_contact: officialContact,
+        status: 'published', updated_at: new Date().toISOString(),
+      }).select('id').single();
+      if (createdInstitution.error || !createdInstitution.data) {
+        return respond({ error: 'The school record could not be created.' }, 500);
+      }
+      const institutionId = createdInstitution.data.id as string;
+
+      const invitation = await admin.auth.admin.inviteUserByEmail(adminEmail, {
+        data: { display_name: adminName, institution_id: institutionId, invited_role: 'institution_admin' },
+      });
+      if (invitation.error || !invitation.data.user) {
+        await admin.from('institutions').delete().eq('id', institutionId);
+        return respond({ error: invitation.error?.message ?? 'The administrator invitation could not be sent.' }, 502);
+      }
+      const adminUserId = invitation.data.user.id;
+      const profile = await admin.from('profiles').upsert({ id: adminUserId, display_name: adminName });
+      const assignment = profile.error ? { error: profile.error } : await admin.from('role_assignments').insert({
+        user_id: adminUserId, role: 'institution_admin', institution_id: institutionId,
+        status: 'active', granted_by: actorId,
+      });
+      if (profile.error || assignment.error) {
+        await admin.auth.admin.deleteUser(adminUserId);
+        await admin.from('institutions').delete().eq('id', institutionId);
+        return respond({ error: 'School setup could not be completed. The incomplete school and invitation were rolled back.' }, 500);
+      }
+      const audit = await admin.from('audit_events').insert({
+        actor_id: actorId, institution_id: institutionId, action: 'institution_created_with_admin',
+        target_type: 'institution', target_id: institutionId, outcome: 'success',
+        metadata: { institution_name: name, administrator_email: adminEmail, administrator_user_id: adminUserId },
+      });
+      if (audit.error) {
+        await admin.from('role_assignments').delete().eq('user_id', adminUserId).eq('institution_id', institutionId);
+        await admin.auth.admin.deleteUser(adminUserId);
+        await admin.from('institutions').delete().eq('id', institutionId);
+        return respond({ error: 'The audit record could not be saved. The school setup was rolled back.' }, 500);
+      }
+      return respond({ success: true, institutionId, administratorUserId: adminUserId, invitationSent: true });
+    }
+
     const institutionId = String(body.institutionId ?? '').trim();
 
     if (!institutionId || institutionId.length > 100) {
