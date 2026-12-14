@@ -1,4 +1,4 @@
-import { preflight, readJson, respond, userClient } from "../_shared/core.ts";
+import { preflight, readJson, respond, serviceClient, userClient } from "../_shared/core.ts";
 
 type Resource = {
   id: string;
@@ -21,6 +21,17 @@ Deno.serve(async (request) => {
       return respond({ error: "Authentication required." }, 401);
     }
 
+    const admin = serviceClient();
+    const { data: activeStudentRoles, error: roleError } = await admin
+      .from("role_assignments")
+      .select("id")
+      .eq("user_id", auth.user.id)
+      .eq("status", "active")
+      .in("role", ["independent_student", "institutional_student"])
+      .limit(1);
+    if (roleError) return respond({ error: "Student access could not be verified." }, 503);
+    if (!activeStudentRoles?.length) return respond({ error: "An active student account is required to use the nursing tutor." }, 403);
+
     const body = await readJson(request, 32_000);
     const question = typeof body.question === "string"
       ? body.question.trim()
@@ -35,6 +46,14 @@ Deno.serve(async (request) => {
       return respond({
         error: "Enter a learning question between 5 and 5,000 characters.",
       }, 400);
+    }
+    const containsPersonalData =
+      /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(question) ||
+      /(\+?254|0)(7|1)[0-9]{8}/.test(question) ||
+      /(patient|client)\s+(name|number|id|record)\s*[:#]/i.test(question) ||
+      /(national id|passport|medical record number|mrn)\s*[:#]/i.test(question);
+    if (containsPersonalData) {
+      return respond({ error: "Remove patient names, contact details and identifying record numbers before asking the tutor." }, 400);
     }
     if (
       ids.length < 1 || ids.length > 5 ||
