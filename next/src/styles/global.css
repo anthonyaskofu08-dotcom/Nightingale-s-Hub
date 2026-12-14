@@ -201,7 +201,9 @@ input[type=checkbox]{width:18px!important;min-height:18px!important;accent-color
   }
 
   .profile-menu-label {
-    display: none;
+    display: inline;
+    white-space: nowrap;
+    font-size: 10px;
   }
 
   .topbar-controls select {
