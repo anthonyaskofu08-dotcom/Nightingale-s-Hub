@@ -40,7 +40,7 @@ begin
     insert into public.student_admission_numbers(user_id, admission_number)
     values (
       new.user_id,
-      'NH-IND-' || lpad(nextval('public.independent_student_admission_number_seq')::text, 8, '0')
+      'NH-IND-' || case when length(nextval('public.independent_student_admission_number_seq')::text) < 8 then lpad(currval('public.independent_student_admission_number_seq')::text, 8, '0') else currval('public.independent_student_admission_number_seq')::text end
     )
     on conflict (user_id) do nothing;
   end if;
