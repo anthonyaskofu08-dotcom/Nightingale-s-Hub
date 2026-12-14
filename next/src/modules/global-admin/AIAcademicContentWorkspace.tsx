@@ -91,7 +91,7 @@ export default function AIAcademicContentWorkspace({ onBack }: { onBack: () => v
     } finally { setSavingQuestion(false); }
   }
 
-  async function reviewQuestion(question: Question, status: 'approved' | 'published' | 'rejected') {
+  async function reviewQuestion(question: Question, status: 'published' | 'rejected' | 'retired') {
     setError(''); setMessage('');
     try {
       const result = await requireSupabase().functions.invoke('generate-academic-content', {
@@ -183,9 +183,8 @@ export default function AIAcademicContentWorkspace({ onBack }: { onBack: () => v
           {question.marking_scheme?.length > 0 && <div><b>Marking scheme</b><ul>{question.marking_scheme.map((item, index) => <li key={index}>{item.criterion} — {item.marks} marks{item.guidance ? ' (' + item.guidance + ')' : ''}</li>)}</ul></div>}
           {question.explanation && <p><b>Explanation:</b> {question.explanation}</p>}
           <div className="button-row">
-            {question.review_status !== 'approved' && question.review_status !== 'published' && <Button variant="secondary" onClick={() => void reviewQuestion(question, 'approved')}>Approve</Button>}
-            {question.review_status === 'approved' && <Button variant="primary" onClick={() => void reviewQuestion(question, 'published')}>Publish to central bank</Button>}
-            {question.review_status !== 'rejected' && <Button variant="secondary" onClick={() => void reviewQuestion(question, 'rejected')}>Reject</Button>}
+            {question.review_status !== 'published' && question.review_status !== 'rejected' && question.review_status !== 'retired' && <Button variant="primary" onClick={() => void reviewQuestion(question, 'published')}>Make available in central bank</Button>}
+            {question.review_status !== 'rejected' && question.review_status !== 'retired' && <Button variant="secondary" onClick={() => void reviewQuestion(question, 'rejected')}>Reject</Button>}
           </div>
         </Card>
       ))}
