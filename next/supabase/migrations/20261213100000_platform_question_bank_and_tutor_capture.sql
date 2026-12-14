@@ -112,14 +112,14 @@ grant select on public.student_tutor_conversations, public.student_tutor_message
 grant all on public.student_tutor_conversations, public.student_tutor_messages
   to service_role;
 
--- The previous tutor migration used a five-per-minute window table. Replace that
--- ephemeral counter so the new single-request reservation schema is unambiguous.
+-- Preserve the existing five-requests-per-minute counter schema. The earlier
+-- tutor migration already created this table; create-if-missing also supports fresh installs.
 drop function if exists public.reserve_student_tutor_request();
-drop table if exists public.student_tutor_rate_limits;
 
-create table public.student_tutor_rate_limits (
+create table if not exists public.student_tutor_rate_limits (
   user_id uuid primary key references auth.users(id) on delete cascade,
-  last_request_at timestamptz not null
+  window_started_at timestamptz not null default now(),
+  request_count integer not null default 0 check (request_count between 0 and 5)
 );
 alter table public.student_tutor_rate_limits enable row level security;
 revoke all on public.student_tutor_rate_limits from public, anon, authenticated;
@@ -132,40 +132,33 @@ security definer
 set search_path = pg_catalog, public
 as $$
 declare
-  requester uuid := auth.uid();
-  previous_request timestamptz;
+  reserved_count integer;
 begin
-  if requester is null then
+  if auth.uid() is null then
     raise exception 'authentication required';
   end if;
 
-  insert into public.student_tutor_rate_limits(user_id, last_request_at)
-  values (requester, '-infinity'::timestamptz)
-  on conflict (user_id) do nothing;
+  insert into public.student_tutor_rate_limits(user_id, window_started_at, request_count)
+  values (auth.uid(), now(), 1)
+  on conflict (user_id) do update set
+    window_started_at = case
+      when student_tutor_rate_limits.window_started_at <= now() - interval '1 minute' then now()
+      else student_tutor_rate_limits.window_started_at
+    end,
+    request_count = case
+      when student_tutor_rate_limits.window_started_at <= now() - interval '1 minute' then 1
+      else student_tutor_rate_limits.request_count + 1
+    end
+  where student_tutor_rate_limits.window_started_at <= now() - interval '1 minute'
+     or student_tutor_rate_limits.request_count < 5
+  returning request_count into reserved_count;
 
-  select last_request_at into previous_request
-  from public.student_tutor_rate_limits
-  where user_id = requester
-  for update;
-
-  if previous_request > now() - interval '60 seconds' then
-    return false;
-  end if;
-
-  update public.student_tutor_rate_limits
-  set last_request_at = now()
-  where user_id = requester;
-
-  return true;
+  return reserved_count is not null;
 end;
 $$;
 
 revoke all on function public.reserve_student_tutor_request() from public, anon;
 grant execute on function public.reserve_student_tutor_request() to authenticated;
-
--- Remove the earlier four-argument RPC. Leaving it callable would bypass
--- the active-student and privacy checks in the secured replacement below.
-drop function if exists public.record_student_tutor_exchange(uuid, text, text, uuid[]);
 
 create or replace function public.record_student_tutor_exchange(
   p_conversation_id uuid,
