@@ -100,8 +100,8 @@ alter table public.user_notifications
 alter table public.user_notifications
   add constraint user_notifications_event_type_check
   check (event_type in (
-    'assignment_published','assignment_submitted','assignment_feedback',
-    'assessment_published','assessment_submitted','assessment_results',
+    'assignment_published','assignment_updated','assignment_submitted','assignment_feedback',
+    'assessment_published','assessment_updated','assessment_submitted','assessment_results',
     'class_scheduled','class_cancelled','class_updated','institution_announcement',
     'academic_record_updated','student_record_updated','unit_enrolment_changed',
     'fee_invoice_issued','fee_payment_verified',
