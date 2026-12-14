@@ -108,14 +108,14 @@ Deno.serve(async (request) => {
       sub: userId,
       name: displayName,
       nbf: issuedAt - 5,
-      exp: issuedAt + 60 * 60,
+      exp: issuedAt + 4 * 60 * 60,
       video: {
         roomJoin: true,
         room,
         canPublish: true,
         canSubscribe: true,
         canPublishData: true,
-        roomAdmin: role === "moderator",
+        roomAdmin: role !== "student",
       },
     }, apiSecret);
 
