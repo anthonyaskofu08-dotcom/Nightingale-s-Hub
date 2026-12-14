@@ -139,3 +139,25 @@ begin
     exception when duplicate_object then null; end;
   end if;
 end $$;
+
+
+create or replace function public.get_class_session_attendance(p_session_id uuid)
+returns table(attendance_id uuid,user_id uuid,display_name text,participant_role text,joined_at timestamptz,left_at timestamptz,duration_seconds integer)
+language plpgsql stable security definer set search_path=pg_catalog,public as $$
+declare s public.institution_class_sessions%rowtype;
+begin
+  select * into s from public.institution_class_sessions where id=p_session_id;
+  if not found or not public.can_manage_class_session(s.unit_offering_id,s.institution_id) then
+    raise exception 'Authorised teaching or institution administration access required';
+  end if;
+  return query
+    select a.id,a.user_id,coalesce(nullif(trim(p.display_name),''),a.user_id::text),
+      a.participant_role,a.joined_at,a.left_at,
+      case when a.left_at is null then greatest(a.duration_seconds,extract(epoch from (now()-a.joined_at))::integer) else a.duration_seconds end
+    from public.institution_class_attendance a
+    left join public.profiles p on p.id=a.user_id
+    where a.session_id=p_session_id order by a.joined_at;
+end;
+$$;
+revoke all on function public.get_class_session_attendance(uuid) from public,anon;
+grant execute on function public.get_class_session_attendance(uuid) to authenticated;
