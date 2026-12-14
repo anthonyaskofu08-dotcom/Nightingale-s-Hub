@@ -32,22 +32,15 @@ export default function InstitutionFeesWorkspace({ institutionId, accounts, peri
     setLoading(true);setError('');
     try{
       const client=requireSupabase();
-      const [roles,invoiceRows,paymentRows,structureRows,settingRow,memberships]=await Promise.all([
-        client.from('role_assignments').select('user_id').eq('institution_id',institutionId).eq('role','institutional_student').eq('status','active'),
+      const [directory,invoiceRows,paymentRows,structureRows,settingRow]=await Promise.all([
+        client.rpc('list_institution_finance_students',{p_institution_id:institutionId}),
         client.from('institution_fee_invoices').select('id,invoice_number,student_id,description,due_date,subtotal,amount_paid,status,journal_id,created_at').eq('institution_id',institutionId).order('created_at',{ascending:false}).limit(200),
         client.from('institution_fee_payments').select('id,student_id,payment_reference,payment_method,amount,paid_at,status,receipt_number,journal_id').eq('institution_id',institutionId).order('paid_at',{ascending:false}).limit(200),
         client.from('institution_fee_structures').select('id,code,name,amount,period_id,active').eq('institution_id',institutionId).order('created_at',{ascending:false}),
         client.from('institution_finance_settings').select('receivables_account_id,tuition_income_account_id').eq('institution_id',institutionId).maybeSingle(),
-        client.from('institution_memberships').select('user_id').eq('institution_id',institutionId).eq('status','active'),
       ]);
-      for(const result of [roles,invoiceRows,paymentRows,structureRows,settingRow,memberships]) if(result.error) throw result.error;
-      const activeMemberIds=new Set((memberships.data??[]).map(row=>row.user_id));
-      const ids=[...new Set((roles.data??[]).map(row=>row.user_id).filter(id=>activeMemberIds.has(id)))];
-      const {data:profiles}=ids.length
-        ? await client.from('profiles').select('id,display_name').in('id',ids)
-        : {data:[],error:null};
-      const names=new Map((profiles??[]).map(row=>[row.id,String(row.display_name||row.id)]));
-      setStudents(ids.map(user_id=>({user_id,name:names.get(user_id)??user_id})));
+      for(const result of [directory,invoiceRows,paymentRows,structureRows,settingRow]) if(result.error) throw result.error;
+      setStudents((directory.data??[]).map(row=>({user_id:row.user_id,name:String(row.display_name||row.user_id)})));
       setInvoices((invoiceRows.data??[]) as Invoice[]);
       setPayments((paymentRows.data??[]) as Payment[]);
       setStructures((structureRows.data??[]) as FeeStructure[]);
