@@ -226,19 +226,28 @@ export async function uploadNightingaleShort(
     throw new Error('Sign in before uploading a video.');
   }
 
-  // Upload is available to every authenticated registered user.
-  // Role information is retained as metadata only.
+  // Only active student, teaching and Global Admin roles may contribute.
+  const allowedUploaderRoles = [
+    'global_admin',
+    'lecturer',
+    'tutor',
+    'institutional_student',
+    'independent_student',
+  ];
   const { data: roleRows, error: roleError } = await client
     .from('role_assignments')
     .select('role')
     .eq('user_id', auth.user.id)
-    .eq('status', 'active');
+    .eq('status', 'active')
+    .in('role', allowedUploaderRoles);
 
   if (roleError) throw roleError;
 
-  const uploaderRole =
-    (roleRows ?? []).map((row) => String(row.role)).find(Boolean) ??
-    'registered_user';
+  const activeRoles = new Set((roleRows ?? []).map((row) => String(row.role)));
+  const uploaderRole = allowedUploaderRoles.find((candidate) => activeRoles.has(candidate));
+  if (!uploaderRole) {
+    throw new Error('An active student, tutor, lecturer or Global Administrator account is required to upload a video.');
+  }
 
   const path = `${auth.user.id}/${crypto.randomUUID()}-${safeFilename(file.name)}`;
 
