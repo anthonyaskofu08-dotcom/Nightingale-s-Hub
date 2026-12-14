@@ -191,16 +191,24 @@ declare
   safe_rubric jsonb := case when jsonb_typeof(p_marking_scheme) = 'array' then p_marking_scheme else '[]'::jsonb end;
 begin
   if requester is null then raise exception 'authentication required'; end if;
+  if not exists (
+    select 1 from public.role_assignments ra
+    where ra.user_id = requester
+      and ra.role in ('independent_student', 'institutional_student')
+      and ra.status = 'active'
+  ) then
+    raise exception 'an active student account is required';
+  end if;
   if clean_question is null or length(clean_question) not between 5 and 5000 then
     raise exception 'invalid question';
   end if;
   if clean_answer is null or length(clean_answer) not between 1 and 20000 then
     raise exception 'invalid answer';
   end if;
-  if clean_question ~* '[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}'
-     or clean_question ~* '(\\+?254|0)(7|1)[0-9]{8}'
-     or clean_question ~* '(patient|client)\\s+(name|number|id|record)\\s*[:#]'
-     or clean_question ~* '(national id|passport|medical record number|mrn)\\s*[:#]' then
+  if clean_question ~* '[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}'
+     or clean_question ~* '(\+?254|0)(7|1)[0-9]{8}'
+     or clean_question ~* '(patient|client)\s+(name|number|id|record)\s*[:#]'
+     or clean_question ~* '(national id|passport|medical record number|mrn)\s*[:#]' then
     raise exception 'remove patient-identifying information before saving';
   end if;
   if coalesce(array_length(p_resource_ids, 1), 0) not between 1 and 5 then
