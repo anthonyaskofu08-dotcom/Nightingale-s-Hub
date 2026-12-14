@@ -74,7 +74,10 @@ Deno.serve(async (request) => {
         user_id: adminUserId, role: 'institution_admin', institution_id: institutionId,
         status: 'active', granted_by: actorId,
       });
-      if (profile.error || assignment.error) {
+      const membership = profile.error || assignment.error ? { error: profile.error ?? assignment.error } : await admin
+        .from('institution_memberships')
+        .insert({ user_id: adminUserId, institution_id: institutionId, status: 'active' });
+      if (profile.error || assignment.error || membership.error) {
         await admin.auth.admin.deleteUser(adminUserId);
         await admin.from('institutions').delete().eq('id', institutionId);
         return respond({ error: 'School setup could not be completed. The incomplete school and invitation were rolled back.' }, 500);
@@ -85,6 +88,7 @@ Deno.serve(async (request) => {
         metadata: { institution_name: name, administrator_email: adminEmail, administrator_user_id: adminUserId },
       });
       if (audit.error) {
+        await admin.from('institution_memberships').delete().eq('user_id', adminUserId).eq('institution_id', institutionId);
         await admin.from('role_assignments').delete().eq('user_id', adminUserId).eq('institution_id', institutionId);
         await admin.auth.admin.deleteUser(adminUserId);
         await admin.from('institutions').delete().eq('id', institutionId);
