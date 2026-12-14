@@ -61,10 +61,7 @@ create trigger assign_independent_student_admission_number
 
 -- Backfill previously completed independent registrations without changing
 -- institutional admission identifiers.
-insert into public.student_admission_numbers(user_id, admission_number)
-select eligible.user_id,
-       'NH-IND-' || lpad(nextval('public.independent_student_admission_number_seq')::text, 8, '0')
-from (
+with eligible as (
   select distinct e.user_id
   from public.student_enrolments e
   join public.role_assignments ra
@@ -74,7 +71,15 @@ from (
    and ra.institution_id is null
   where e.status = 'active'
     and e.institution_id is null
-) eligible
+),
+allocated as (
+  select user_id, nextval('public.independent_student_admission_number_seq') as sequence_value
+  from eligible
+)
+insert into public.student_admission_numbers(user_id, admission_number)
+select user_id,
+       'NH-IND-' || case when length(sequence_value::text) < 8 then lpad(sequence_value::text, 8, '0') else sequence_value::text end
+from allocated
 on conflict (user_id) do nothing;
 
 create or replace function public.get_my_student_profile()
