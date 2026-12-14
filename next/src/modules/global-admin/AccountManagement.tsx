@@ -43,6 +43,13 @@ export default function AccountManagement() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [showCreate, setShowCreate] = useState(false);
+  const [showSchoolCreate, setShowSchoolCreate] = useState(false);
+  const [schoolName, setSchoolName] = useState('');
+  const [schoolType, setSchoolType] = useState('Medical College');
+  const [schoolLocation, setSchoolLocation] = useState('');
+  const [schoolContact, setSchoolContact] = useState('');
+  const [adminName, setAdminName] = useState('');
+  const [adminEmail, setAdminEmail] = useState('');
 
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
@@ -90,6 +97,27 @@ export default function AccountManagement() {
       ].join(' ').toLowerCase().includes(term),
     );
   }, [accounts, search]);
+
+  const createSchoolAccount = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setBusy('school');
+    setError('');
+    setNotice('');
+    try {
+      const { data, error: invokeError } = await requireSupabase().functions.invoke('manage-global-institutions', {
+        body: { action: 'create_with_admin', name: schoolName, institutionType: schoolType, location: schoolLocation, officialContact: schoolContact, adminName, adminEmail },
+      });
+      if (invokeError) throw invokeError;
+      if (data?.error) throw new Error(data.error);
+      setSchoolName(''); setSchoolType('Medical College'); setSchoolLocation('');
+      setSchoolContact(''); setAdminName(''); setAdminEmail('');
+      setShowSchoolCreate(false);
+      setNotice(`School created and administrator invitation sent to ${adminEmail}.`);
+      await reload();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'School account could not be created.');
+    } finally { setBusy(''); }
+  };
 
   const createAccount = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -189,6 +217,9 @@ export default function AccountManagement() {
       <Eyebrow>GLOBAL ADMINISTRATION</Eyebrow>
       <div className="section-heading">
         <h1>Account Management</h1>
+        <Button variant="secondary" onClick={() => setShowSchoolCreate((value) => !value)}>
+          {showSchoolCreate ? 'Close school form' : 'Create school account'}
+        </Button>
         <Button onClick={() => setShowCreate((value) => !value)}>
           {showCreate ? 'Close' : 'Add account'}
         </Button>
@@ -196,6 +227,23 @@ export default function AccountManagement() {
 
       {error && <p className="identity-error" role="alert">{error}</p>}
       {notice && <p className="identity-success" role="status">{notice}</p>}
+
+      {showSchoolCreate && (
+        <Card>
+          <h2>Create school and assign administrator</h2>
+          <form onSubmit={createSchoolAccount} className="form-stack">
+            <label>School name<input value={schoolName} onChange={(event) => setSchoolName(event.target.value)} required maxLength={180} placeholder="Kings Medical College" /></label>
+            <label>Institution type<select value={schoolType} onChange={(event) => setSchoolType(event.target.value)}><option>Medical College</option><option>University</option><option>Nursing School</option><option>Training Institution</option><option>Other</option></select></label>
+            <label>Location<input value={schoolLocation} onChange={(event) => setSchoolLocation(event.target.value)} required maxLength={180} /></label>
+            <label>Official contact<input value={schoolContact} onChange={(event) => setSchoolContact(event.target.value)} required maxLength={254} placeholder="Official school email or phone" /></label>
+            <h3>School administrator</h3>
+            <label>Administrator full name<input value={adminName} onChange={(event) => setAdminName(event.target.value)} required maxLength={150} /></label>
+            <label>Administrator email<input type="email" value={adminEmail} onChange={(event) => setAdminEmail(event.target.value)} required maxLength={254} /></label>
+            <p className="muted">The administrator receives a secure email invitation to set their password. Their account is linked directly to this school.</p>
+            <div className="button-row"><Button type="submit" disabled={busy === 'school'}>{busy === 'school' ? 'Creating school…' : 'Create school and send invitation'}</Button><Button type="button" variant="quiet" onClick={() => setShowSchoolCreate(false)}>Cancel</Button></div>
+          </form>
+        </Card>
+      )}
 
       {showCreate && (
         <Card>
