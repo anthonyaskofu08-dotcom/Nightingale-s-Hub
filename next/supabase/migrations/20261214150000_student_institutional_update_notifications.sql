@@ -6,8 +6,8 @@ alter table public.user_notifications
 alter table public.user_notifications
   add constraint user_notifications_event_type_check
   check (event_type in (
-    'assignment_published','assignment_submitted','assignment_feedback',
-    'assessment_published','assessment_submitted','assessment_results',
+    'assignment_published','assignment_updated','assignment_submitted','assignment_feedback',
+    'assessment_published','assessment_updated','assessment_submitted','assessment_results',
     'class_scheduled','class_cancelled','class_updated','institution_announcement',
     'academic_record_updated','student_record_updated','unit_enrolment_changed',
     'fee_invoice_issued','fee_payment_verified'
@@ -308,3 +308,135 @@ create trigger student_fee_payment_notifications
   for each row
   execute function public.notify_student_fee_payment_verified();
 revoke all on function public.notify_student_fee_payment_verified() from public,anon,authenticated;
+
+
+create or replace function public.notify_published_assignment_update()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+begin
+  if new.status not in ('published','closed') or (
+    old.title is not distinct from new.title
+    and old.subject_name is not distinct from new.subject_name
+    and old.instructions is not distinct from new.instructions
+    and old.year_of_study is not distinct from new.year_of_study
+    and old.due_at is not distinct from new.due_at
+    and old.allow_late_submissions is not distinct from new.allow_late_submissions
+    and old.rubric is not distinct from new.rubric
+    and old.attachment_path is not distinct from new.attachment_path
+    and old.unit_offering_id is not distinct from new.unit_offering_id
+    and old.programme_id is not distinct from new.programme_id
+    and old.learning_level_id is not distinct from new.learning_level_id
+  ) then
+    return new;
+  end if;
+
+  if new.unit_offering_id is not null then
+    insert into public.user_notifications(user_id,event_key,event_type,title,body,target_screen,entity_id)
+    select se.student_id,
+      'assignment-updated:'||new.id||':'||se.student_id||':'||to_char(clock_timestamp(),'YYYYMMDDHH24MISSUS'),
+      'assignment_updated',new.title,
+      'An assignment you can access was updated. Review its latest instructions and due date.',
+      'exams',new.id
+    from public.student_unit_enrolments se
+    where se.unit_offering_id=new.unit_offering_id and se.status='enrolled'
+      and exists (
+        select 1 from public.role_assignments ra
+        join public.institution_memberships im on im.user_id=ra.user_id and im.institution_id=ra.institution_id
+        where ra.user_id=se.student_id and ra.institution_id=new.institution_id
+          and ra.role='institutional_student' and ra.status='active' and im.status='active'
+      )
+    on conflict(event_key) do nothing;
+  else
+    insert into public.user_notifications(user_id,event_key,event_type,title,body,target_screen,entity_id)
+    select e.user_id,
+      'assignment-updated:'||new.id||':'||e.user_id||':'||to_char(clock_timestamp(),'YYYYMMDDHH24MISSUS'),
+      'assignment_updated',new.title,
+      'An assignment you can access was updated. Review its latest instructions and due date.',
+      'exams',new.id
+    from public.student_enrolments e
+    where e.institution_id=new.institution_id and e.programme_id=new.programme_id
+      and e.learning_level_id=new.learning_level_id and e.status='active'
+      and (new.year_of_study is null or new.year_of_study=e.year_of_study)
+    on conflict(event_key) do nothing;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists published_assignment_update_notifications on public.assignments;
+create trigger published_assignment_update_notifications
+  after update of title,subject_name,instructions,year_of_study,due_at,allow_late_submissions,rubric,attachment_path,unit_offering_id,programme_id,learning_level_id
+  on public.assignments
+  for each row
+  execute function public.notify_published_assignment_update();
+revoke all on function public.notify_published_assignment_update() from public,anon,authenticated;
+
+create or replace function public.notify_published_assessment_update()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+begin
+  if new.status not in ('published','scheduled') or (
+    old.title is not distinct from new.title
+    and old.unit_name is not distinct from new.unit_name
+    and old.instructions is not distinct from new.instructions
+    and old.study_year is not distinct from new.study_year
+    and old.semester is not distinct from new.semester
+    and old.academic_year is not distinct from new.academic_year
+    and old.opens_at is not distinct from new.opens_at
+    and old.closes_at is not distinct from new.closes_at
+    and old.duration_minutes is not distinct from new.duration_minutes
+    and old.max_attempts is not distinct from new.max_attempts
+    and old.total_marks is not distinct from new.total_marks
+    and old.pass_marks is not distinct from new.pass_marks
+    and old.unit_offering_id is not distinct from new.unit_offering_id
+    and old.assessment_type is not distinct from new.assessment_type
+  ) then
+    return new;
+  end if;
+
+  if new.unit_offering_id is not null then
+    insert into public.user_notifications(user_id,event_key,event_type,title,body,target_screen,entity_id)
+    select se.student_id,
+      'assessment-updated:'||new.id||':'||se.student_id||':'||to_char(clock_timestamp(),'YYYYMMDDHH24MISSUS'),
+      'assessment_updated',new.title,
+      'An examination or CAT you can access was updated. Review the latest instructions and schedule.',
+      'exams',new.id
+    from public.student_unit_enrolments se
+    where se.unit_offering_id=new.unit_offering_id and se.status='enrolled'
+      and exists (
+        select 1 from public.role_assignments ra
+        join public.institution_memberships im on im.user_id=ra.user_id and im.institution_id=ra.institution_id
+        where ra.user_id=se.student_id and ra.institution_id=new.institution_id
+          and ra.role='institutional_student' and ra.status='active' and im.status='active'
+      )
+    on conflict(event_key) do nothing;
+  else
+    insert into public.user_notifications(user_id,event_key,event_type,title,body,target_screen,entity_id)
+    select e.user_id,
+      'assessment-updated:'||new.id||':'||e.user_id||':'||to_char(clock_timestamp(),'YYYYMMDDHH24MISSUS'),
+      'assessment_updated',new.title,
+      'An examination or CAT you can access was updated. Review the latest instructions and schedule.',
+      'exams',new.id
+    from public.student_enrolments e
+    where e.institution_id=new.institution_id and e.programme_id=new.programme_id
+      and e.learning_level_id=new.learning_level_id and e.status='active'
+      and (new.study_year is null or new.study_year=e.year_of_study)
+    on conflict(event_key) do nothing;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists published_assessment_update_notifications on public.assessments;
+create trigger published_assessment_update_notifications
+  after update of title,unit_name,instructions,study_year,semester,academic_year,opens_at,closes_at,duration_minutes,max_attempts,total_marks,pass_marks,unit_offering_id,assessment_type
+  on public.assessments
+  for each row
+  execute function public.notify_published_assessment_update();
+revoke all on function public.notify_published_assessment_update() from public,anon,authenticated;
