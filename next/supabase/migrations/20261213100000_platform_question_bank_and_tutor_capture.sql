@@ -1,6 +1,8 @@
 -- Central platform question bank and privacy-screened capture of AI Tutor questions.
 -- This migration is additive. Apply only after local review and approval.
 
+begin;
+
 create table if not exists public.platform_question_bank (
   id uuid primary key default gen_random_uuid(),
   prompt text not null check (length(trim(prompt)) between 10 and 5000),
