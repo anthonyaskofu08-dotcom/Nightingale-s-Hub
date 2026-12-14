@@ -114,6 +114,9 @@ create table if not exists public.student_tutor_rate_limits (
   user_id uuid primary key references auth.users(id) on delete cascade,
   last_request_at timestamptz not null
 );
+alter table public.student_tutor_rate_limits enable row level security;
+revoke all on public.student_tutor_rate_limits from public, anon, authenticated;
+grant all on public.student_tutor_rate_limits to service_role;
 
 create or replace function public.reserve_student_tutor_request()
 returns boolean
@@ -191,6 +194,12 @@ begin
   end if;
   if clean_answer is null or length(clean_answer) not between 1 and 20000 then
     raise exception 'invalid answer';
+  end if;
+  if clean_question ~* '[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}'
+     or clean_question ~* '(\\+?254|0)(7|1)[0-9]{8}'
+     or clean_question ~* '(patient|client)\\s+(name|number|id|record)\\s*[:#]'
+     or clean_question ~* '(national id|passport|medical record number|mrn)\\s*[:#]' then
+    raise exception 'remove patient-identifying information before saving';
   end if;
   if coalesce(array_length(p_resource_ids, 1), 0) not between 1 and 5 then
     raise exception 'invalid resource selection';
