@@ -246,32 +246,27 @@ Deno.serve(async (request: Request) => {
   });
 
   try {
-    const { data: resources, error: resourceError } = await supabase
-      .from("knowledge_library_resources")
-      .select("id, title, summary, content_markdown")
-      .eq("publication_status", "draft")
-      .order("created_at", { ascending: true })
-      .limit(limit);
+    let drafts: Resource[] = [];
 
     if (resourceId) {
-      // A targeted verification run must not publish or inspect unrelated drafts.
-      const targeted = await supabase
+      const { data: targeted, error: targetedError } = await supabase
         .from("knowledge_library_resources")
         .select("id, title, summary, content_markdown")
         .eq("id", resourceId)
         .eq("publication_status", "draft")
         .maybeSingle();
-      if (targeted.error) throw new Error("Could not retrieve the selected draft.");
-      const selected = targeted.data ? [targeted.data] : [];
-      // Replace the batch with the one explicitly requested by the administrator.
-      (resources as Resource[]).splice(0, (resources ?? []).length, ...selected);
+      if (targetedError) throw new Error("Could not retrieve the selected draft.");
+      if (targeted) drafts = [targeted as Resource];
+    } else {
+      const { data: resources, error: resourceError } = await supabase
+        .from("knowledge_library_resources")
+        .select("id, title, summary, content_markdown")
+        .eq("publication_status", "draft")
+        .order("created_at", { ascending: true })
+        .limit(limit);
+      if (resourceError) throw new Error("Could not retrieve resource drafts.");
+      drafts = (resources ?? []) as Resource[];
     }
-
-    if (resourceError) {
-      throw new Error("Could not retrieve resource drafts.");
-    }
-
-    const drafts = (resources ?? []) as Resource[];
 
     if (drafts.length === 0) {
       return jsonResponse(200, {
