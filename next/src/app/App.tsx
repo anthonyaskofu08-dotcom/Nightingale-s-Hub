@@ -19,7 +19,7 @@ import StudentAccountScreens from '../modules/student/StudentAccountScreens';
 import LecturerAccountScreens from '../modules/lecturer/LecturerAccountScreens';
 import ModuleWorkspace, { hasModuleWorkspace } from '../modules/shared/ModuleWorkspace';
 
-const portalForRole: Record<string, Portal> = { independent_student: 'student', institutional_student: 'student', tutor: 'lecturer', lecturer: 'lecturer', institution_admin: 'admin', institution_finance: 'finance', global_admin: 'global_admin' };
+const portalForRole: Record<string, Portal> = { independent_lecturer: 'lecturer', independent_student: 'student', institutional_student: 'student', tutor: 'lecturer', lecturer: 'lecturer', institution_admin: 'admin', institution_finance: 'finance', global_admin: 'global_admin' };
 const pathwayForRole: Record<string, StudentPathway> = { independent_student: 'independent', institutional_student: 'institutional' };
 
 export default function App() {
@@ -46,7 +46,10 @@ export default function App() {
     let active = true;
     setRoleReady(false);
     const resolveAccess = async () => {
-      if (session.user.user_metadata?.registration_path === 'independent_student') {
+      if (session.user.user_metadata?.registration_path === 'independent_lecturer') {
+        const { error: completionError } = await requireSupabase().rpc('complete_independent_lecturer_registration');
+        if (completionError) throw completionError;
+      } else if (session.user.user_metadata?.registration_path === 'independent_student') {
         await requireSupabase().functions.invoke('complete-independent-registration', { body: {} });
       } else if (session.user.user_metadata?.registration_path === 'institution_applicant') {
         await requireSupabase().functions.invoke('submit-institution-registration', { body: {} });
