@@ -56,7 +56,7 @@ begin
   if not public.has_institution_finance_permission(p_institution_id,'reconcile') then raise exception 'Finance reconciliation permission required'; end if;
   if p_opening_balance is null or p_closing_balance is null or p_opening_balance<>round(p_opening_balance,2) or p_closing_balance<>round(p_closing_balance,2) then raise exception 'Enter valid statement balances'; end if;
   if not exists(select 1 from public.institution_finance_accounts where id=p_account_id and institution_id=p_institution_id and account_type='asset' and cash_equivalent and active) then raise exception 'Choose an active cash or bank account'; end if;
-  if not exists(select 1 from public.institution_finance_periods where id=p_period_id and institution_id=p_institution_id) then raise exception 'Financial period not found'; end if;
+  if not exists(select 1 from public.institution_finance_periods where id=p_period_id and institution_id=p_institution_id and p_statement_date between starts_on and ends_on) then raise exception 'Statement date must fall within the selected financial period'; end if;
   insert into public.institution_finance_bank_statements(institution_id,account_id,period_id,statement_date,opening_balance,closing_balance,created_by)
     values(p_institution_id,p_account_id,p_period_id,p_statement_date,p_opening_balance,p_closing_balance,auth.uid())
     returning id into result_id;
@@ -75,8 +75,9 @@ begin
   if not found or s.status<>'draft' or not public.has_institution_finance_permission(s.institution_id,'reconcile') then raise exception 'Draft bank statement and reconciliation permission required'; end if;
   if p_amount is null or p_amount=0 or p_amount<>round(p_amount,2) then raise exception 'Statement line amount must be non-zero and to two decimal places'; end if;
   if p_transaction_date>s.statement_date then raise exception 'Statement line date cannot be after the statement date'; end if;
+  if p_transaction_date < (select starts_on from public.institution_finance_periods where id=s.period_id and institution_id=s.institution_id) then raise exception 'Statement line date cannot be before the financial period'; end if;
   insert into public.institution_finance_bank_statement_lines(institution_id,statement_id,transaction_date,reference,description,amount,created_by)
-    values(s.institution_id,s.id,left(coalesce(p_reference,''),120),left(trim(p_description),500),p_amount,auth.uid())
+    values(s.institution_id,s.id,p_transaction_date,left(coalesce(p_reference,''),120),left(trim(p_description),500),p_amount,auth.uid())
     returning id into result_id;
   return result_id;
 end;
@@ -150,8 +151,9 @@ begin
   if not public.has_institution_finance_permission(p_institution_id,'view') then raise exception 'Institution finance view permission required'; end if;
   return query
     select a.id,a.code,a.name,a.account_type,
-      coalesce(sum(l.debit),0)::numeric,coalesce(sum(l.credit),0)::numeric,
-      coalesce(sum(l.debit-l.credit),0)::numeric
+      coalesce(sum(case when j.id is not null then l.debit else 0 end),0)::numeric,
+      coalesce(sum(case when j.id is not null then l.credit else 0 end),0)::numeric,
+      coalesce(sum(case when j.id is not null then l.debit-l.credit else 0 end),0)::numeric
     from public.institution_finance_accounts a
     left join public.institution_finance_journal_lines l on l.account_id=a.id and l.institution_id=a.institution_id
     left join public.institution_finance_journals j on j.id=l.journal_id and j.status='posted' and j.period_id=p_period_id
@@ -193,3 +195,8 @@ drop trigger if exists fee_payment_audit on public.institution_fee_payments;
 create trigger fee_payment_audit after insert or update or delete on public.institution_fee_payments for each row execute function public.audit_institution_finance_change();
 drop trigger if exists fee_payment_allocation_audit on public.institution_fee_payment_allocations;
 create trigger fee_payment_allocation_audit after insert or update or delete on public.institution_fee_payment_allocations for each row execute function public.audit_institution_finance_change();
+
+drop trigger if exists bank_statement_audit on public.institution_finance_bank_statements;
+create trigger bank_statement_audit after insert or update or delete on public.institution_finance_bank_statements for each row execute function public.audit_institution_finance_change();
+drop trigger if exists bank_statement_line_audit on public.institution_finance_bank_statement_lines;
+create trigger bank_statement_line_audit after insert or update or delete on public.institution_finance_bank_statement_lines for each row execute function public.audit_institution_finance_change();
