@@ -52,6 +52,7 @@ export default function StudentAccountScreens({
   const [featuredTopic, setFeaturedTopic] = useState<ApprovedLearningResource | null>(null);
   const [studentProfile, setStudentProfile] = useState<StudentProfileSummary | null>(null);
   const [loadingProfile, setLoadingProfile] = useState(false);
+  const [progressSummary, setProgressSummary] = useState<{ releasedResults: number; averageScore: number | null }>({ releasedResults: 0, averageScore: null });
 
   useEffect(() => {
     setProfileName(displayName);
@@ -81,7 +82,11 @@ export default function StudentAccountScreens({
       listMyLearningActivity(),
       listApprovedLearningResources(),
       listNightingaleShorts('student'),
-    ]).then(async ([eventsResult, resourcesResult, shortsResult]) => {
+      requireSupabase().rpc('get_my_assessment_results', { p_assessment_id: null }).then(({ data, error: resultError }) => {
+        if (resultError) throw resultError;
+        return (data ?? []) as { published_at: string | null; score: number | null; total_marks: number }[];
+      }),
+    ]).then(async ([eventsResult, resourcesResult, shortsResult, resultsResult]) => {
       if (!active) return;
       if (eventsResult.status === 'fulfilled') setActivity(eventsResult.value);
       else setActivity([]);
@@ -90,6 +95,14 @@ export default function StudentAccountScreens({
         ? resources[Math.floor(Math.random() * resources.length)]
         : null;
       setFeaturedTopic(topic);
+      const results = resultsResult.status === 'fulfilled'
+        ? resultsResult.value.filter((row) => row.published_at && row.score !== null && Number(row.total_marks) > 0)
+        : [];
+      const percentages = results.map((row) => Number(row.score) / Number(row.total_marks) * 100);
+      setProgressSummary({
+        releasedResults: results.length,
+        averageScore: percentages.length ? percentages.reduce((sum, value) => sum + value, 0) / percentages.length : null,
+      });
       const shorts = shortsResult.status === 'fulfilled' ? shortsResult.value : [];
       const featured = shorts
         .filter((item) => item.moderationStatus === 'approved' && item.publishedAt && !item.removedAt)
@@ -103,7 +116,7 @@ export default function StudentAccountScreens({
           if (active) setFeaturedShortUrl('');
         }
       }
-      if (active && (eventsResult.status === 'rejected' || resourcesResult.status === 'rejected' || shortsResult.status === 'rejected')) {
+      if (active && (eventsResult.status === 'rejected' || resourcesResult.status === 'rejected' || shortsResult.status === 'rejected' || resultsResult.status === 'rejected')) {
         setError('Some overview information could not be refreshed. Other available learning information is still shown.');
       }
     }).finally(() => {
@@ -260,6 +273,16 @@ export default function StudentAccountScreens({
                   : 'Your account is set up for institutional learning.'}
               </p>
             </div>
+          </Card>
+
+          <Card>
+            <h2>Learning progress</h2>
+            {overviewLoading ? <p role="status">Loading released assessment progress…</p> : (
+              <div className="stats">
+                <div className="stat"><small>Released results</small><strong>{progressSummary.releasedResults}</strong></div>
+                <div className="stat"><small>Average released score</small><strong>{progressSummary.averageScore === null ? '—' : `${progressSummary.averageScore.toFixed(1)}%`}</strong></div>
+              </div>
+            )}
           </Card>
 
           <Card>
