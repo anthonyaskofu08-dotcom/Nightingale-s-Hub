@@ -41,7 +41,7 @@ export default function InstitutionFeesWorkspace({ institutionId, accounts, peri
       for(const result of [roles,invoiceRows,paymentRows,structureRows,settingRow,memberships]) if(result.error) throw result.error;
       const activeMemberIds=new Set((memberships.data??[]).map(row=>row.user_id));
       const ids=[...new Set((roles.data??[]).map(row=>row.user_id).filter(id=>activeMemberIds.has(id)))];
-      const {data:profiles,error:profileError}=ids.length
+      const {data:profiles}=ids.length
         ? await client.from('profiles').select('id,display_name').in('id',ids)
         : {data:[],error:null};
       const names=new Map((profiles??[]).map(row=>[row.id,String(row.display_name||row.id)]));
