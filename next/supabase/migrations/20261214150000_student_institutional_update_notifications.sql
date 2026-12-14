@@ -317,7 +317,7 @@ security definer
 set search_path = pg_catalog, public
 as $$
 begin
-  if new.status not in ('published','closed') or (
+  if new.status not in ('published','closed') or old.status not in ('published','closed') or (
     old.title is not distinct from new.title
     and old.subject_name is not distinct from new.subject_name
     and old.instructions is not distinct from new.instructions
@@ -329,6 +329,7 @@ begin
     and old.unit_offering_id is not distinct from new.unit_offering_id
     and old.programme_id is not distinct from new.programme_id
     and old.learning_level_id is not distinct from new.learning_level_id
+    and old.status is not distinct from new.status
   ) then
     return new;
   end if;
@@ -368,7 +369,7 @@ $$;
 
 drop trigger if exists published_assignment_update_notifications on public.assignments;
 create trigger published_assignment_update_notifications
-  after update of title,subject_name,instructions,year_of_study,due_at,allow_late_submissions,rubric,attachment_path,unit_offering_id,programme_id,learning_level_id
+  after update of status,title,subject_name,instructions,year_of_study,due_at,allow_late_submissions,rubric,attachment_path,unit_offering_id,programme_id,learning_level_id
   on public.assignments
   for each row
   execute function public.notify_published_assignment_update();
@@ -381,7 +382,7 @@ security definer
 set search_path = pg_catalog, public
 as $$
 begin
-  if new.status not in ('published','scheduled') or (
+  if new.status not in ('published','scheduled','closed','suspended') or old.status not in ('published','scheduled','closed','suspended') or (
     old.title is not distinct from new.title
     and old.unit_name is not distinct from new.unit_name
     and old.instructions is not distinct from new.instructions
@@ -396,6 +397,7 @@ begin
     and old.pass_marks is not distinct from new.pass_marks
     and old.unit_offering_id is not distinct from new.unit_offering_id
     and old.assessment_type is not distinct from new.assessment_type
+    and old.status is not distinct from new.status
   ) then
     return new;
   end if;
@@ -405,7 +407,7 @@ begin
     select se.student_id,
       'assessment-updated:'||new.id||':'||se.student_id||':'||to_char(clock_timestamp(),'YYYYMMDDHH24MISSUS'),
       'assessment_updated',new.title,
-      'An examination or CAT you can access was updated. Review the latest instructions and schedule.',
+      'An examination or CAT you can access was updated. Review its latest status, instructions and schedule.',
       'exams',new.id
     from public.student_unit_enrolments se
     where se.unit_offering_id=new.unit_offering_id and se.status='enrolled'
@@ -435,7 +437,7 @@ $$;
 
 drop trigger if exists published_assessment_update_notifications on public.assessments;
 create trigger published_assessment_update_notifications
-  after update of title,unit_name,instructions,study_year,semester,academic_year,opens_at,closes_at,duration_minutes,max_attempts,total_marks,pass_marks,unit_offering_id,assessment_type
+  after update of status,title,unit_name,instructions,study_year,semester,academic_year,opens_at,closes_at,duration_minutes,max_attempts,total_marks,pass_marks,unit_offering_id,assessment_type
   on public.assessments
   for each row
   execute function public.notify_published_assessment_update();
