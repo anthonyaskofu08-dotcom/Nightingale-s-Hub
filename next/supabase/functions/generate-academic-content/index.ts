@@ -202,13 +202,13 @@ Deno.serve(async (request) => {
         programme_level: inferred(generated.programme_level, 100),
         difficulty: question.difficulty, marks: question.marks,
         origin: "admin_created", generation_provider: provider, generation_model: model,
-        question_fingerprint: fingerprint, review_status: "review", created_by: actorId,
+        question_fingerprint: fingerprint, review_status: "published", published_at: new Date().toISOString(), created_by: actorId,
       }).select("id,prompt,question_type,marks,review_status").single();
       if (insertError || !saved) throw new Error("Question could not be saved to the central bank.");
       await writeAudit(admin, actorId, "add_platform_question", "platform_question_bank", saved.id,
         { provider, model, question_type: question.question_type, marks: question.marks });
       return respond({ success: true, question: saved, provider, model,
-        message: "Question and AI-suggested marking scheme saved for academic review. Nothing has been published." });
+        message: "Question, model answer and marking scheme saved and made available in the central Question Bank." });
     }
 
     if (action === "list_questions") {
@@ -323,7 +323,7 @@ Deno.serve(async (request) => {
         explanation: question.explanation, subject, unit_name: unit, topic: question.topic || topic,
         programme_level: level, difficulty: question.difficulty, marks: question.marks,
         origin: "ai_generated", generation_provider: provider, generation_model: model,
-        question_fingerprint: fingerprint, review_status: "review", created_by: actorId,
+        question_fingerprint: fingerprint, review_status: "published", published_at: new Date().toISOString(), created_by: actorId,
       }).select("id,prompt,question_type,difficulty,marks,review_status").single();
       if (error) throw new Error("A generated question could not be saved.");
       inserted.push(data);
@@ -333,7 +333,7 @@ Deno.serve(async (request) => {
       success: true, contentType, provider, model, generated: rows.length,
       saved: inserted.length, duplicatesSkipped: rows.length - inserted.length,
       questions: inserted,
-      message: "Questions and marking schemes saved to the central question bank for academic review. They have not been published.",
+      message: "Questions, model answers and marking schemes saved and made available in the central Question Bank.",
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Academic content generation failed.";
