@@ -69,13 +69,22 @@ Deno.serve(async (request: Request) => {
 
       const { data: buckets, error: bucketListError } = await admin.storage.listBuckets();
       if (bucketListError) throw new Error("Secure upload storage is unavailable.");
-      if (!(buckets ?? []).some((bucket) => bucket.name === BUCKET)) {
+      const existingBucket = (buckets ?? []).find((bucket) => bucket.name === BUCKET);
+      if (!existingBucket) {
         const { error: createBucketError } = await admin.storage.createBucket(BUCKET, {
           public: false,
           fileSizeLimit: "25MiB",
           allowedMimeTypes: Object.values(TYPES),
         });
         if (createBucketError) throw new Error("Secure upload storage could not be prepared.");
+      } else {
+        // Never trust an existing bucket's previous visibility or upload limits.
+        const { error: updateBucketError } = await admin.storage.updateBucket(BUCKET, {
+          public: false,
+          fileSizeLimit: "25MiB",
+          allowedMimeTypes: Object.values(TYPES),
+        });
+        if (updateBucketError) throw new Error("The unit-notes bucket must be private and restricted to supported document types.");
       }
 
       const path = "global-admin/" + actorId + "/" + crypto.randomUUID() + "." + ext;
