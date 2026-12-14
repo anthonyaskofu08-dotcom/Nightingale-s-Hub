@@ -219,6 +219,42 @@ function StudentModule({ screen }: { screen: ScreenId }) {
   );
 }
 
+function StudentLibraryHub() {
+  const [section, setSection] = useState<'resources' | 'publications' | 'cases' | 'saved'>('resources');
+  return (
+    <div className="module-workspace">
+      <Eyebrow>SHARED ACADEMIC LIBRARY</Eyebrow>
+      <h1>Library</h1>
+      <p className="muted">Learning resources, books, publications, research and clinical case studies available to your academic pathway.</p>
+      <div className="button-row" aria-label="Library sections">
+        <Button variant={section === 'resources' ? 'primary' : 'secondary'} onClick={() => setSection('resources')}>Learning resources</Button>
+        <Button variant={section === 'publications' ? 'primary' : 'secondary'} onClick={() => setSection('publications')}>Books and publications</Button>
+        <Button variant={section === 'cases' ? 'primary' : 'secondary'} onClick={() => setSection('cases')}>Clinical case studies</Button>
+        <Button variant={section === 'saved' ? 'primary' : 'secondary'} onClick={() => setSection('saved')}>Saved resources</Button>
+      </div>
+      {section === 'resources' && <StudentLibraryWorkspace screen="catalogue" />}
+      {section === 'publications' && <PublicationsWorkspace canManage={false} />}
+      {section === 'cases' && <ClinicalCaseWorkspace canManage={false} />}
+      {section === 'saved' && <StudentLibraryWorkspace screen="saved" />}
+    </div>
+  );
+}
+
+function StudentExaminationHub() {
+  const [section, setSection] = useState<'assessments' | 'assignments'>('assessments');
+  return (
+    <div className="module-workspace">
+      <Eyebrow>ASSESSMENTS AND COURSEWORK</Eyebrow>
+      <h1>Examination Centre</h1>
+      <div className="button-row" aria-label="Examination centre sections">
+        <Button variant={section === 'assessments' ? 'primary' : 'secondary'} onClick={() => setSection('assessments')}>Examinations and CATs</Button>
+        <Button variant={section === 'assignments' ? 'primary' : 'secondary'} onClick={() => setSection('assignments')}>Assignments</Button>
+      </div>
+      {section === 'assessments' ? <ExaminationWorkspace role="student" /> : <AssignmentWorkspace role="student" />}
+    </div>
+  );
+}
+
 function KnowledgeEngineWorkspace({
   onNavigate,
 }: {
@@ -497,6 +533,10 @@ export default function ModuleWorkspace({
     return <InstitutionFinanceWorkspace role={portal} />;
   }
 
+  if (screen === 'exams' && portal === 'student') {
+    return <StudentExaminationHub />;
+  }
+
   if (screen === 'exams' || screen === 'assessment-prep') {
     return <ExaminationWorkspace role={portal === 'lecturer' || screen === 'assessment-prep' ? 'lecturer' : 'student'} />;
   }
@@ -519,6 +559,10 @@ export default function ModuleWorkspace({
 
   if (screen === 'assignment-support') {
     return <AssignmentWorkspace role="lecturer" />;
+  }
+
+  if (screen === 'catalogue' && portal === 'student') {
+    return <StudentLibraryHub />;
   }
 
   if (screen === 'catalogue' || screen === 'saved') {
