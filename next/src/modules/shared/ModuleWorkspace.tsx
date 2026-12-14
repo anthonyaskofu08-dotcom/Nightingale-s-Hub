@@ -15,7 +15,7 @@ import PublicationsWorkspace from './PublicationsWorkspace';
 import TimetableWorkspace from './TimetableWorkspace';
 import AnnouncementsWorkspace from './AnnouncementsWorkspace';
 import InstitutionFinanceWorkspace from './InstitutionFinanceWorkspace';
-import StudentFeeStatementWorkspace from '../student/StudentFeeStatementWorkspace';
+import StudentSubscriptionWorkspace from '../student/StudentSubscriptionWorkspace';
 import type { Portal, ScreenId } from '../../data/models';
 import { Button, Card, EmptyState, Eyebrow } from '../../components/ui/Primitives';
 import '../../styles/module-workspace.css';
@@ -191,7 +191,6 @@ function StudentModule({ screen }: { screen: ScreenId }) {
         </Card>
       )}
 
-      {screen === 'subscription' && <StudentFeeStatementWorkspace />}
 
       <div className="section-heading">
         <div>
@@ -543,6 +542,10 @@ export default function ModuleWorkspace({
   }
   if (screen === 'finance') {
     return <InstitutionFinanceWorkspace role={portal} />;
+  }
+
+  if (screen === 'subscription' && portal === 'student') {
+    return <StudentSubscriptionWorkspace />;
   }
 
   if (screen === 'exams' && portal === 'student') {
