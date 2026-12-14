@@ -157,7 +157,16 @@ create or replace function public.record_student_tutor_exchange(
   p_conversation_id uuid,
   p_question text,
   p_answer text,
-  p_resource_ids uuid[]
+  p_resource_ids uuid[],
+  p_question_type text default 'short_answer',
+  p_subject text default null,
+  p_unit_name text default null,
+  p_topic text default null,
+  p_difficulty text default 'moderate',
+  p_marks numeric default 5,
+  p_model_answer text default null,
+  p_marking_scheme jsonb default '[]'::jsonb,
+  p_explanation text default null
 )
 returns uuid
 language plpgsql
@@ -171,6 +180,10 @@ declare
   clean_question text := trim(p_question);
   clean_answer text := trim(p_answer);
   conversation_title text;
+  safe_type text := case when p_question_type in ('multiple_choice','multiple_select','true_false','short_answer','structured','essay','clinical_scenario') then p_question_type else 'short_answer' end;
+  safe_difficulty text := case when p_difficulty in ('introductory','moderate','advanced') then p_difficulty else 'moderate' end;
+  safe_marks numeric := case when p_marks > 0 and p_marks <= 100 then p_marks else 5 end;
+  safe_rubric jsonb := case when jsonb_typeof(p_marking_scheme) = 'array' then p_marking_scheme else '[]'::jsonb end;
 begin
   if requester is null then raise exception 'authentication required'; end if;
   if clean_question is null or length(clean_question) not between 5 and 5000 then
@@ -221,10 +234,9 @@ begin
     ), '[]'::jsonb)
   );
 
-  -- The question is available in the central bank immediately. The tutor answer
-  -- is retained as its model answer; the content-generation service can enrich
-  -- the assessment rubric without introducing an administrator approval gate.
-  if length(clean_question) >= 10
+  -- The question is available in the central bank immediately with its AI-generated
+  -- model answer and marking scheme. No administrator approval is required.
+  if length(clean_question) >= 10 and jsonb_array_length(safe_rubric) > 0
      and clean_question ~* '[?]|^(what|why|how|when|where|which|who|explain|describe|define|compare|discuss|outline|list)\b'
      and clean_question !~* '[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}'
      and clean_question !~* '(\+?254|0)(7|1)[0-9]{8}'
@@ -233,11 +245,15 @@ begin
   then
     insert into public.platform_question_bank(
       prompt, question_type, model_answer, marking_scheme, explanation,
+      subject, unit_name, topic, difficulty, marks,
       origin, source_owner_id, source_message_id, question_fingerprint,
       review_status, published_at
     ) values (
-      clean_question, 'short_answer', clean_answer, '[]'::jsonb,
-      'Captured from a learner tutor question; answer is grounded in the selected published learning resources.',
+      clean_question, safe_type,
+      coalesce(nullif(trim(p_model_answer), ''), clean_answer),
+      safe_rubric, nullif(trim(p_explanation), ''),
+      nullif(trim(p_subject), ''), nullif(trim(p_unit_name), ''), nullif(trim(p_topic), ''),
+      safe_difficulty, safe_marks,
       'student_tutor', requester, question_message,
       md5(lower(regexp_replace(clean_question, '\s+', ' ', 'g'))),
       'published', now()
@@ -249,9 +265,9 @@ begin
 end;
 $$;
 
-revoke all on function public.record_student_tutor_exchange(uuid, text, text, uuid[])
+revoke all on function public.record_student_tutor_exchange(uuid, text, text, uuid[], text, text, text, text, text, numeric, text, jsonb, text)
   from public, anon;
-grant execute on function public.record_student_tutor_exchange(uuid, text, text, uuid[])
+grant execute on function public.record_student_tutor_exchange(uuid, text, text, uuid[], text, text, text, text, text, numeric, text, jsonb, text)
   to authenticated;
 
 commit;
