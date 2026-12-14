@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Room, RoomEvent, Track, type RemoteParticipant, type RemoteTrack, type TrackPublication } from 'livekit-client';
+import type { RealtimeChannel } from '@supabase/supabase-js';
 import { requireSupabase } from '../../services/supabase/client';
 import '../../styles/live-classroom.css';
 import { Button, Card } from '../../components/ui/Primitives';
@@ -71,7 +72,7 @@ export default function LiveClassroom({ sessionId, title, onClose }: { sessionId
 
   useEffect(() => {
     let active = true;
-    let channel: ReturnType<ReturnType<typeof requireSupabase>['channel']> | null = null;
+    let channel: RealtimeChannel | null = null;
     async function join() {
       setConnecting(true);
       setError('');
@@ -188,7 +189,7 @@ export default function LiveClassroom({ sessionId, title, onClose }: { sessionId
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Screen sharing could not be started.'); }
   }
 
-  async function sendMessage(event: React.FormEvent<HTMLFormElement>) {
+  async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const body = message.trim();
     if (!body || !userId || sending) return;
