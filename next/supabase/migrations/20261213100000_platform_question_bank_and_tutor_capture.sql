@@ -264,7 +264,8 @@ begin
 
   -- The question is available in the central bank immediately with its AI-generated
   -- model answer and marking scheme. No administrator approval is required.
-  if length(clean_question) >= 10 and jsonb_array_length(safe_rubric) > 0    insert into public.platform_question_bank(
+  if length(clean_question) >= 10 and jsonb_array_length(safe_rubric) > 0 then
+    insert into public.platform_question_bank(
       prompt, question_type, model_answer, marking_scheme, explanation,
       subject, unit_name, topic, difficulty, marks,
       origin, source_owner_id, source_message_id, question_fingerprint,
