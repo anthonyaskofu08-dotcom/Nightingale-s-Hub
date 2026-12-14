@@ -224,7 +224,6 @@ function StudentLibraryHub() {
   return (
     <div className="module-workspace">
       <Eyebrow>SHARED ACADEMIC LIBRARY</Eyebrow>
-      <h1>Library</h1>
       <p className="muted">Learning resources, books, publications, research and clinical case studies available to your academic pathway.</p>
       <div className="button-row" aria-label="Library sections">
         <Button variant={section === 'resources' ? 'primary' : 'secondary'} onClick={() => setSection('resources')}>Learning resources</Button>
@@ -245,7 +244,6 @@ function StudentResearchHub() {
   return (
     <div className="module-workspace">
       <Eyebrow>ASSIGNMENT RESEARCH</Eyebrow>
-      <h1>Assignment Research</h1>
       <div className="button-row" aria-label="Assignment research sections">
         <Button variant={section === 'writing' ? 'primary' : 'secondary'} onClick={() => setSection('writing')}>Research and writing</Button>
         <Button variant={section === 'ai' ? 'primary' : 'secondary'} onClick={() => setSection('ai')}>AI nursing research support</Button>
@@ -260,7 +258,6 @@ function StudentExaminationHub() {
   return (
     <div className="module-workspace">
       <Eyebrow>ASSESSMENTS AND COURSEWORK</Eyebrow>
-      <h1>Examination Centre</h1>
       <div className="button-row" aria-label="Examination centre sections">
         <Button variant={section === 'assessments' ? 'primary' : 'secondary'} onClick={() => setSection('assessments')}>Examinations and CATs</Button>
         <Button variant={section === 'assignments' ? 'primary' : 'secondary'} onClick={() => setSection('assignments')}>Assignments</Button>
