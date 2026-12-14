@@ -240,6 +240,21 @@ function StudentLibraryHub() {
   );
 }
 
+function StudentResearchHub() {
+  const [section, setSection] = useState<'writing' | 'ai'>('writing');
+  return (
+    <div className="module-workspace">
+      <Eyebrow>ASSIGNMENT RESEARCH</Eyebrow>
+      <h1>Assignment Research</h1>
+      <div className="button-row" aria-label="Assignment research sections">
+        <Button variant={section === 'writing' ? 'primary' : 'secondary'} onClick={() => setSection('writing')}>Research and writing</Button>
+        <Button variant={section === 'ai' ? 'primary' : 'secondary'} onClick={() => setSection('ai')}>AI nursing research support</Button>
+      </div>
+      {section === 'writing' ? <StudentResearchWorkspace /> : <StudentTutorWorkspace />}
+    </div>
+  );
+}
+
 function StudentExaminationHub() {
   const [section, setSection] = useState<'assessments' | 'assignments'>('assessments');
   return (
@@ -547,6 +562,10 @@ export default function ModuleWorkspace({
 
   if (screen === 'shorts-admin') {
     return <ShortsWorkspace role="global_admin" />;
+  }
+
+  if (screen === 'research' && portal === 'student') {
+    return <StudentResearchHub />;
   }
 
   if (screen === 'research') {
