@@ -376,3 +376,24 @@ end;
 $$;
 revoke all on function public.get_institution_fee_dashboard(uuid,uuid) from public,anon;
 grant execute on function public.get_institution_fee_dashboard(uuid,uuid) to authenticated;
+
+
+create or replace function public.list_institution_finance_students(p_institution_id uuid)
+returns table(user_id uuid,display_name text)
+language plpgsql stable security definer set search_path=pg_catalog,public as $$
+begin
+  if not (public.has_institution_finance_permission(p_institution_id,'view')
+      or public.has_institution_finance_permission(p_institution_id,'record')) then
+    raise exception 'Institution finance student directory access required';
+  end if;
+  return query
+    select r.user_id,coalesce(nullif(trim(p.display_name),''),r.user_id::text)
+    from public.role_assignments r
+    join public.institution_memberships m on m.user_id=r.user_id and m.institution_id=r.institution_id and m.status='active'
+    left join public.profiles p on p.id=r.user_id
+    where r.institution_id=p_institution_id and r.role='institutional_student' and r.status='active'
+    order by coalesce(nullif(trim(p.display_name),''),r.user_id::text);
+end;
+$$;
+revoke all on function public.list_institution_finance_students(uuid) from public,anon;
+grant execute on function public.list_institution_finance_students(uuid) to authenticated;
