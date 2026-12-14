@@ -7,6 +7,7 @@ import {
   listKnowledgeResources,
   updateKnowledgeResource,
   withdrawKnowledgeResource,
+  publishKnowledgeResource,
 } from '../../services/supabase/knowledgeLibrary';
 import type {
   KnowledgeResource,
@@ -97,6 +98,25 @@ export default function KnowledgeLibraryAdmin({ onBack }: { onBack: () => void }
       await reload();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not save resource.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function publish(resource: KnowledgeResource) {
+    const confirmed = window.confirm(
+      `Publish "${resource.title}" after automated privacy and quality checks? For uploaded material, confirm that Nightingale has permission to distribute it.`,
+    );
+    if (!confirmed) return;
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      await publishKnowledgeResource(resource.id, true);
+      setMessage('Resource passed publication checks and is now published.');
+      await reload();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not publish resource.');
     } finally {
       setBusy(false);
     }
@@ -245,6 +265,8 @@ export default function KnowledgeLibraryAdmin({ onBack }: { onBack: () => void }
                 <p><b>Checks:</b> Privacy {resource.privacy_check_status} · Source {resource.source_check_status} · Quality {resource.quality_check_status}</p>
                 {resource.publication_block_reason && <p className="muted">{resource.publication_block_reason}</p>}
                 <div className="button-row">
+                  {resource.publication_status !== 'published' &&
+                    <Button variant="primary" onClick={() => void publish(resource)} disabled={busy}>Verify and publish</Button>}
                   <Button variant="primary" onClick={() => beginEdit(resource)} disabled={busy}>Edit</Button>
                   {resource.publication_status !== 'withdrawn' &&
                     <Button variant="secondary" onClick={() => void withdraw(resource)} disabled={busy}>Withdraw</Button>}
