@@ -24,14 +24,6 @@ function classify(path: string, defaultSubject: string, defaultUnit: string): Cl
   return { subject: defaultSubject, unit: defaultUnit };
 }
 
-function base64(bytes: Uint8Array) {
-  let binary = '';
-  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
-  }
-  return btoa(binary);
-}
-
 function friendlyError(error: unknown) {
   return error instanceof Error ? error.message : 'The upload could not be completed.';
 }
