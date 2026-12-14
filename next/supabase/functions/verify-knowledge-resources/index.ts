@@ -17,6 +17,7 @@ type Resource = {
   title: string;
   summary: string;
   content_markdown: string;
+  resource_type: string;
 };
 
 type Provenance = {
@@ -63,11 +64,14 @@ function hasMinimumStructure(resource: Resource): boolean {
 
   const headings = content.match(/^#{1,3}\s+.+$/gm) ?? [];
   const words = content.split(/\s+/).filter(Boolean);
+  // Imported unit notes preserve the source document's structure and may
+  // legitimately have fewer Markdown headings than generated resources.
+  const minimumHeadings = resource.resource_type === "nursing_notes" ? 1 : 3;
 
   return (
     resource.title.trim().length >= 8 &&
     resource.summary.trim().length >= 30 &&
-    headings.length >= 3 &&
+    headings.length >= minimumHeadings &&
     words.length >= 250 &&
     words.length <= 6000
   );
@@ -251,7 +255,7 @@ Deno.serve(async (request: Request) => {
     if (resourceId) {
       const { data: targeted, error: targetedError } = await supabase
         .from("knowledge_library_resources")
-        .select("id, title, summary, content_markdown")
+        .select("id, title, summary, content_markdown, resource_type")
         .eq("id", resourceId)
         .eq("publication_status", "draft")
         .maybeSingle();
@@ -260,7 +264,7 @@ Deno.serve(async (request: Request) => {
     } else {
       const { data: resources, error: resourceError } = await supabase
         .from("knowledge_library_resources")
-        .select("id, title, summary, content_markdown")
+        .select("id, title, summary, content_markdown, resource_type")
         .eq("publication_status", "draft")
         .order("created_at", { ascending: true })
         .limit(limit);
