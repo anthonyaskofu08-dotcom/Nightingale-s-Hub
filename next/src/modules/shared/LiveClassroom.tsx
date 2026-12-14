@@ -29,29 +29,27 @@ export default function LiveClassroom({ sessionId, title, onClose }: { sessionId
 
   const addTrackElement = useCallback((track: RemoteTrack | Track, participantName: string) => {
     if (!videoGridRef.current || !audioRef.current) return;
-    const elements = track.attach();
-    for (const element of elements) {
-      if (track.kind === Track.Kind.Audio) {
-        element.autoplay = true;
-        audioRef.current.appendChild(element);
-        continue;
-      }
-      const tile = document.createElement('div');
-      tile.className = 'live-classroom-video-tile';
-      tile.dataset.participant = participantName;
-      const video = element as HTMLVideoElement;
-      video.autoplay = true;
-      video.playsInline = true;
-      video.style.width = '100%';
-      video.style.height = '100%';
-      video.style.objectFit = 'cover';
-      tile.appendChild(video);
-      const label = document.createElement('span');
-      label.className = 'live-classroom-video-label';
-      label.textContent = participantName;
-      tile.appendChild(label);
-      videoGridRef.current.appendChild(tile);
+    const element = track.attach();
+    if (track.kind === Track.Kind.Audio) {
+      element.autoplay = true;
+      audioRef.current.appendChild(element);
+      return;
     }
+    const tile = document.createElement('div');
+    tile.className = 'live-classroom-video-tile';
+    tile.dataset.participant = participantName;
+    const video = element as HTMLVideoElement;
+    video.autoplay = true;
+    video.playsInline = true;
+    video.style.width = '100%';
+    video.style.height = '100%';
+    video.style.objectFit = 'cover';
+    tile.appendChild(video);
+    const label = document.createElement('span');
+    label.className = 'live-classroom-video-label';
+    label.textContent = participantName;
+    tile.appendChild(label);
+    videoGridRef.current.appendChild(tile);
   }, []);
 
   const leave = useCallback(async () => {
