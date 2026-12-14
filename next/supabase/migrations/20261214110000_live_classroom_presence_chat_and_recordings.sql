@@ -38,7 +38,8 @@ create table if not exists public.institution_class_messages (
 create index if not exists class_messages_session_time_idx on public.institution_class_messages(session_id,created_at desc);
 alter table public.institution_class_messages enable row level security;
 revoke all on public.institution_class_messages from public,anon,authenticated;
-grant select,insert,update on public.institution_class_messages to authenticated;
+grant select,insert on public.institution_class_messages to authenticated;
+grant update(body,edited_at,deleted_at) on public.institution_class_messages to authenticated;
 create policy class_messages_read on public.institution_class_messages for select to authenticated
   using(public.can_access_live_class_session(session_id));
 create policy class_messages_send on public.institution_class_messages for insert to authenticated
