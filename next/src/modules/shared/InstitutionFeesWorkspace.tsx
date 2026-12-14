@@ -11,8 +11,8 @@ type FeeStructure = { id: string; code: string; name: string; amount: number; pe
 type Settings = { receivables_account_id: string; tuition_income_account_id: string };
 const kes = (amount: number) => new Intl.NumberFormat('en-KE',{style:'currency',currency:'KES'}).format(Number(amount||0));
 
-export default function InstitutionFeesWorkspace({ institutionId, accounts, periods, canRecord, canManage }: {
-  institutionId: string; accounts: Account[]; periods: Period[]; canRecord: boolean; canManage: boolean;
+export default function InstitutionFeesWorkspace({ institutionId, accounts, periods, canRecord, canManage, onRefresh }: {
+  institutionId: string; accounts: Account[]; periods: Period[]; canRecord: boolean; canManage: boolean; onRefresh?: () => Promise<void>;
 }) {
   const [students,setStudents]=useState<Student[]>([]);
   const [invoices,setInvoices]=useState<Invoice[]>([]);
@@ -44,7 +44,6 @@ export default function InstitutionFeesWorkspace({ institutionId, accounts, peri
       const {data:profiles,error:profileError}=ids.length
         ? await client.from('profiles').select('id,display_name').in('id',ids)
         : {data:[],error:null};
-      if(profileError) throw profileError;
       const names=new Map((profiles??[]).map(row=>[row.id,String(row.display_name||row.id)]));
       setStudents(ids.map(user_id=>({user_id,name:names.get(user_id)??user_id})));
       setInvoices((invoiceRows.data??[]) as Invoice[]);
@@ -58,7 +57,7 @@ export default function InstitutionFeesWorkspace({ institutionId, accounts, peri
 
   async function submit(event:FormEvent<HTMLFormElement>,action:()=>Promise<void>,success:string){
     event.preventDefault();const form=event.currentTarget;setBusy(true);setError('');setNotice('');
-    try{await action();setNotice(success);form.reset();await reload();}
+    try{await action();setNotice(success);form.reset();await reload();await onRefresh?.();}
     catch(cause){setError(cause instanceof Error?cause.message:'The finance operation failed.');}
     finally{setBusy(false);}
   }
@@ -98,7 +97,7 @@ export default function InstitutionFeesWorkspace({ institutionId, accounts, peri
 
   async function issueInvoice(id:string){
     setBusy(true);setError('');setNotice('');
-    try{const {error:e}=await requireSupabase().rpc('issue_institution_fee_invoice',{p_invoice_id:id});if(e)throw e;setNotice('Invoice journal draft created. A different authorised finance user must approve and post it before the invoice is issued.');await reload();}
+    try{const {error:e}=await requireSupabase().rpc('issue_institution_fee_invoice',{p_invoice_id:id});if(e)throw e;setNotice('Invoice journal draft created. A different authorised finance user must approve and post it before the invoice is issued.');await reload();await onRefresh?.();}
     catch(cause){setError(cause instanceof Error?cause.message:'Invoice could not be issued.');}
     finally{setBusy(false);}
   }
