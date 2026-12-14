@@ -158,8 +158,11 @@ begin
     values(p_institution_id,p_receivables_account_id,p_tuition_income_account_id,auth.uid())
     on conflict(institution_id) do update set receivables_account_id=excluded.receivables_account_id,
       tuition_income_account_id=excluded.tuition_income_account_id,updated_by=auth.uid(),updated_at=now();
+  insert into public.institution_finance_audit(institution_id,actor_id,entity_type,entity_id,action,after_record)
+    values(p_institution_id,auth.uid(),'institution_finance_settings',p_institution_id,'accounts_configured',
+      jsonb_build_object('receivables_account_id',p_receivables_account_id,'tuition_income_account_id',p_tuition_income_account_id));
 end;
-$$;
+$;
 revoke all on function public.configure_institution_fee_accounts(uuid,uuid,uuid) from public,anon;
 grant execute on function public.configure_institution_fee_accounts(uuid,uuid,uuid) to authenticated;
 
