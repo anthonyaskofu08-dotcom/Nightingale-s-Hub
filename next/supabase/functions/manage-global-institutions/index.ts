@@ -43,7 +43,7 @@ Deno.serve(async (request) => {
       if (!name || name.length > 180 || !institutionType || institutionType.length > 80 ||
           !location || location.length > 180 || !officialContact || officialContact.length > 254 ||
           !adminName || adminName.length > 150 ||
-          !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(adminEmail) || adminEmail.length > 254) {
+          !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(adminEmail) || adminEmail.length > 254) {
         return respond({ error: 'Complete the school and administrator details with a valid email.' }, 400);
       }
 
