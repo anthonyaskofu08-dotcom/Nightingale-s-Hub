@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Room, RoomEvent, Track, type RemoteParticipant, type RemoteTrack, type TrackPublication } from 'livekit-client';
 import { requireSupabase } from '../../services/supabase/client';
+import '../../styles/live-classroom.css';
 import { Button, Card } from '../../components/ui/Primitives';
 
 type ChatMessage = { id: string; sender_id: string; body: string; created_at: string };
