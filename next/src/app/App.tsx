@@ -74,15 +74,17 @@ export default function App() {
       const delegatedAccess = await getMyInstitutionStaffAccess();
       const delegatedProfiles = [...new Set(delegatedAccess.map((item) => item.access_profile))];
       if (!active) return;
-      setStaffAccessProfiles(delegatedProfiles);
       const role = ['global_admin','institution_admin','institution_finance','institutional_student','tutor','lecturer','independent_lecturer','independent_student'].find((candidate) => roles.includes(candidate) && portalForRole[candidate]);
       if (role === 'global_admin' || role === 'institution_admin' || role === 'institution_finance') {
+        setStaffAccessProfiles([]);
         setPortal(portalForRole[role]);
         setPathway(pathwayForRole[role] ?? 'independent');
       } else if (delegatedProfiles.length > 0) {
+        setStaffAccessProfiles(delegatedProfiles);
         setPortal('admin');
         setPathway('independent');
       } else if (role) {
+        setStaffAccessProfiles([]);
         setPortal(portalForRole[role]);
         setPathway(pathwayForRole[role] ?? 'independent');
       }
@@ -262,7 +264,7 @@ function DemoApp({ authenticated = false, userId, displayName, onLogout, initial
         {!hasModuleWorkspace(screen) && portal === 'student' && (!authenticated || !['overview','workspace','profile','activity'].includes(screen)) && <StudentScreens screen={screen} programme={programme} pathway={pathway} bookmarks={bookmarks} selected={selected} setProgramme={setProgramme} setScreen={navigate} openResource={(id) => { setSelected(id); navigate('learning'); }} toggleBookmark={toggleBookmark} notify={notify} fileName={fileName} setFileName={setFileName}/>}
         {!hasModuleWorkspace(screen) && portal === 'lecturer' && (!authenticated || !['overview','subjects','students-activity','profile','resources','upload'].includes(screen)) && <LecturerScreens screen={screen} notify={notify} fileName={fileName} setFileName={setFileName}/>}
         {!hasModuleWorkspace(screen) && portal === 'lecturer' && authenticated && ['overview','subjects','students-activity','profile','resources','upload'].includes(screen) && <LecturerAccountScreens screen={screen} displayName={displayName ?? 'Tutor'} notify={notify}/>}
-        {!hasModuleWorkspace(screen) && portal === 'admin' && authenticated && ['records','invitations','students','lecturers'].includes(screen) && <InstitutionalRecords mode={screen as 'records' | 'invitations' | 'students' | 'lecturers'} notify={notify}/>}
+        {!hasModuleWorkspace(screen) && portal === 'admin' && authenticated && ['records','invitations','students','lecturers'].includes(screen) && <InstitutionalRecords mode={screen as 'records' | 'invitations' | 'students' | 'lecturers'} notify={notify} canDelegate={staffAccessProfiles.length === 0}/>}
         {!hasModuleWorkspace(screen) && portal === 'admin' && authenticated && ['overview','profile','programmes','academics'].includes(screen) && <InstitutionAdministration screen={screen} notify={notify}/>}
         {!hasModuleWorkspace(screen) && portal === 'global_admin' && authenticated && <GlobalAdminScreens screen={screen} notify={notify}/>}
         {!hasModuleWorkspace(screen) && portal === 'global_admin' && !authenticated && <section className="panel callout-card"><p className="eyebrow">GLOBAL ADMINISTRATION - PREVIEW</p><h2>Sign in required for platform governance</h2><p className="muted">Global administrator tools operate strictly on authenticated server records and are not simulated in demo mode.</p></section>}
