@@ -93,11 +93,11 @@ as $function$
         and case a.access_profile
           when 'registrar' then required_permission = any(array[
             'institution.read','students.read','students.manage','records.read','records.manage',
-            'invitations.manage','staff.read'
+            'invitations.manage'
           ])
           when 'head_of_department' then required_permission = any(array[
             'institution.read','academics.read','academics.manage','staff.read','staff.manage',
-            'assessments.read','timetable.read','timetable.manage'
+            'assessments.read','timetable.read','timetable.manage','invitations.manage'
           ])
           when 'examinations_officer' then required_permission = any(array[
             'institution.read','assessments.read','assessments.manage','records.read','timetable.read'
@@ -637,5 +637,190 @@ begin
     jsonb_build_object('active_subject_count',affected)
   );
   return affected;
+end;
+$function$;
+
+
+create or replace function public.create_institutional_record(
+  p_actor_id uuid,
+  p_institution_id uuid,
+  p_account_type text,
+  p_identifier text,
+  p_data jsonb
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth, private
+as $function$
+declare record_id uuid; norm text; programme_id uuid; level_id uuid; required_permission text;
+begin
+  if coalesce(auth.jwt()->>'role','') <> 'service_role' and p_actor_id is distinct from auth.uid() then raise exception 'forbidden'; end if;
+  if p_account_type not in ('student','tutor') or jsonb_typeof(p_data) is distinct from 'object' then raise exception 'invalid record'; end if;
+  required_permission := case when p_account_type='student' then 'students.manage' else 'staff.manage' end;
+  if not private.has_institution_permission_for_actor(p_actor_id,p_institution_id,required_permission) then raise exception 'forbidden'; end if;
+  norm := lower(regexp_replace(normalize(trim(coalesce(p_identifier,'')),NFKC),'[-[:space:]]+','','g'));
+  if norm='' or length(norm)>100 or length(trim(coalesce(p_data->>'full_name',''))) not between 1 and 200 then raise exception 'invalid record'; end if;
+  if p_account_type='student' then
+    programme_id := (p_data->>'programme_id')::uuid;
+    level_id := (p_data->>'learning_level_id')::uuid;
+    if not exists(
+      select 1 from public.programmes p
+      join public.institution_programme_offerings o on o.programme_id=p.id
+      where p.id=programme_id and p.active and o.institution_id=p_institution_id and o.status='active'
+    ) or not exists(select 1 from public.learning_levels where id=level_id and active) then
+      raise exception 'academic assignment unavailable';
+    end if;
+  end if;
+  insert into public.institutional_records(
+    institution_id,account_type,identifier,original_data,current_data,verification_status,source,created_by,updated_by
+  )
+  values(p_institution_id,p_account_type,trim(p_identifier),p_data,p_data,'pending','manual',p_actor_id,p_actor_id)
+  returning id into record_id;
+  insert into public.audit_events(actor_id,institution_id,action,target_type,target_id,metadata)
+  values(
+    p_actor_id,p_institution_id,'institutional_record_created','institutional_record',record_id::text,
+    jsonb_build_object('account_type',p_account_type,'identifier_suffix',right(trim(p_identifier),3),'source','manual')
+  );
+  return record_id;
+end;
+$function$;
+
+create or replace function public.update_institutional_record(
+  p_actor_id uuid,
+  p_record_id uuid,
+  p_next_data jsonb
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth, private
+as $function$
+declare rec record; next_status text; fields jsonb; required_permission text;
+begin
+  if coalesce(auth.jwt()->>'role','') <> 'service_role' and p_actor_id is distinct from auth.uid() then raise exception 'forbidden'; end if;
+  select * into rec from public.institutional_records where id=p_record_id for update;
+  if not found then raise exception 'record unavailable'; end if;
+  required_permission := case when rec.account_type='student' then 'students.manage' else 'staff.manage' end;
+  if not private.has_institution_permission_for_actor(p_actor_id,rec.institution_id,required_permission) then raise exception 'forbidden'; end if;
+  if p_next_data is null or jsonb_typeof(p_next_data) is distinct from 'object' or nullif(trim(p_next_data->>'full_name'),'') is null then raise exception 'invalid record data'; end if;
+  if p_next_data ?| array['identifier','institution_id','account_user_id','account_type','verification_status','verified_data'] then raise exception 'protected record field'; end if;
+  next_status := case when rec.account_user_id is null then 'pending' else 'needs_review' end;
+  select coalesce(jsonb_agg(key order by key),'[]'::jsonb) into fields
+  from (
+    select keys.key
+    from jsonb_object_keys(rec.current_data || p_next_data) as keys(key)
+    where rec.current_data->keys.key is distinct from p_next_data->keys.key
+  ) changed;
+  if fields='[]'::jsonb then
+    return jsonb_build_object('updated',false,'verificationStatus',rec.verification_status,'changedFields',fields);
+  end if;
+  update public.institutional_records
+     set current_data=p_next_data,verification_status=next_status,updated_by=p_actor_id,updated_at=now()
+   where id=rec.id;
+  insert into public.institutional_record_change_log(record_id,actor_id,changed_fields,previous_data,next_data)
+  values(rec.id,p_actor_id,fields,rec.current_data,p_next_data);
+  insert into public.audit_events(actor_id,institution_id,action,target_type,target_id,metadata)
+  values(
+    p_actor_id,rec.institution_id,'institutional_record_corrected','institutional_record',rec.id::text,
+    jsonb_build_object('fields',fields,'linked_account',rec.account_user_id is not null)
+  );
+  return jsonb_build_object('updated',true,'verificationStatus',next_status,'changedFields',fields);
+end;
+$function$;
+
+create or replace function public.verify_institutional_record_and_issue_setup(
+  p_actor_id uuid,
+  p_record_id uuid,
+  p_token_hash text,
+  p_expires_at timestamptz
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth, private
+as $function$
+declare rec record; required_permission text;
+begin
+  if coalesce(auth.jwt()->>'role','') <> 'service_role' and p_actor_id is distinct from auth.uid() then raise exception 'forbidden'; end if;
+  select * into rec from public.institutional_records where id=p_record_id for update;
+  if not found then raise exception 'record unavailable'; end if;
+  required_permission := case when rec.account_type='student' then 'students.manage' else 'staff.manage' end;
+  if not private.has_institution_permission_for_actor(p_actor_id,rec.institution_id,required_permission) then raise exception 'forbidden'; end if;
+  if rec.verification_status not in ('pending','needs_review','verified') then raise exception 'record requires review'; end if;
+  if rec.verification_status<>'verified' then
+    update public.institutional_records
+       set verification_status='verified',verified_data=rec.current_data,updated_by=p_actor_id,updated_at=now()
+     where id=rec.id;
+    insert into public.institutional_record_change_log(record_id,actor_id,changed_fields,previous_data,next_data)
+    values(
+      rec.id,p_actor_id,'["verification_status","verified_data"]'::jsonb,
+      jsonb_build_object('verification_status',rec.verification_status,'verified_data',rec.verified_data),
+      jsonb_build_object('verification_status','verified','verified_data',rec.current_data)
+    );
+  end if;
+  if rec.account_user_id is null then
+    update public.institutional_account_tokens set revoked_at=now()
+    where record_id=rec.id and consumed_at is null and revoked_at is null and expires_at<=now();
+    insert into public.institutional_account_tokens(institution_id,record_id,token_hash,expires_at,created_by)
+    values(rec.institution_id,rec.id,p_token_hash,p_expires_at,p_actor_id);
+    insert into public.audit_events(actor_id,institution_id,action,target_type,target_id,metadata)
+    values(
+      p_actor_id,rec.institution_id,'official_record_verified_and_setup_link_issued',
+      'institutional_record',rec.id::text,jsonb_build_object('expires_at',p_expires_at)
+    );
+    return jsonb_build_object('verified',true,'setupIssued',true);
+  end if;
+  insert into public.audit_events(actor_id,institution_id,action,target_type,target_id)
+  values(p_actor_id,rec.institution_id,'linked_official_record_reverified','institutional_record',rec.id::text);
+  return jsonb_build_object('verified',true,'setupIssued',false);
+end;
+$function$;
+
+create or replace function public.revoke_institutional_token(
+  p_actor_id uuid,
+  p_token_id uuid,
+  p_kind text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth, private
+as $function$
+declare target_institution uuid; target_record uuid; target_account_type text; changed_id uuid; required_permission text;
+begin
+  if coalesce(auth.jwt()->>'role','') <> 'service_role' and p_actor_id is distinct from auth.uid() then raise exception 'forbidden'; end if;
+  if p_kind='invitation' then
+    select institution_id,record_id into target_institution,target_record
+    from public.institutional_invitations where id=p_token_id for update;
+  elsif p_kind='setup' then
+    select institution_id,record_id into target_institution,target_record
+    from public.institutional_account_tokens where id=p_token_id for update;
+  else
+    raise exception 'invalid token type';
+  end if;
+  if target_institution is null then raise exception 'token unavailable'; end if;
+  select account_type into target_account_type from public.institutional_records where id=target_record and institution_id=target_institution;
+  required_permission := case when target_account_type='student' then 'students.manage' else 'staff.manage' end;
+  if not private.has_institution_permission_for_actor(p_actor_id,target_institution,required_permission)
+    or not private.has_institution_permission_for_actor(p_actor_id,target_institution,'invitations.manage') then
+    raise exception 'forbidden';
+  end if;
+  if p_kind='invitation' then
+    update public.institutional_invitations set revoked_at=now()
+    where id=p_token_id and consumed_at is null and revoked_at is null returning id into changed_id;
+  else
+    update public.institutional_account_tokens set revoked_at=now()
+    where id=p_token_id and consumed_at is null and revoked_at is null returning id into changed_id;
+  end if;
+  if changed_id is null then raise exception 'token unavailable'; end if;
+  insert into public.audit_events(actor_id,institution_id,action,target_type,target_id)
+  values(
+    p_actor_id,target_institution,
+    case when p_kind='invitation' then 'invitation_revoked' else 'setup_link_revoked' end,
+    case when p_kind='invitation' then 'institutional_invitation' else 'institutional_account_token' end,
+    p_token_id::text
+  );
+  return true;
 end;
 $function$;
