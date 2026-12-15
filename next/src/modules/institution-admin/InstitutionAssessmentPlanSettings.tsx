@@ -64,7 +64,7 @@ export default function InstitutionAssessmentPlanSettings({ institutionId }: { i
       if(!offeringId)throw new Error('Choose a unit and class first.');
       if(!components.length)throw new Error('Add at least one assessment component.');
       if(Math.abs(total-100)>0.001)throw new Error('Assessment weightings must total exactly 100%.');
-      const payload=components.map((row,index)=>({...row,weighting_percentage:Number(row.weighting_percentage),maximum_marks:Number(row.maximum_marks),sort_order:index}));
+      const payload=components.map((row,index)=>({...row,is_required:true,weighting_percentage:Number(row.weighting_percentage),maximum_marks:Number(row.maximum_marks),sort_order:index}));
       if(payload.some(row=>!row.component_name.trim()||!Number.isFinite(row.weighting_percentage)||row.weighting_percentage<=0||!Number.isFinite(row.maximum_marks)||row.maximum_marks<=0))throw new Error('Complete every component with a name, positive weighting and maximum marks.');
       const {data,error:callError}=await requireSupabase().rpc('save_unit_assessment_plan',{p_institution_id:institutionId,p_unit_offering_id:offeringId,p_components:payload});
       if(callError)throw callError;
@@ -88,7 +88,6 @@ export default function InstitutionAssessmentPlanSettings({ institutionId }: { i
             <label className="field-label">Weighting (%)<input type="number" min="0.01" max="100" step="0.01" value={row.weighting_percentage} onChange={event=>update(index,'weighting_percentage',event.target.value)} required/></label>
             <label className="field-label">Maximum marks<input type="number" min="0.01" step="0.01" value={row.maximum_marks} onChange={event=>update(index,'maximum_marks',event.target.value)} required/></label>
           </div>
-          <label className="field-label"><input type="checkbox" checked={row.is_required} onChange={event=>update(index,'is_required',event.target.checked)}/> Required for final unit result</label>
           <Button type="button" disabled={busy||components.length===1} onClick={()=>setComponents(current=>current.filter((_,i)=>i!==index))}>Remove component</Button>
         </div>)}
         <div className="section-heading"><strong>Total weighting</strong><strong style={{color:Math.abs(totalDisplay-100)<0.001?'var(--success)':'var(--danger)'}}>{totalDisplay.toFixed(2)}%</strong></div>
