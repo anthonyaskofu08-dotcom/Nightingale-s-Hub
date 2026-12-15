@@ -244,7 +244,6 @@ export default function StudentSubscriptionWorkspace() {
                               <select value={paymentMethod} onChange={(event) => setPaymentMethod(event.target.value)}>
                                 <option value="mpesa">M-Pesa</option>
                                 <option value="bank_transfer">Bank transfer</option>
-                                <option value="card">Card</option>
                                 <option value="other">Other</option>
                               </select>
                             </label>
