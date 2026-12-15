@@ -58,6 +58,9 @@ export default function App() {
           lecturerSetupUnavailable = completionError.code === 'PGRST202' || completionError.code === '42883';
           console.error('[Nightingale] Independent lecturer account completion failed:', completionError);
         }
+      } else if (session.user.user_metadata?.registration_path === 'independent_staff') {
+        const { error: completionError } = await requireSupabase().rpc('complete_independent_staff_registration');
+        if (completionError) console.error('[Nightingale] Independent school staff account completion failed:', completionError);
       } else if (session.user.user_metadata?.registration_path === 'independent_student') {
         const { error: completionError } = await requireSupabase().functions.invoke('complete-independent-registration', { body: {} });
         if (completionError) console.error('[Nightingale] Independent student account completion failed:', completionError);
@@ -88,6 +91,9 @@ export default function App() {
         setStaffAccessProfiles([]);
         setPortal(portalForRole[role]);
         setPathway(pathwayForRole[role] ?? 'independent');
+      }
+      else if (roles.includes('independent_staff')) {
+        setAccessError('Your school staff account is verified. An institution administrator must assign you a school responsibility before you can enter the staff workspace.');
       }
       else if (lecturerSetupUnavailable) {
         setAccessError('Independent lecturer account setup is not yet available in the connected database. The database migration must be applied before this account can enter the Lecturer Portal.');
