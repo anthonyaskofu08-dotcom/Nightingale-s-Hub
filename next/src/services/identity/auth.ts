@@ -217,11 +217,74 @@ export async function reviewInstitutionalRecovery(requestId: string, action: 'es
   return data;
 }
 
+export type InstitutionStaffAccess = {
+  id: string;
+  institution_id: string;
+  user_id: string;
+  access_profile: 'registrar' | 'head_of_department' | 'examinations_officer';
+  role_title: string;
+  programme_id: string | null;
+  status: 'active' | 'revoked';
+  created_at: string;
+};
+
+function isMissingStaffAccessTable(error: { code?: string } | null | undefined) {
+  return Boolean(error && (error.code === 'PGRST205' || error.code === '42P01'));
+}
+
+export async function getMyInstitutionStaffAccess() {
+  const { data, error } = await requireSupabase()
+    .from('institution_staff_access')
+    .select('id,institution_id,user_id,access_profile,role_title,programme_id,status,created_at')
+    .eq('status', 'active');
+  if (isMissingStaffAccessTable(error)) return [] as InstitutionStaffAccess[];
+  if (error) throw error;
+  return (data ?? []) as InstitutionStaffAccess[];
+}
+
+export async function getInstitutionStaffAccess(institutionId: string) {
+  const { data, error } = await requireSupabase()
+    .from('institution_staff_access')
+    .select('id,institution_id,user_id,access_profile,role_title,programme_id,status,created_at')
+    .eq('institution_id', institutionId)
+    .eq('status', 'active')
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as InstitutionStaffAccess[];
+}
+
+export async function manageInstitutionStaffAccess(input: {
+  action: 'grant' | 'revoke';
+  institutionId: string;
+  userId: string;
+  accessProfile: InstitutionStaffAccess['access_profile'];
+  roleTitle?: string;
+  programmeId?: string | null;
+}) {
+  const { data, error } = await requireSupabase().rpc('manage_institution_staff_access', {
+    p_action: input.action,
+    p_institution_id: input.institutionId,
+    p_user_id: input.userId,
+    p_access_profile: input.accessProfile,
+    p_role_title: input.roleTitle ?? null,
+    p_programme_id: input.programmeId ?? null,
+  });
+  if (error) throw error;
+  return data;
+}
+
 export async function getInstitutionAdminInstitutions() {
   const client = requireSupabase();
-  const roles = await client.from('role_assignments').select('institution_id').eq('role', 'institution_admin').eq('status', 'active');
+  const [roles, delegated] = await Promise.all([
+    client.from('role_assignments').select('institution_id').eq('role', 'institution_admin').eq('status', 'active'),
+    client.from('institution_staff_access').select('institution_id').eq('status', 'active'),
+  ]);
   if (roles.error) throw roles.error;
-  const ids = [...new Set((roles.data ?? []).map((row) => row.institution_id).filter((id): id is string => Boolean(id)))];
+  if (delegated.error && !isMissingStaffAccessTable(delegated.error)) throw delegated.error;
+  const ids = [...new Set([
+    ...(roles.data ?? []).map((row) => row.institution_id),
+    ...(!delegated.error ? (delegated.data ?? []).map((row) => row.institution_id) : []),
+  ].filter((id): id is string => Boolean(id)))];
   if (!ids.length) return [];
   const { data, error } = await client.from('institutions').select('id,name').in('id', ids);
   if (error) throw error;
