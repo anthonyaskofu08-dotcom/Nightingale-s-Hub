@@ -92,15 +92,15 @@ as $function$
         and a.status = 'active'
         and case a.access_profile
           when 'registrar' then required_permission = any(array[
-            'students.read','students.manage','records.read','records.manage',
+            'institution.read','students.read','students.manage','records.read','records.manage',
             'invitations.manage','staff.read'
           ])
           when 'head_of_department' then required_permission = any(array[
-            'academics.read','academics.manage','staff.read','staff.manage',
+            'institution.read','academics.read','academics.manage','staff.read','staff.manage',
             'assessments.read','timetable.read','timetable.manage'
           ])
           when 'examinations_officer' then required_permission = any(array[
-            'assessments.read','assessments.manage','records.read','timetable.read'
+            'institution.read','assessments.read','assessments.manage','records.read','timetable.read'
           ])
           else false
         end
@@ -261,6 +261,17 @@ grant execute on function public.manage_institution_staff_access(text,uuid,uuid,
 
 -- Let delegated registrars manage student records and invitations, and let academic
 -- leaders/examinations officers access only the records and assessments in their remit.
+drop policy if exists institutions_read_published on public.institutions;
+create policy institutions_read_published
+  on public.institutions
+  for select
+  to authenticated
+  using (
+    status = 'published'
+    or public.is_global_admin()
+    or private.has_institution_permission(id,'institution.read')
+  );
+
 drop policy if exists records_read_scoped on public.institutional_records;
 create policy records_read_scoped
   on public.institutional_records
