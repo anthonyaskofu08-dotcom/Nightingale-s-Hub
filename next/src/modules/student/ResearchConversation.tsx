@@ -112,6 +112,7 @@ export default function ResearchConversation({ project }: { project: ResearchPro
   useEffect(() => {
     let active = true;
     setMessages([]);
+    setDraft('');
     setLoading(true);
     setError('');
     void requireSupabase().from('student_research_messages')
@@ -235,11 +236,11 @@ export default function ResearchConversation({ project }: { project: ResearchPro
           maxLength={5000}
           placeholder="Message your research assistant…"
           aria-label="Message your research assistant"
-          disabled={sending}
+          disabled={loading || sending}
         />
         <div className="research-chat-composer-footer">
           <small>Enter to send · Shift + Enter for a new line. Do not include patient-identifying information.</small>
-          <button className="button primary" type="submit" disabled={sending || draft.trim().length < 2}>
+          <button className="button primary" type="submit" disabled={loading || sending || draft.trim().length < 2}>
             {sending ? 'Researching…' : 'Send'}
           </button>
         </div>
