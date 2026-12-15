@@ -1500,3 +1500,65 @@ begin
   end if;
 end;
 $delegated_finance_grant$;
+
+
+create or replace function public.list_available_institution_staff_profiles(p_institution_id uuid)
+returns table(access_profile text,label text,description text)
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog, public, auth
+as $function$
+begin
+  if not public.is_active_institution_admin(p_institution_id) then raise exception 'forbidden'; end if;
+
+  if to_regclass('public.institutional_records') is not null
+    and to_regclass('public.institutional_invitations') is not null
+    and to_regclass('public.institutional_account_tokens') is not null then
+    return query select
+      'registrar'::text,'Academic Registrar'::text,
+      'Student registers, official records and student account invitations.'::text;
+  end if;
+
+  if to_regclass('public.institutional_records') is not null
+    and to_regclass('public.institution_programme_offerings') is not null
+    and to_regclass('public.tutor_authorizations') is not null
+    and to_regclass('public.assignments') is not null then
+    return query select
+      'head_of_department'::text,'Head of Department'::text,
+      'Programme offerings, teaching staff coordination and assignments.'::text;
+  end if;
+
+  if to_regclass('public.assessments') is not null
+    and to_regclass('public.assessment_questions') is not null
+    and to_regclass('public.assessment_attempts') is not null
+    and to_regclass('public.assessment_attempt_responses') is not null
+    and to_regprocedure('public.publish_assessment(uuid)') is not null
+    and to_regprocedure('public.grade_assessment_response(uuid,uuid,numeric,text)') is not null
+    and to_regprocedure('public.publish_assessment_results(uuid)') is not null then
+    return query select
+      'examinations_officer'::text,'Examinations Officer'::text,
+      'Examination administration, marking oversight and results workflows.'::text;
+  end if;
+
+  if to_regclass('public.institution_finance_permissions') is not null
+    and to_regclass('public.institution_finance_periods') is not null
+    and to_regclass('public.institution_finance_accounts') is not null
+    and to_regclass('public.institution_finance_journals') is not null
+    and to_regprocedure('public.grant_institution_finance_access(uuid,uuid,text[])') is not null then
+    return query select
+      'finance_officer'::text,'Finance Officer'::text,
+      'Institution finance viewing, recording and reconciliation. Approval and posting remain separately controlled.'::text;
+  end if;
+
+  if to_regclass('public.institution_announcements') is not null
+    and to_regclass('public.user_notifications') is not null then
+    return query select
+      'student_affairs_officer'::text,'Student Affairs Officer'::text,
+      'Student directory visibility and institution-wide announcements and updates.'::text;
+  end if;
+end;
+$function$;
+
+revoke all on function public.list_available_institution_staff_profiles(uuid) from public,anon;
+grant execute on function public.list_available_institution_staff_profiles(uuid) to authenticated;
