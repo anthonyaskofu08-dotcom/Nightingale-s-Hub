@@ -137,6 +137,7 @@ export default function LiveClassroom({ sessionId, independentClassId, title, on
         room.on(RoomEvent.ParticipantDisconnected, () => setParticipantCount(room.remoteParticipants.size + 1));
         room.on(RoomEvent.Disconnected, () => {
           if (active) setConnected(false);
+          void closeAttendance();
         });
 
         await room.connect(credentials.server_url, credentials.token);
