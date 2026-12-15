@@ -9,6 +9,7 @@ import {
 } from '../../services/supabase/studentLibrary';
 import { recordResourceOpened } from '../../services/supabase/learningActivity';
 import type { ScreenId } from '../../data/models';
+import { requireSupabase } from '../../services/supabase/client';
 import { getInstitutionTeachingMaterialUrl, listInstitutionTeachingMaterials, type InstitutionTeachingMaterial } from '../../services/supabase/institutionTeachingMaterials';
 
 function cataloguePathLabel(path: Record<string, unknown>): string {
@@ -18,7 +19,7 @@ function cataloguePathLabel(path: Record<string, unknown>): string {
     .join(' / ');
 }
 
-export default function StudentLibraryWorkspace({ screen }: { screen: Extract<ScreenId, 'catalogue' | 'saved'> }) {
+export default function StudentLibraryWorkspace({ screen, requireSubscription = false, onSubscribe }: { screen: Extract<ScreenId, 'catalogue' | 'saved'>; requireSubscription?: boolean; onSubscribe?: () => void }) {
   const [resources, setResources] = useState<ApprovedLearningResource[]>([]);
   const [institutionMaterials, setInstitutionMaterials] = useState<InstitutionTeachingMaterial[]>([]);
   const [openingInstitutionMaterialId, setOpeningInstitutionMaterialId] = useState('');
@@ -32,24 +33,52 @@ export default function StudentLibraryWorkspace({ screen }: { screen: Extract<Sc
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState('');
   const [error, setError] = useState('');
+  const [subscriptionActive, setSubscriptionActive] = useState(!requireSubscription);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError('');
-    void Promise.all([listApprovedLearningResources(), listSavedLearningResourceIds(), listInstitutionTeachingMaterials()])
-      .then(([items, saved, institutionItems]) => {
+    async function load() {
+      try {
+        let entitled = !requireSubscription;
+        if (requireSubscription) {
+          const client = requireSupabase();
+          const { data: auth, error: authError } = await client.auth.getUser();
+          if (authError) throw authError;
+          if (!auth.user) throw new Error('Sign in to check your Library access.');
+          const { data: subscriptions, error: subscriptionError } = await client
+            .from('student_platform_subscriptions')
+            .select('id,starts_at,ends_at')
+            .eq('student_id', auth.user.id)
+            .eq('status', 'active');
+          if (subscriptionError) throw subscriptionError;
+          const now = Date.now();
+          entitled = (subscriptions ?? []).some((item) =>
+            (!item.starts_at || new Date(item.starts_at).getTime() <= now) &&
+            (!item.ends_at || new Date(item.ends_at).getTime() > now)
+          );
+        }
+        if (!active) return;
+        setSubscriptionActive(entitled);
+        const [items, saved, institutionItems] = await Promise.all([
+          entitled ? listApprovedLearningResources() : Promise.resolve([]),
+          entitled ? listSavedLearningResourceIds() : Promise.resolve([]),
+          listInstitutionTeachingMaterials(),
+        ]);
         if (!active) return;
         setResources(items);
         setSavedIds(saved);
         setInstitutionMaterials(institutionItems);
-      })
-      .catch((cause: unknown) => {
+      } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : 'Learning resources could not be loaded.');
-      })
-      .finally(() => { if (active) setLoading(false); });
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    void load();
     return () => { active = false; };
-  }, []);
+  }, [requireSubscription]);
 
   const visible = useMemo(() => {
     const source = screen === 'saved' ? resources.filter((item) => savedIds.includes(item.id)) : resources;
@@ -148,6 +177,16 @@ export default function StudentLibraryWorkspace({ screen }: { screen: Extract<Sc
         </div>
       </section>
     )}
+    {requireSubscription && !subscriptionActive && (
+      <Card>
+        <Eyebrow>LECTURER LIBRARY ACCESS</Eyebrow>
+        <h2>Subscription required</h2>
+        <p className="muted">Independent access to Nightingale's central learning notes is available through a paid platform subscription. Institution teaching materials remain available above when your school has published them for you.</p>
+        <Button variant="primary" onClick={onSubscribe}>View subscription plans</Button>
+      </Card>
+    )}
+    {(!requireSubscription || subscriptionActive) && (
+      <>
     <label className="field-label" htmlFor="learning-library-search">Search learning resources</label>
     <input id="learning-library-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search title, subject, level or topic" />
     <div className="grid two" aria-label="Catalogue filters">
@@ -173,5 +212,7 @@ export default function StudentLibraryWorkspace({ screen }: { screen: Extract<Sc
           </Button>
         </div>
       </Card>)}</div>}
+      </>
+    )}
   </div>;
 }
