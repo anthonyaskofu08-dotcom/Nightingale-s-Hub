@@ -2029,3 +2029,55 @@ begin
   end if;
 end;
 $trigger_function_acl$;
+
+
+-- Apply Supabase's recommended init-plan pattern to older public RLS policies
+-- that still evaluate auth.uid() once for every row.
+do $rls_initplan_cleanup$
+declare
+  policy_row record;
+  using_expression text;
+  check_expression text;
+begin
+  for policy_row in
+    select p.polname,p.polrelid,p.polqual,p.polwithcheck,n.nspname,c.relname
+    from pg_policy p
+    join pg_class c on c.oid=p.polrelid
+    join pg_namespace n on n.oid=c.relnamespace
+    where n.nspname='public'
+      and (
+        (
+          p.polqual is not null
+          and pg_get_expr(p.polqual,p.polrelid) like '%auth.uid()%'
+          and lower(pg_get_expr(p.polqual,p.polrelid)) not like '%select auth.uid()%'
+        )
+        or
+        (
+          p.polwithcheck is not null
+          and pg_get_expr(p.polwithcheck,p.polrelid) like '%auth.uid()%'
+          and lower(pg_get_expr(p.polwithcheck,p.polrelid)) not like '%select auth.uid()%'
+        )
+      )
+  loop
+    using_expression := case
+      when policy_row.polqual is null then null
+      else replace(pg_get_expr(policy_row.polqual,policy_row.polrelid),'auth.uid()','(select auth.uid())')
+    end;
+    check_expression := case
+      when policy_row.polwithcheck is null then null
+      else replace(pg_get_expr(policy_row.polwithcheck,policy_row.polrelid),'auth.uid()','(select auth.uid())')
+    end;
+
+    if using_expression is not null and check_expression is not null then
+      execute format('alter policy %I on %I.%I using (%s) with check (%s)',
+        policy_row.polname,policy_row.nspname,policy_row.relname,using_expression,check_expression);
+    elsif using_expression is not null then
+      execute format('alter policy %I on %I.%I using (%s)',
+        policy_row.polname,policy_row.nspname,policy_row.relname,using_expression);
+    elsif check_expression is not null then
+      execute format('alter policy %I on %I.%I with check (%s)',
+        policy_row.polname,policy_row.nspname,policy_row.relname,check_expression);
+    end if;
+  end loop;
+end;
+$rls_initplan_cleanup$;
