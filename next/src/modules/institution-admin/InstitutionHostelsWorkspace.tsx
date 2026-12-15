@@ -120,6 +120,7 @@ export default function InstitutionHostelsWorkspace() {
       const { error: updateError } = await requireSupabase().from('institution_hostels')
         .update({capacity}).eq('id',hostel.id).eq('institution_id',institutionId);
       if (updateError) throw updateError;
+      setCapacityEdits((current) => { const next = {...current}; delete next[hostel.id]; return next; });
       setNotice(`${hostel.hostel_name} capacity updated.`);
       await reload();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Capacity could not be updated.'); }
@@ -146,6 +147,19 @@ export default function InstitutionHostelsWorkspace() {
       if (insertError) throw insertError;
       form.reset(); setNotice('Student accommodation allocated. Hostel capacity was checked.'); await reload();
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'The student could not be allocated.'); }
+    finally { setBusy(false); }
+  }
+
+  async function endAllocation(allocation: Allocation) {
+    if (!window.confirm('End this student accommodation allocation?')) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      const { error: updateError } = await requireSupabase().from('institution_hostel_allocations')
+        .update({status:'ended',end_date:new Date().toISOString().slice(0,10)})
+        .eq('id',allocation.id).eq('institution_id',institutionId);
+      if (updateError) throw updateError;
+      setNotice('Accommodation allocation ended. The space is now available.'); await reload();
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'The allocation could not be ended.'); }
     finally { setBusy(false); }
   }
 
@@ -261,7 +275,7 @@ export default function InstitutionHostelsWorkspace() {
         </Card>
         <Card>
           <h2>Current allocations</h2>
-          {allocations.length === 0 ? <p className="muted">No active hostel allocations.</p> : allocations.map((item) => <div className="list-row" key={item.id}><div><b>{studentName(item.student_id)}</b><small>{hostelName(item.hostel_id)} · From {item.start_date}</small></div></div>)}
+          {allocations.length === 0 ? <p className="muted">No active hostel allocations.</p> : allocations.map((item) => <div className="list-row" key={item.id}><div><b>{studentName(item.student_id)}</b><small>{hostelName(item.hostel_id)} · From {item.start_date}</small></div><Button variant="secondary" disabled={busy} onClick={() => void endAllocation(item)}>End allocation</Button></div>)}
         </Card>
       </div>
 
