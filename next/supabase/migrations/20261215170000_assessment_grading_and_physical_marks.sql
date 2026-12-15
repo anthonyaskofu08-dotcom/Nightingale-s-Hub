@@ -219,7 +219,7 @@ create or replace function public.get_hod_assessment_marks(p_assessment_id uuid)
 returns table(admission_number text,student_name text,marks numeric,maximum_marks numeric,result_status text,feedback text)
 language plpgsql security definer
 set search_path = pg_catalog, public, auth
-as $
+as $$
 declare a public.assessments%rowtype;
 begin
   select * into a from public.assessments where id=p_assessment_id;
@@ -240,7 +240,7 @@ begin
   where x.assessment_id=a.id
   order by ir.identifier;
 end;
-$;
+$$;
 revoke all on function public.get_hod_assessment_marks(uuid) from public,anon;
 grant execute on function public.get_hod_assessment_marks(uuid) to authenticated;
 
