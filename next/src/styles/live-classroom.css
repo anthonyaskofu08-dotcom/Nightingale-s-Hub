@@ -1,0 +1,16 @@
+.live-classroom-overlay{position:fixed;inset:0;z-index:1000;background:rgba(8,18,38,.82);display:flex;align-items:stretch;justify-content:center;padding:clamp(0px,2vw,24px)}
+.live-classroom-shell{width:min(1500px,100%);height:100%;min-height:0;background:#f7f9fc;color:#14233b;border-radius:14px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 24px 80px rgba(0,0,0,.35)}
+.live-classroom-header{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 18px;background:#102b52;color:#fff}
+.live-classroom-header strong,.live-classroom-header small{display:block}.live-classroom-header small{opacity:.78;margin-top:3px}
+.live-classroom-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,340px);gap:14px;padding:14px;flex:1;min-height:0}
+.live-classroom-stage{display:flex;flex-direction:column;min-height:0;gap:12px}
+.live-classroom-video-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));align-content:start;gap:12px;overflow:auto;flex:1;min-height:180px}
+.live-classroom-video-tile{position:relative;aspect-ratio:16/9;min-height:150px;overflow:hidden;border-radius:12px;background:#15243a;display:flex;align-items:center;justify-content:center}
+.live-classroom-video-tile video{display:block}.live-classroom-video-label{position:absolute;left:10px;bottom:10px;padding:5px 9px;border-radius:6px;background:rgba(0,0,0,.62);color:#fff;font-size:12px}
+.live-classroom-audio{display:none}.live-classroom-controls{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:10px;background:#e8edf5;border-radius:10px}
+.live-classroom-chat{display:flex;flex-direction:column;min-height:0;background:#fff;border:1px solid #dce3ed;border-radius:10px;padding:12px}
+.live-classroom-chat h3{margin:0 0 10px}.live-classroom-messages{flex:1;min-height:100px;overflow:auto;display:flex;flex-direction:column;gap:9px}
+.live-classroom-messages article{padding:8px 10px;background:#f0f4f9;border-radius:8px;overflow-wrap:anywhere}.live-classroom-messages article.mine{background:#e1efff}
+.live-classroom-messages small{font-size:11px;color:#5d6b80}.live-classroom-messages p{margin:4px 0 0;white-space:pre-wrap}
+.live-classroom-chat form{display:grid;gap:8px;margin-top:10px}.live-classroom-chat textarea{width:100%;resize:vertical;padding:9px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}
+@media(max-width:760px){.live-classroom-overlay{padding:0}.live-classroom-shell{border-radius:0}.live-classroom-layout{grid-template-columns:1fr;grid-template-rows:minmax(220px,1fr) minmax(190px,34%);gap:8px;padding:8px}.live-classroom-video-grid{grid-template-columns:repeat(auto-fit,minmax(145px,1fr));min-height:120px}.live-classroom-video-tile{min-height:110px}.live-classroom-controls{gap:6px}.live-classroom-chat{padding:8px}.live-classroom-header{padding:10px 12px}}
