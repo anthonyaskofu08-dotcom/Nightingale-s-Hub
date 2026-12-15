@@ -291,6 +291,41 @@ export async function getInstitutionStaffAccess(institutionId: string) {
   return (data ?? []) as InstitutionStaffAccess[];
 }
 
+export type InstitutionStaffDirectoryEntry = {
+  user_id: string;
+  staff_number: string;
+  email: string;
+  display_name: string;
+  department: string;
+  job_title: string;
+  status: 'active' | 'inactive' | 'suspended';
+  responsibilities: string[];
+};
+
+export async function getInstitutionStaffDirectory(institutionId: string) {
+  const { data, error } = await requireSupabase().rpc('list_institution_staff_directory', {
+    p_institution_id: institutionId,
+  });
+  if (error) throw error;
+  return (data ?? []) as InstitutionStaffDirectoryEntry[];
+}
+
+export async function allocateInstitutionStaffNumber(input: {
+  institutionId: string;
+  userId: string;
+  department?: string;
+  jobTitle?: string;
+}) {
+  const { data, error } = await requireSupabase().rpc('allocate_institution_staff_number', {
+    p_institution_id: input.institutionId,
+    p_user_id: input.userId,
+    p_department: input.department ?? null,
+    p_job_title: input.jobTitle ?? null,
+  });
+  if (error) throw error;
+  return String(data);
+}
+
 export type AvailableStaffAccessProfile = {
   access_profile: InstitutionStaffAccess['access_profile'];
   label: string;
