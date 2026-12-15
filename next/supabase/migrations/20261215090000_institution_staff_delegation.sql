@@ -1393,7 +1393,7 @@ grant execute on function public.find_assignable_institution_staff(uuid,text) to
 create or replace function public.list_institution_staff_access(p_institution_id uuid)
 returns table(
   id uuid,user_id uuid,email text,display_name text,access_profile text,
-  role_title text,status text,created_at timestamptz
+  role_title text,programme_id uuid,status text,created_at timestamptz
 )
 language plpgsql
 stable
@@ -1404,7 +1404,7 @@ begin
   if not public.is_active_institution_admin(p_institution_id) then raise exception 'forbidden'; end if;
   return query
     select a.id,a.user_id,u.email,coalesce(nullif(trim(p.display_name),''),u.raw_user_meta_data->>'display_name','Staff member'),
-      a.access_profile,a.role_title,a.status,a.created_at
+      a.access_profile,a.role_title,a.programme_id,a.status,a.created_at
     from public.institution_staff_access a
     join auth.users u on u.id=a.user_id
     left join public.profiles p on p.id=a.user_id
