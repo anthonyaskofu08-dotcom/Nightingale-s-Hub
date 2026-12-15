@@ -326,8 +326,7 @@ create or replace function public.validate_assessment_component_before_publish()
 returns trigger
 language plpgsql
 set search_path = pg_catalog, public
-as $
-declare c public.institution_unit_assessment_components%rowtype;
+as $$declare c public.institution_unit_assessment_components%rowtype;
 begin
   if new.status='published' and old.status is distinct from new.status and new.assessment_component_id is not null then
     select * into c from public.institution_unit_assessment_components where id=new.assessment_component_id;
@@ -342,7 +341,7 @@ begin
   end if;
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists validate_assessment_component_before_publish on public.assessments;
 create trigger validate_assessment_component_before_publish
