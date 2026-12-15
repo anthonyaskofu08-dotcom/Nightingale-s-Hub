@@ -271,6 +271,20 @@ export async function getInstitutionStaffAccess(institutionId: string) {
   return (data ?? []) as InstitutionStaffAccess[];
 }
 
+export type AvailableStaffAccessProfile = {
+  access_profile: InstitutionStaffAccess['access_profile'];
+  label: string;
+  description: string;
+};
+
+export async function getAvailableInstitutionStaffProfiles(institutionId: string) {
+  const { data, error } = await requireSupabase().rpc('list_available_institution_staff_profiles', {
+    p_institution_id: institutionId,
+  });
+  if (error) throw error;
+  return (data ?? []) as AvailableStaffAccessProfile[];
+}
+
 export async function lookupAssignableInstitutionStaff(institutionId: string, email: string) {
   const { data, error } = await requireSupabase().rpc('find_assignable_institution_staff', {
     p_institution_id: institutionId,
