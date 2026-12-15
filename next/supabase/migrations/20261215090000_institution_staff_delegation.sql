@@ -562,12 +562,15 @@ language plpgsql
 security definer
 set search_path = pg_catalog, public, auth, private
 as $function$
-declare rec record; invitation_id uuid;
+declare rec record; invitation_id uuid; required_permission text;
 begin
   if coalesce(auth.jwt()->>'role','') <> 'service_role' and p_actor_id is distinct from auth.uid() then
     raise exception 'forbidden';
   end if;
-  if not private.has_institution_permission_for_actor(p_actor_id,p_institution_id,'invitations.manage') then
+  if p_account_type not in ('student','tutor') then raise exception 'invalid account type'; end if;
+  required_permission := case when p_account_type='student' then 'students.manage' else 'staff.manage' end;
+  if not private.has_institution_permission_for_actor(p_actor_id,p_institution_id,required_permission)
+    or not private.has_institution_permission_for_actor(p_actor_id,p_institution_id,'invitations.manage') then
     raise exception 'forbidden';
   end if;
   select * into rec
