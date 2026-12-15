@@ -31,12 +31,7 @@ describe('portal navigation', () => {
       'subjects',
       'catalogue',
       'assignment-support',
-      'assessment-prep',
-      'timetable',
-      'students-activity',
       'shorts',
-      'announcements',
-      'notifications',
       'profile',
     ]);
   });
@@ -46,17 +41,11 @@ describe('portal navigation', () => {
       'overview',
       'profile',
       'programmes',
-      'academics',
-      'assessment-prep',
       'assignment-support',
       'students',
       'lecturers',
       'records',
       'invitations',
-      'timetable',
-      'finance',
-      'announcements',
-      'notifications',
     ]);
   });
 
