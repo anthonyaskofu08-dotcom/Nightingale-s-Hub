@@ -67,7 +67,7 @@ export default function InstitutionStaffAccess({ institutionId, staff, notify }:
     const academic = await getInstitutionProgrammeData(institutionId);
     setProgrammes(academic.offerings
       .filter((item) => item.status === 'active')
-      .map((item) => ({ id: item.programme_id, name: item.programmes[0]?.name ?? 'Programme' })));
+      .map((item) => ({ id: item.programme_id, name: item.programmes?.name ?? 'Programme' })));
   };
 
   useEffect(() => {
@@ -81,7 +81,12 @@ export default function InstitutionStaffAccess({ institutionId, staff, notify }:
           .map((item) => ({ id: item.programme_id, name: item.programmes[0]?.name ?? 'Programme' })));
       })
       .catch((cause: unknown) => {
-        if (active) setError(cause instanceof Error ? cause.message : 'Staff responsibilities could not be loaded.');
+        if (active) {
+          const detail = cause as { code?: string };
+          setError(detail?.code === 'PGRST205' || detail?.code === '42P01'
+            ? 'Staff delegation is ready in the application but is waiting for its database migration.'
+            : cause instanceof Error ? cause.message : 'Staff responsibilities could not be loaded.');
+        }
       });
     return () => { active = false; };
   }, [institutionId]);
