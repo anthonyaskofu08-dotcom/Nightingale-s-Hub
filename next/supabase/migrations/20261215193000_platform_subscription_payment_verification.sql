@@ -10,6 +10,10 @@ alter table public.student_platform_subscriptions
   add column if not exists duration_days integer
   check (duration_days is null or duration_days between 1 and 730);
 
+create unique index if not exists student_platform_subscription_payments_one_pending_per_subscription
+  on public.student_platform_subscription_payments(subscription_id)
+  where status = 'pending';
+
 create or replace function private.review_platform_subscription_payment(
   p_payment_id uuid,
   p_actor_id uuid,
