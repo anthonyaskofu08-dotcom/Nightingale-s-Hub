@@ -58,6 +58,7 @@ export const navigation: Record<
       ['programmes', 'Programmes'],
       ['academics', 'Academic Structure'],
       ['assessment-prep', 'Examinations'],
+      ['assignment-support', 'Assignments'],
       ['students', 'Students'],
       ['lecturers', 'Staff and Delegated Access'],
       ['records', 'Official Records'],
