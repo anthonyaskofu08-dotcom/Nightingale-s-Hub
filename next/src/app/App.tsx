@@ -46,11 +46,13 @@ export default function App() {
     let active = true;
     setRoleReady(false);
     const resolveAccess = async () => {
-      let registrationCompletionFailed = false;
+      let lecturerCompletionFailed = false;
+      let lecturerSetupUnavailable = false;
       if (session.user.user_metadata?.registration_path === 'independent_lecturer') {
         const { error: completionError } = await requireSupabase().rpc('complete_independent_lecturer_registration');
         if (completionError) {
-          registrationCompletionFailed = true;
+          lecturerCompletionFailed = true;
+          lecturerSetupUnavailable = completionError.code === 'PGRST202' || completionError.code === '42883';
           console.error('[Nightingale] Independent lecturer account completion failed:', completionError);
         }
       } else if (session.user.user_metadata?.registration_path === 'independent_student') {
@@ -69,8 +71,10 @@ export default function App() {
       const roles = data?.map((item) => item.role) ?? [];
       const role = ['global_admin','institution_admin','institution_finance','institutional_student','tutor','lecturer','independent_lecturer','independent_student'].find((candidate) => roles.includes(candidate) && portalForRole[candidate]);
       if (role) { setPortal(portalForRole[role]); setPathway(pathwayForRole[role] ?? 'independent'); }
-      else if (registrationCompletionFailed) {
+      else if (lecturerSetupUnavailable) {
         setAccessError('Independent lecturer account setup is not yet available in the connected database. The database migration must be applied before this account can enter the Lecturer Portal.');
+      } else if (lecturerCompletionFailed) {
+        setAccessError('Your independent lecturer account could not be activated. Confirm your email address and try again. If the problem continues, contact support.');
       } else {
         setAccessError('Your account is awaiting activation. Contact your institution administrator for help.');
       }
