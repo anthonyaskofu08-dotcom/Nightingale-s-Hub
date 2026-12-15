@@ -153,7 +153,7 @@ Deno.serve(async (request) => {
         }
       }
 
-      const { data: profile, error: profileError } = await admin
+      const { data: profile } = await admin
         .from("profiles")
         .select("display_name")
         .eq("id", userId)
