@@ -6,7 +6,8 @@ Deno.serve(async (request) => {
     const body = await request.json(); const accountType = body.accountType === 'tutor' ? 'tutor' : body.accountType === 'student' ? 'student' : null;
     const identifier = String(body.identifier ?? '').trim();
     if (!accountType || !identifier) return respond({ error: 'Enter an account type and identifier.' }, 400);
-    const { admin, actorId, institutionId } = await requireInstitutionPermission(request, body.institutionId, 'invitations.manage');
+    const permission = accountType === 'student' ? 'students.manage' : 'staff.manage';
+    const { admin, actorId, institutionId } = await requireInstitutionPermission(request, body.institutionId, permission);
     const origin = configuredAppOrigin();
     if (!origin) return respond({ error: 'Invitation links are temporarily unavailable.' }, 503);
     const { data: record } = await provisioningRecord(admin, institutionId, accountType, identifier);
