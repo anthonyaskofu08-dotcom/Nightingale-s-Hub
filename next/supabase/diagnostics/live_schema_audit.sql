@@ -189,3 +189,50 @@ order by c.conrelid::regclass::text, c.conname;
 -- only when that value is true; it is kept separate to avoid assuming the
 -- internal migration schema exists in every project.
 -- select * from supabase_migrations.schema_migrations order by version;
+
+
+-- 12. Complete stored definitions for every public function.
+-- Use this result set to compare function bodies, not only signatures.
+select
+  p.proname as function_name,
+  pg_get_function_identity_arguments(p.oid) as identity_arguments,
+  pg_get_functiondef(p.oid) as complete_definition
+from pg_proc p
+join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public'
+order by p.proname, pg_get_function_identity_arguments(p.oid);
+
+-- 13. Table grants for exposed client roles and service_role.
+select
+  table_name,
+  grantee,
+  privilege_type,
+  is_grantable
+from information_schema.role_table_grants
+where table_schema = 'public'
+  and grantee in ('anon', 'authenticated', 'service_role')
+order by table_name, grantee, privilege_type;
+
+-- 14. Storage object policies (bucket access is separate from table RLS).
+select
+  policyname,
+  permissive,
+  roles,
+  cmd,
+  qual as using_expression,
+  with_check as check_expression
+from pg_policies
+where schemaname = 'storage'
+  and tablename = 'objects'
+order by policyname;
+
+-- 15. Per-table RLS and FORCE RLS state.
+select
+  c.relname as table_name,
+  c.relrowsecurity as rls_enabled,
+  c.relforcerowsecurity as rls_forced
+from pg_class c
+join pg_namespace n on n.oid = c.relnamespace
+where n.nspname = 'public'
+  and c.relkind in ('r', 'p')
+order by c.relname;
