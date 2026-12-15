@@ -958,7 +958,7 @@ begin
   end if;
   if to_regclass('public.assessment_attempt_responses') is not null then
     execute 'drop policy if exists assessment_responses_delegated_read on public.assessment_attempt_responses';
-    execute 'create policy assessment_responses_delegated_read on public.assessment_attempt_responses for select to authenticated using (exists (select 1 from public.assessment_attempts x join public.assessments a on a.id=x.assessment_id where x.id=attempt_id and private.has_institution_permission(a.institution_id,''assessments.read'')))';
+    execute 'create policy assessment_responses_delegated_read on public.assessment_attempt_responses for select to authenticated using (exists (select 1 from public.assessment_attempts x join public.assessments a on a.id=x.assessment_id where x.id=attempt_id and (public.is_global_admin() or private.has_institution_permission(a.institution_id,''assessments.read''))))';
   end if;
   if to_regclass('public.assessment_audit_events') is not null then
     execute 'drop policy if exists assessment_audit_delegated_read on public.assessment_audit_events';
