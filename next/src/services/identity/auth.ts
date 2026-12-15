@@ -43,7 +43,12 @@ export async function registerIndependentStaff(input: { name: string; email: str
   if (error) throw error;
   if (data.session) {
     const { error: completionError } = await client.rpc('complete_independent_staff_registration');
-    if (completionError) throw completionError;
+    if (completionError) {
+      if (completionError.code === 'PGRST202' || completionError.code === '42883' || completionError.code === '42P01') {
+        throw new Error('School staff registration is not enabled in the connected database yet. The staff delegation migration must be applied first.');
+      }
+      throw completionError;
+    }
   }
   return data;
 }
@@ -120,7 +125,13 @@ export async function loginSchoolStaff(input: { schoolCode: string; staffNumber:
       password: input.password,
     },
   });
-  if (error) throw error;
+  if (error) {
+    const status = (error as { context?: { status?: number } }).context?.status;
+    if (status === 404 || error.code === 'NOT_FOUND') {
+      throw new Error('School staff sign-in is not enabled in the connected backend yet. The staff migration and institutional-login function must be deployed first.');
+    }
+    throw error;
+  }
   if (!data?.access_token || !data?.refresh_token) throw new Error('Those school staff details could not be verified.');
   const { data: sessionData, error: sessionError } = await requireSupabase().auth.setSession({
     access_token: data.access_token,
