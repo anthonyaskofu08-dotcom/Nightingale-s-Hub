@@ -2,11 +2,8 @@ name: Nightingale Hub CI
 
 on:
   push:
-    branches:
-      - codex/accounting-live-classroom-completion-20261214
   pull_request:
-    branches:
-      - codex/accounting-live-classroom-completion-20261214
+  workflow_dispatch:
 
 permissions:
   contents: read
