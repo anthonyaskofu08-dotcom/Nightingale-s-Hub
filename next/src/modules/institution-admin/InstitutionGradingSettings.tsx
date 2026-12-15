@@ -106,7 +106,7 @@ export default function InstitutionGradingSettings({ institutionId }: { institut
     }));
     if (parsed.some((band) => !band.grade || !Number.isFinite(band.minimum) || !Number.isFinite(band.maximum)
       || band.minimum < 0 || band.maximum > 100 || band.maximum < band.minimum
-      || !Number.isInteger(band.minimum * 100) || !Number.isInteger(band.maximum * 100))) {
+      || Math.abs(band.minimum * 100 - Math.round(band.minimum * 100)) > 0.000001 || Math.abs(band.maximum * 100 - Math.round(band.maximum * 100)) > 0.000001)) {
       throw new Error('Complete every grade band using valid marks from 0 to 100, to two decimal places.');
     }
     parsed.sort((a, b) => a.minimum - b.minimum);
@@ -176,7 +176,7 @@ export default function InstitutionGradingSettings({ institutionId }: { institut
     ) : latestSchemes.map((scheme) => {
       const effective = scheme.effective_from <= today();
       const scope = scheme.learning_level_id
-        ? `${programmeOptions.find((item) => item.id === scheme.programme_id)?.name ?? 'Programme'} · ${levelOptions.find((item) => item.id === scheme.learning_level_id)?.name ?? 'Learning level'}`
+        ? `${programmeOptions.find((item) => item.id === scheme.programme_id)?.name ?? 'Programme'} · ${data?.levels.find((item) => item.id === scheme.learning_level_id)?.name ?? 'Learning level'}`
         : scheme.programme_id
           ? programmeOptions.find((item) => item.id === scheme.programme_id)?.name ?? 'Programme'
           : 'All programmes';
@@ -203,7 +203,7 @@ export default function InstitutionGradingSettings({ institutionId }: { institut
     {formOpen && <Card>
       <div className="section-heading">
         <div><h3>{editing ? `Create version ${editing.version + 1}` : 'Configure grading scheme'}</h3><p className="muted">Enter the exact grading scale used by the school. Nightingale's Hub does not impose default grade boundaries.</p></div>
-        <Button onClick={() => setFormOpen(false)} disabled={busy}>Cancel</Button>
+        <Button type="button" onClick={() => setFormOpen(false)} disabled={busy}>Cancel</Button>
       </div>
       <form onSubmit={(event) => void submit(event)}>
         <label className="field-label">Scheme name<input value={schemeName} onChange={(event) => setSchemeName(event.target.value)} maxLength={100} required placeholder="e.g. Diploma in Nursing grading" /></label>
@@ -213,7 +213,7 @@ export default function InstitutionGradingSettings({ institutionId }: { institut
           <label className="field-label">Rounding rule<select value={roundingMode} onChange={(event) => setRoundingMode(event.target.value as RoundingMode)}><option value="whole_number">Nearest whole number</option><option value="one_decimal">One decimal place</option><option value="two_decimals">Two decimal places</option></select></label>
           <label className="field-label">Effective from<input type="date" value={effectiveFrom} onChange={(event) => setEffectiveFrom(event.target.value)} required /></label>
         </div>
-        <div className="section-heading"><h4>Grade bands</h4><Button onClick={() => setBands((current) => [...current, blankBand()])} disabled={busy}>Add grade band</Button></div>
+        <div className="section-heading"><h4>Grade bands</h4><Button type="button" onClick={() => setBands((current) => [...current, blankBand()])} disabled={busy}>Add grade band</Button></div>
         {bands.map((band, index) => <div className="card" key={index}>
           <div className="grid two">
             <label className="field-label">Grade label<input value={band.grade} onChange={(event) => updateBand(index, 'grade', event.target.value)} required maxLength={20} placeholder="e.g. A" /></label>
@@ -223,7 +223,7 @@ export default function InstitutionGradingSettings({ institutionId }: { institut
           </div>
           <div className="button-row">
             <label className="field-label">Result outcome<select value={band.outcome} onChange={(event) => updateBand(index, 'outcome', event.target.value)}><option value="pass">Pass</option><option value="fail">Fail</option></select></label>
-            <Button disabled={busy || bands.length === 1} onClick={() => setBands((current) => current.filter((_, i) => i !== index))}>Remove band</Button>
+            <Button type="button" disabled={busy || bands.length === 1} onClick={() => setBands((current) => current.filter((_, i) => i !== index))}>Remove band</Button>
           </div>
         </div>)}
         <p className="muted">Bands must cover 0–100%, without overlaps or gaps. A saved version is retained permanently; later edits create another version.</p>
