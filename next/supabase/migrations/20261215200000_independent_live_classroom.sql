@@ -91,6 +91,20 @@ create policy independent_class_messages_edit_own
   using (sender_id = auth.uid() and private.can_access_independent_class(class_id))
   with check (sender_id = auth.uid() and private.can_access_independent_class(class_id));
 
+do $
+begin
+  if not exists (
+    select 1
+    from pg_publication_tables
+    where pubname = 'supabase_realtime'
+      and schemaname = 'public'
+      and tablename = 'independent_class_messages'
+  ) then
+    alter publication supabase_realtime add table public.independent_class_messages;
+  end if;
+end;
+$;
+
 create table if not exists public.independent_class_attendance (
   id uuid primary key default gen_random_uuid(),
   class_id uuid not null references public.independent_lecturer_classes(id) on delete cascade,
