@@ -36,7 +36,8 @@ create table if not exists public.institution_staff_access (
     'registrar',
     'head_of_department',
     'finance_officer',
-    'examinations_officer'
+    'examinations_officer',
+    'student_affairs_officer'
   )),
   role_title text not null,
   programme_id uuid references public.programmes(id),
@@ -108,9 +109,6 @@ as $function$
           when 'finance_officer' then required_permission = any(array[
             'finance.view','finance.record','finance.approve','finance.post','finance.reverse','finance.reconcile'
           ])
-          when 'student_affairs_officer' then p_permission = any(array[
-            'institution.read','students.read','announcements.read','announcements.manage','notifications.read'
-          ])
           when 'student_affairs_officer' then required_permission = any(array[
             'institution.read','students.read','announcements.read','announcements.manage','notifications.read'
           ])
@@ -162,6 +160,9 @@ as $function$
           ])
           when 'finance_officer' then p_permission = any(array[
             'finance.view','finance.record','finance.approve','finance.post','finance.reverse','finance.reconcile'
+          ])
+          when 'student_affairs_officer' then p_permission = any(array[
+            'institution.read','students.read','announcements.read','announcements.manage','notifications.read'
           ])
           else false
         end
