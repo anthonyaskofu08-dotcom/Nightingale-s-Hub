@@ -13,6 +13,7 @@ import ShortsWorkspace from './ShortsWorkspace';
 import ClinicalCaseWorkspace from './ClinicalCaseWorkspace';
 import PublicationsWorkspace from './PublicationsWorkspace';
 import TimetableWorkspace from './TimetableWorkspace';
+import InstitutionHostelsWorkspace from '../institution-admin/InstitutionHostelsWorkspace';
 import AnnouncementsWorkspace from './AnnouncementsWorkspace';
 import InstitutionFinanceWorkspace from './InstitutionFinanceWorkspace';
 import StudentSubscriptionWorkspace from '../student/StudentSubscriptionWorkspace';
@@ -522,7 +523,7 @@ const modules: Partial<Record<ScreenId, ModuleSpec>> = {
 export function hasModuleWorkspace(screen: ScreenId) {
   // These routes are owned by the authenticated Global Admin screens, not the generic module fallback.
   if (['users', 'institutions', 'platform-analytics', 'content-management'].includes(screen)) return false;
-  return screen === 'timetable' || screen === 'announcements' || screen === 'finance' || Boolean(modules[screen]);
+  return screen === 'timetable' || screen === 'hostels' || screen === 'announcements' || screen === 'finance' || Boolean(modules[screen]);
 }
 
 export default function ModuleWorkspace({
@@ -536,6 +537,9 @@ export default function ModuleWorkspace({
 }) {
   if (screen === 'timetable') {
     return <TimetableWorkspace role={portal}/>;
+  }
+  if (screen === 'hostels') {
+    return <InstitutionHostelsWorkspace />;
   }
   if (screen === 'announcements') {
     return <AnnouncementsWorkspace role={portal}/>;
