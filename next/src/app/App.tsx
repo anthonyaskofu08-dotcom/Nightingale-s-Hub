@@ -263,7 +263,8 @@ function DemoApp({ authenticated = false, userId, displayName, onLogout, initial
 
   const notify = (message: string) => setToast(message);
   const navigate = (next: ScreenId) => {
-    if (portal === 'admin' && staffAccessProfiles.length > 0 && !getStaffAccessAllowedScreens(staffAccessProfiles).has(next)) {
+    const restrictedStaffProfiles = staffAccessProfiles.filter((profile) => profile !== 'independent_lecturer' && profile !== 'institution_lecturer');
+    if (portal === 'admin' && restrictedStaffProfiles.length > 0 && !getStaffAccessAllowedScreens(staffAccessProfiles).has(next)) {
       notify('This page is outside your delegated school responsibility.');
       return;
     }
