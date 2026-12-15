@@ -24,8 +24,8 @@ export default function LiveClassroom({ sessionId, independentClassId, title, on
   const roomRef = useRef<Room | null>(null);
   const [connected, setConnected] = useState(false);
   const [connecting, setConnecting] = useState(false);
-  const [muted, setMuted] = useState(false);
-  const [cameraOff, setCameraOff] = useState(false);
+  const [muted, setMuted] = useState(true);
+  const [cameraOff, setCameraOff] = useState(true);
   const [sharing, setSharing] = useState(false);
   const [participantCount, setParticipantCount] = useState(1);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -138,8 +138,8 @@ export default function LiveClassroom({ sessionId, independentClassId, title, on
           await room.disconnect();
           return;
         }
-        await room.localParticipant.setCameraEnabled(true);
-        await room.localParticipant.setMicrophoneEnabled(true);
+        await room.localParticipant.setCameraEnabled(false);
+        await room.localParticipant.setMicrophoneEnabled(false);
         for (const publication of room.localParticipant.videoTrackPublications.values()) {
           if (publication.track) addTrackElement(publication.track, 'You');
         }
