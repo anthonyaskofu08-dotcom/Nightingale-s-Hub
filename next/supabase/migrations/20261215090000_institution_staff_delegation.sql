@@ -37,7 +37,8 @@ create table if not exists public.institution_staff_access (
     'head_of_department',
     'finance_officer',
     'examinations_officer',
-    'student_affairs_officer'
+    'student_affairs_officer',
+    'matron'
   )),
   role_title text not null,
   programme_id uuid references public.programmes(id),
@@ -112,6 +113,9 @@ as $function$
           when 'student_affairs_officer' then required_permission = any(array[
             'institution.read','students.read','announcements.read','announcements.manage','notifications.read'
           ])
+          when 'matron' then required_permission = any(array[
+            'institution.read','hostels.read','hostels.manage'
+          ])
           else false
         end
     );
@@ -163,6 +167,9 @@ as $function$
           ])
           when 'student_affairs_officer' then p_permission = any(array[
             'institution.read','students.read','announcements.read','announcements.manage','notifications.read'
+          ])
+          when 'matron' then p_permission = any(array[
+            'institution.read','hostels.read','hostels.manage'
           ])
           else false
         end
@@ -223,7 +230,7 @@ begin
     raise exception 'Programme-specific delegation is not enabled yet';
   end if;
 
-  if p_access_profile is null or p_access_profile not in ('registrar','head_of_department','examinations_officer','finance_officer','student_affairs_officer') then
+  if p_access_profile is null or p_access_profile not in ('registrar','head_of_department','examinations_officer','finance_officer','student_affairs_officer','matron') then
     raise exception 'Choose a supported institutional responsibility';
   end if;
 
@@ -314,6 +321,7 @@ begin
         when 'examinations_officer' then 'Examinations Officer'
         when 'finance_officer' then 'Finance Officer'
         when 'student_affairs_officer' then 'Student Affairs Officer'
+        when 'matron' then 'Matron / Hostel Warden'
       end
     );
 
@@ -1558,6 +1566,15 @@ begin
     return query select
       'student_affairs_officer'::text,'Student Affairs Officer'::text,
       'Student directory visibility and institution-wide announcements and updates.'::text;
+  end if;
+
+  if to_regclass('public.institution_hostel_blocks') is not null
+    and to_regclass('public.institution_hostels') is not null
+    and to_regclass('public.institution_hostel_allocations') is not null
+    and to_regclass('public.institution_hostel_condition_logs') is not null then
+    return query select
+      'matron'::text,'Matron / Hostel Warden'::text,
+      'Manage hostel blocks, room capacity, student accommodation and inspection records.'::text;
   end if;
 end;
 $function$;
