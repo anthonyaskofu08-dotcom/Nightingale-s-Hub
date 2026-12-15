@@ -1467,7 +1467,15 @@ begin
   if exists(
     select 1 from public.role_assignments
     where user_id=current_user_id and role='independent_staff' and status<>'active'
-  ) then raise exception 'school staff account is not active'; end if;
+  ) then
+    if exists(
+      select 1 from public.role_assignments r
+      join public.institution_memberships m on m.user_id=r.user_id and m.institution_id=r.institution_id and m.status='active'
+      join public.institution_staff_access a on a.user_id=r.user_id and a.institution_id=r.institution_id and a.status='active'
+      where r.user_id=current_user_id and r.role='institution_staff' and r.status='active'
+    ) then return;
+    else raise exception 'school staff account is not active'; end if;
+  end if;
 
   insert into public.profiles(id,display_name)
   values(current_user_id,coalesce(user_record.raw_user_meta_data->>'display_name',''))
@@ -1519,7 +1527,14 @@ begin
   if exists(
     select 1 from public.role_assignments
     where user_id=current_user_id and role='independent_lecturer' and status<>'active'
-  ) then raise exception 'independent lecturer account is not active'; end if;
+  ) then
+    if exists(
+      select 1 from public.role_assignments r
+      join public.institution_memberships m on m.user_id=r.user_id and m.institution_id=r.institution_id and m.status='active'
+      where r.user_id=current_user_id and r.role in ('lecturer','tutor') and r.status='active'
+    ) then return;
+    else raise exception 'independent lecturer account is not active'; end if;
+  end if;
 
   insert into public.profiles(id,display_name)
   values(current_user_id,coalesce(user_record.raw_user_meta_data->>'display_name',''))
