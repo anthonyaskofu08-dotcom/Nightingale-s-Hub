@@ -10,7 +10,8 @@ import type { Portal, ProgrammeId, ScreenId, StudentPathway } from '../data/mode
 import type { Session } from '@supabase/supabase-js';
 import AuthScreens from '../modules/identity/AuthScreens';
 import { isSupabaseConfigured, requireSupabase } from '../services/supabase/client';
-import { signOut } from '../services/identity/auth';
+import { getMyInstitutionStaffAccess, signOut } from '../services/identity/auth';
+import { getStaffAccessAllowedScreens } from '../data/institutionStaffAccess';
 import InstitutionalRecords from '../modules/institution-admin/InstitutionalRecords';
 import { LinkInstitutionInvitation } from '../modules/identity/AuthScreens';
 import GlobalAdminScreens from '../modules/global-admin/GlobalAdminScreens';
@@ -30,6 +31,7 @@ export default function App() {
   const [portal, setPortal] = useState<Portal>('student');
   const [pathway, setPathway] = useState<StudentPathway>('independent');
   const [accessError, setAccessError] = useState('');
+  const [staffAccessProfiles, setStaffAccessProfiles] = useState<string[]>([]);
   const [passwordRecovery, setPasswordRecovery] = useState(false);
 
   useEffect(() => {
@@ -42,7 +44,7 @@ export default function App() {
 
   useEffect(() => {
     if (passwordRecovery || location.pathname === '/reset-password') { setRoleReady(true); return; }
-    if (!session?.user) { setRoleReady(true); return; }
+    if (!session?.user) { setStaffAccessProfiles([]); setRoleReady(true); return; }
     let active = true;
     setRoleReady(false);
     const resolveAccess = async () => {
@@ -69,8 +71,21 @@ export default function App() {
         throw error;
       }
       const roles = data?.map((item) => item.role) ?? [];
+      const delegatedAccess = await getMyInstitutionStaffAccess();
+      const delegatedProfiles = [...new Set(delegatedAccess.map((item) => item.access_profile))];
+      if (!active) return;
+      setStaffAccessProfiles(delegatedProfiles);
       const role = ['global_admin','institution_admin','institution_finance','institutional_student','tutor','lecturer','independent_lecturer','independent_student'].find((candidate) => roles.includes(candidate) && portalForRole[candidate]);
-      if (role) { setPortal(portalForRole[role]); setPathway(pathwayForRole[role] ?? 'independent'); }
+      if (role === 'global_admin' || role === 'institution_admin' || role === 'institution_finance') {
+        setPortal(portalForRole[role]);
+        setPathway(pathwayForRole[role] ?? 'independent');
+      } else if (delegatedProfiles.length > 0) {
+        setPortal('admin');
+        setPathway('independent');
+      } else if (role) {
+        setPortal(portalForRole[role]);
+        setPathway(pathwayForRole[role] ?? 'independent');
+      }
       else if (lecturerSetupUnavailable) {
         setAccessError('Independent lecturer account setup is not yet available in the connected database. The database migration must be applied before this account can enter the Lecturer Portal.');
       } else if (lecturerCompletionFailed) {
@@ -92,7 +107,7 @@ export default function App() {
   if (location.pathname === '/reset-password') return <AuthScreens recoveryValid={passwordRecovery} onSession={(nextSession) => setSession(nextSession)} onDemo={() => setDemo(true)}/>;
   if (session && location.pathname === '/invitation') return <LinkInstitutionInvitation session={session} onLinked={() => location.replace('/')}/>;
   if (session && !roleReady && !accessError) return <main className="identity-page"><p>Loading your secure account permissions...</p></main>;
-  if (session && !accessError) return <DemoApp key={`${portal}-${pathway}`} authenticated userId={session.user.id} displayName={String(session.user.user_metadata?.display_name ?? session.user.email ?? 'My account')} onLogout={() => { void signOut(); }} initialPortal={portal} initialPathway={pathway}/>;
+  if (session && !accessError) return <DemoApp key={`${portal}-${pathway}`} authenticated userId={session.user.id} displayName={String(session.user.user_metadata?.display_name ?? session.user.email ?? 'My account')} onLogout={() => { void signOut(); }} initialPortal={portal} initialPathway={pathway} staffAccessProfiles={staffAccessProfiles}/>;
   if (demo) return <DemoApp onLogout={() => setDemo(false)} initialPortal="student" initialPathway="independent"/>;
   if (!ready) return <main className="identity-page"><p>Loading secure account session...</p></main>;
   if (session && accessError) return <main className="identity-page"><div className="identity-card"><h1>{session.user.user_metadata?.registration_path === 'institution_applicant' ? 'Application pending review' : 'Account access'}</h1><p>{session.user.user_metadata?.registration_path === 'institution_applicant' ? 'Your email-confirmed institution application is submitted for review. No institution administrator access is active until verification and approval.' : accessError}</p><button className="button" onClick={() => void signOut()}>Log out</button></div></main>;
@@ -108,7 +123,7 @@ const labels: Record<ScreenId, string> = {
   'content-management': 'Platform Content Management', users: 'Platform User Management', institutions: 'Institution Management', 'library-admin': 'Global Academic Library', 'knowledge-engine': 'Knowledge Engine', 'resource-review': 'Resource Approval Queue', moderation: 'Content Moderation', 'publications-admin': 'Nightingale Publications Administration', 'shorts-admin': 'Nightingale Shorts Administration', 'platform-analytics': 'Platform Analytics', 'audit-log': 'Audit Log', 'announcements-admin': 'Platform Announcements', support: 'Support and Exceptional Cases', settings: 'System Configuration', 'system-activity': 'Administrator Activity History',
 };
 
-function DemoApp({ authenticated = false, userId, displayName, onLogout, initialPortal, initialPathway }: { authenticated?: boolean; userId?: string; displayName?: string; onLogout: () => void; initialPortal: Portal; initialPathway: StudentPathway }) {
+function DemoApp({ authenticated = false, userId, displayName, onLogout, initialPortal, initialPathway, staffAccessProfiles = [] }: { authenticated?: boolean; userId?: string; displayName?: string; onLogout: () => void; initialPortal: Portal; initialPathway: StudentPathway; staffAccessProfiles?: string[] }) {
   const [portal, setPortal] = useState<Portal>(initialPortal);
   const [pathway, setPathway] = useState<StudentPathway>(initialPathway);
   const [screen, setScreen] = useState<ScreenId>('overview');
@@ -218,7 +233,14 @@ function DemoApp({ authenticated = false, userId, displayName, onLogout, initial
   }, [menuOpen, mobile]);
 
   const notify = (message: string) => setToast(message);
-  const navigate = (next: ScreenId) => { setScreen(next); titleRef.current?.focus(); };
+  const navigate = (next: ScreenId) => {
+    if (portal === 'admin' && staffAccessProfiles.length > 0 && !getStaffAccessAllowedScreens(staffAccessProfiles).has(next)) {
+      notify('This page is outside your delegated school responsibility.');
+      return;
+    }
+    setScreen(next);
+    titleRef.current?.focus();
+  };
   const changePortal = (next: Portal) => {
     setPortal(next);
     setScreen('overview');
@@ -229,7 +251,7 @@ function DemoApp({ authenticated = false, userId, displayName, onLogout, initial
   };
 
   return <div className="app-shell">
-    <Sidebar portal={portal} activeScreen={screen} isOpen={menuOpen} mobile={mobile} onNavigate={navigate} onClose={() => setMenuOpen(false)} authenticated={authenticated} displayName={displayName}/>
+    <Sidebar portal={portal} activeScreen={screen} isOpen={menuOpen} mobile={mobile} onNavigate={navigate} onClose={() => setMenuOpen(false)} authenticated={authenticated} displayName={displayName} staffAccessProfiles={staffAccessProfiles}/>
     <main className="main-content" inert={mobile && menuOpen}>
       <Topbar portal={portal} pathway={pathway} title={labels[screen]} titleRef={titleRef} menuOpen={menuOpen} menuButtonRef={menuButtonRef} onMenuToggle={() => setMenuOpen((value) => !value)} onPortalChange={changePortal} onPathwayChange={setPathway} demoMode={!authenticated} onLogout={onLogout} displayName={displayName} academicDetails={academicDetails} onOverview={() => navigate('overview')} onNavigate={navigate}/>
       <div className="content">
