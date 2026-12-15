@@ -71,6 +71,7 @@ create table if not exists public.independent_class_messages (
 create index if not exists independent_class_messages_class_time_idx
   on public.independent_class_messages(class_id, created_at asc);
 alter table public.independent_class_messages enable row level security;
+grant all on public.independent_class_messages to service_role;
 revoke all on public.independent_class_messages from public, anon, authenticated;
 grant select, insert on public.independent_class_messages to authenticated;
 grant update(body, edited_at, deleted_at) on public.independent_class_messages to authenticated;
@@ -122,6 +123,7 @@ create unique index if not exists independent_class_attendance_one_open
 create index if not exists independent_class_attendance_class_time_idx
   on public.independent_class_attendance(class_id, joined_at desc);
 alter table public.independent_class_attendance enable row level security;
+grant all on public.independent_class_attendance to service_role;
 revoke all on public.independent_class_attendance from public, anon, authenticated;
 grant select on public.independent_class_attendance to authenticated;
 create policy independent_class_attendance_read
