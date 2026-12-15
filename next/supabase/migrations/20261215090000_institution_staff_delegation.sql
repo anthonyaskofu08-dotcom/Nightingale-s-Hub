@@ -260,6 +260,7 @@ declare
   actor_id uuid := auth.uid();
   clean_title text;
   staff_sequence bigint;
+  existing_staff_number text;
   affected_id uuid;
 begin
   if actor_id is null then
@@ -386,29 +387,37 @@ begin
       end
     );
 
-    insert into public.institution_staff_counters(institution_id,next_value)
-    values(p_institution_id,1)
-    on conflict(institution_id) do nothing;
-    update public.institution_staff_counters
-       set next_value=next_value+1
-     where institution_id=p_institution_id
-     returning next_value-1 into staff_sequence;
+    select d.staff_number into existing_staff_number
+    from public.institution_staff_directory d
+    where d.institution_id=p_institution_id and d.user_id=p_user_id
+    for update;
 
-    insert into public.institution_staff_directory(
-      institution_id,user_id,staff_number,normalized_staff_number,full_name,job_title,status,created_by
-    )
-    select p_institution_id,p_user_id,
-      'STF-' || lpad(staff_sequence::text,4,'0'),
-      'stf' || lpad(staff_sequence::text,4,'0'),
-      coalesce(nullif(trim(pr.display_name),''),nullif(trim(u.raw_user_meta_data->>'display_name'),''),u.email),
-      clean_title,'active',actor_id
-    from auth.users u left join public.profiles pr on pr.id=u.id
-    where u.id=p_user_id
-    on conflict(institution_id,user_id) do update
-      set full_name=excluded.full_name,
-          job_title=excluded.job_title,
-          status='active',
-          updated_at=now();
+    if existing_staff_number is null then
+      insert into public.institution_staff_counters(institution_id,next_value)
+      values(p_institution_id,1)
+      on conflict(institution_id) do nothing;
+      update public.institution_staff_counters
+         set next_value=next_value+1
+       where institution_id=p_institution_id
+       returning next_value-1 into staff_sequence;
+
+      insert into public.institution_staff_directory(
+        institution_id,user_id,staff_number,normalized_staff_number,full_name,job_title,status,created_by
+      )
+      select p_institution_id,p_user_id,
+        'STF-' || lpad(staff_sequence::text,4,'0'),
+        'stf' || lpad(staff_sequence::text,4,'0'),
+        coalesce(nullif(trim(pr.display_name),''),nullif(trim(u.raw_user_meta_data->>'display_name'),''),u.email),
+        clean_title,'active',actor_id
+      from auth.users u left join public.profiles pr on pr.id=u.id
+      where u.id=p_user_id;
+    else
+      update public.institution_staff_directory d
+      set full_name=coalesce(nullif(trim(pr.display_name),''),nullif(trim(u.raw_user_meta_data->>'display_name'),''),u.email),
+          job_title=clean_title,status='active',updated_at=now()
+      from auth.users u left join public.profiles pr on pr.id=u.id
+      where d.institution_id=p_institution_id and d.user_id=p_user_id and u.id=p_user_id;
+    end if;
 
     insert into public.institution_staff_access(
       institution_id,user_id,access_profile,role_title,programme_id,status,granted_by,revoked_at,updated_at
