@@ -317,12 +317,7 @@ begin
           and r.institution_id is null and r.status = 'active'
       )
       or exists (
-        select 1
-        from public.role_assignments r
-        join public.institution_memberships m
-          on m.user_id = r.user_id
-         and m.institution_id = r.institution_id
-         and m.status = 'active'
+        select 1 from public.role_assignments r
         where r.user_id = p_user_id
           and r.institution_id = p_institution_id
           and r.role in ('lecturer','tutor','institution_staff')
@@ -2150,8 +2145,6 @@ begin
     )
     or exists(
       select 1 from public.role_assignments r
-      join public.institution_memberships m on m.user_id=r.user_id
-        and m.institution_id=r.institution_id and m.status='active'
       where r.user_id=p_user_id and r.institution_id=p_institution_id
         and r.role in ('lecturer','tutor','institution_staff') and r.status='active'
     )
