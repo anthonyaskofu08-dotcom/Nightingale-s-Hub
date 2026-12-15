@@ -44,6 +44,7 @@ export const navigation: Record<
       ['resources', 'Teaching Materials'],
       ['assignment-support', 'Assignments'],
       ['shorts', 'Shorts'],
+      ['subscription', 'My Subscription'],
       ['profile', 'My Profile'],
     ],
   },
