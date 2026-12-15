@@ -1276,3 +1276,114 @@ begin
   end if;
 end;
 $delegated_records_functions$;
+
+
+create or replace function public.complete_independent_staff_registration()
+returns void
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth
+as $function$
+declare
+  current_user_id uuid := auth.uid();
+  user_record record;
+begin
+  if current_user_id is null then raise exception 'authentication required'; end if;
+
+  select id,email_confirmed_at,raw_user_meta_data into user_record
+  from auth.users where id=current_user_id;
+  if not found or user_record.email_confirmed_at is null then raise exception 'email verification required'; end if;
+  if user_record.raw_user_meta_data->>'registration_path' is distinct from 'independent_staff' then
+    raise exception 'school staff registration required';
+  end if;
+
+  if exists(
+    select 1 from public.role_assignments
+    where user_id=current_user_id and status='active' and role not in ('independent_staff')
+  ) then raise exception 'account already has another active role'; end if;
+
+  if exists(
+    select 1 from public.role_assignments
+    where user_id=current_user_id and role='independent_staff' and status<>'active'
+  ) then raise exception 'school staff account is not active'; end if;
+
+  insert into public.profiles(id,display_name)
+  values(current_user_id,coalesce(user_record.raw_user_meta_data->>'display_name',''))
+  on conflict(id) do nothing;
+
+  insert into public.role_assignments(user_id,role,institution_id,status)
+  values(current_user_id,'independent_staff',null,'active')
+  on conflict do nothing;
+
+  insert into public.audit_events(actor_id,action,target_type,target_id)
+  values(current_user_id,'independent_staff_account_completed','user',current_user_id::text);
+end;
+$function$;
+
+revoke all on function public.complete_independent_staff_registration() from public,anon;
+grant execute on function public.complete_independent_staff_registration() to authenticated;
+
+create or replace function public.find_assignable_institution_staff(
+  p_institution_id uuid,
+  p_email text
+)
+returns table(user_id uuid,email text,display_name text,account_role text)
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog, public, auth
+as $function$
+begin
+  if not public.is_active_institution_admin(p_institution_id) then raise exception 'forbidden'; end if;
+  if nullif(trim(p_email),'') is null or length(trim(p_email))>254 then return; end if;
+
+  return query
+    select u.id,u.email,coalesce(nullif(trim(p.display_name),''),u.raw_user_meta_data->>'display_name','Staff member'),
+      r.role
+    from auth.users u
+    join public.role_assignments r on r.user_id=u.id and r.status='active'
+    left join public.profiles p on p.id=u.id
+    where lower(u.email)=lower(trim(p_email))
+      and u.email_confirmed_at is not null
+      and (
+        (r.role in ('independent_staff','independent_lecturer') and r.institution_id is null)
+        or (r.role in ('lecturer','tutor','institution_staff') and r.institution_id=p_institution_id)
+      )
+    order by case r.role
+      when 'institution_staff' then 1
+      when 'lecturer' then 2
+      when 'tutor' then 3
+      when 'independent_staff' then 4
+      else 5 end
+    limit 1;
+end;
+$function$;
+
+revoke all on function public.find_assignable_institution_staff(uuid,text) from public,anon;
+grant execute on function public.find_assignable_institution_staff(uuid,text) to authenticated;
+
+create or replace function public.list_institution_staff_access(p_institution_id uuid)
+returns table(
+  id uuid,user_id uuid,email text,display_name text,access_profile text,
+  role_title text,status text,created_at timestamptz
+)
+language plpgsql
+stable
+security definer
+set search_path = pg_catalog, public, auth
+as $function$
+begin
+  if not public.is_active_institution_admin(p_institution_id) then raise exception 'forbidden'; end if;
+  return query
+    select a.id,a.user_id,u.email,coalesce(nullif(trim(p.display_name),''),u.raw_user_meta_data->>'display_name','Staff member'),
+      a.access_profile,a.role_title,a.status,a.created_at
+    from public.institution_staff_access a
+    join auth.users u on u.id=a.user_id
+    left join public.profiles p on p.id=a.user_id
+    where a.institution_id=p_institution_id and a.status='active'
+    order by a.created_at desc;
+end;
+$function$;
+
+revoke all on function public.list_institution_staff_access(uuid) from public,anon;
+grant execute on function public.list_institution_staff_access(uuid) to authenticated;
