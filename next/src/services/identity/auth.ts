@@ -27,6 +27,27 @@ export async function registerIndependentLecturer(input: { name: string; email: 
   return data;
 }
 
+export async function registerIndependentStaff(input: { name: string; email: string; password: string }) {
+  const client = requireSupabase();
+  const { data, error } = await client.auth.signUp({
+    email: input.email.trim(),
+    password: input.password,
+    options: {
+      emailRedirectTo: `${window.location.origin}/`,
+      data: {
+        display_name: input.name.trim(),
+        registration_path: 'independent_staff',
+      },
+    },
+  });
+  if (error) throw error;
+  if (data.session) {
+    const { error: completionError } = await client.rpc('complete_independent_staff_registration');
+    if (completionError) throw completionError;
+  }
+  return data;
+}
+
 export async function registerIndependentStudent(input: { name: string; email: string; password: string } & AcademicChoice) {
   const client = requireSupabase();
 
