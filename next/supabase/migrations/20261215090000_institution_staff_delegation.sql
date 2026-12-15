@@ -108,6 +108,12 @@ as $function$
           when 'finance_officer' then required_permission = any(array[
             'finance.view','finance.record','finance.approve','finance.post','finance.reverse','finance.reconcile'
           ])
+          when 'student_affairs_officer' then p_permission = any(array[
+            'institution.read','students.read','announcements.read','announcements.manage','notifications.read'
+          ])
+          when 'student_affairs_officer' then required_permission = any(array[
+            'institution.read','students.read','announcements.read','announcements.manage','notifications.read'
+          ])
           else false
         end
     );
@@ -216,7 +222,7 @@ begin
     raise exception 'Programme-specific delegation is not enabled yet';
   end if;
 
-  if p_access_profile not in ('registrar','head_of_department','examinations_officer','finance_officer') then
+  if p_access_profile not in ('registrar','head_of_department','examinations_officer','finance_officer','student_affairs_officer') then
     raise exception 'Choose a supported institutional responsibility';
   end if;
 
@@ -295,6 +301,7 @@ begin
         when 'head_of_department' then 'Head of Department'
         when 'examinations_officer' then 'Examinations Officer'
         when 'finance_officer' then 'Finance Officer'
+        when 'student_affairs_officer' then 'Student Affairs Officer'
       end
     );
 
@@ -987,6 +994,15 @@ begin
     $function$;
     execute 'revoke all on function public.can_access_live_class_session(uuid) from public,anon';
     execute 'grant execute on function public.can_access_live_class_session(uuid) to authenticated';
+  end if;
+
+  if to_regclass('public.institution_announcements') is not null then
+    execute 'drop policy if exists institution_announcements_read_scoped on public.institution_announcements';
+    execute 'create policy institution_announcements_read_scoped on public.institution_announcements for select to authenticated using (public.is_global_admin() or public.is_active_institution_admin(institution_id) or private.has_institution_permission(institution_id,''announcements.read'') or (status=''published'' and exists(select 1 from public.institution_memberships im where im.user_id=auth.uid() and im.institution_id=institution_announcements.institution_id and im.status=''active'') and exists(select 1 from public.role_assignments ra where ra.user_id=auth.uid() and ra.institution_id=institution_announcements.institution_id and ra.status=''active'' and (audience=''all'' or (audience=''students'' and ra.role=''institutional_student'') or (audience=''staff'' and ra.role in (''tutor'',''lecturer'',''institution_admin'',''institution_staff'',''institution_finance'')))))';
+    execute 'drop policy if exists institution_announcements_insert_admin on public.institution_announcements';
+    execute 'create policy institution_announcements_insert_admin on public.institution_announcements for insert to authenticated with check ((public.is_active_institution_admin(institution_id) or private.has_institution_permission(institution_id,''announcements.manage'')) and created_by=auth.uid() and updated_by=auth.uid() and status=''draft'' and published_at is null)';
+    execute 'drop policy if exists institution_announcements_update_admin on public.institution_announcements';
+    execute 'create policy institution_announcements_update_admin on public.institution_announcements for update to authenticated using ((public.is_active_institution_admin(institution_id) or private.has_institution_permission(institution_id,''announcements.manage'')) and status=''draft'') with check ((public.is_active_institution_admin(institution_id) or private.has_institution_permission(institution_id,''announcements.manage'')) and updated_by=auth.uid() and ((status=''draft'' and published_at is null) or (status=''published'' and published_at is not null)))';
   end if;
 
   if to_regclass('public.assessments') is not null then
