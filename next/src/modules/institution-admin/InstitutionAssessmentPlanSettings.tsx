@@ -84,7 +84,7 @@ export default function InstitutionAssessmentPlanSettings({ institutionId }: { i
         {components.map((row,index)=><div className="panel" key={index}>
           <div className="grid two">
             <label className="field-label">Component name<input value={row.component_name} onChange={event=>update(index,'component_name',event.target.value)} maxLength={100} required placeholder="e.g. CAT 1"/></label>
-            <label className="field-label">Component type<select value={row.component_type} onChange={event=>update(index,'component_type',event.target.value)}><option value="cat">CAT</option><option value="practical">Practical</option><option value="examination">Main examination</option><option value="other">Other</option></select></label>
+            <label className="field-label">Component type<select value={row.component_type} onChange={event=>update(index,'component_type',event.target.value)}><option value="cat">CAT</option><option value="examination">Main examination</option></select></label>
             <label className="field-label">Weighting (%)<input type="number" min="0.01" max="100" step="0.01" value={row.weighting_percentage} onChange={event=>update(index,'weighting_percentage',event.target.value)} required/></label>
             <label className="field-label">Maximum marks<input type="number" min="0.01" step="0.01" value={row.maximum_marks} onChange={event=>update(index,'maximum_marks',event.target.value)} required/></label>
           </div>
