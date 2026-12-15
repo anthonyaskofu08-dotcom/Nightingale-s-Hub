@@ -127,6 +127,12 @@ export default function LiveClassroom({ sessionId, independentClassId, title, on
           addTrackElement(track, participant.name || participant.identity);
         });
         room.on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack) => removeTrackElement(track));
+        room.on(RoomEvent.LocalTrackPublished, (publication) => {
+          if (publication.track) addTrackElement(publication.track, 'You');
+        });
+        room.on(RoomEvent.LocalTrackUnpublished, (publication) => {
+          if (publication.track) removeTrackElement(publication.track);
+        });
         room.on(RoomEvent.ParticipantConnected, () => setParticipantCount(room.remoteParticipants.size + 1));
         room.on(RoomEvent.ParticipantDisconnected, () => setParticipantCount(room.remoteParticipants.size + 1));
         room.on(RoomEvent.Disconnected, () => {
