@@ -240,7 +240,7 @@ begin
     select 1 from public.institution_unit_assessment_components c
     join public.assessments a on a.assessment_component_id=c.id
     join public.assessment_attempts x on x.assessment_id=a.id
-    where c.plan_id=v_plan.id and c.is_required
+    where c.plan_id=v_plan.id 
       and x.result_status in ('incomplete','exempt')
   ) then raise exception 'Resolve incomplete or exempt component results before calculating final unit results'; end if;
 
@@ -264,7 +264,7 @@ begin
       select c.id,c.component_name,c.weighting_percentage,c.maximum_marks,a.id assessment_id,a.total_marks
       from public.institution_unit_assessment_components c
       join public.assessments a on a.assessment_component_id=c.id and a.results_published_at is not null
-      where c.plan_id=v_plan.id and c.is_required
+      where c.plan_id=v_plan.id 
       order by c.sort_order
     loop
       select coalesce(x.auto_score,0)+coalesce(x.manual_score,0),x.result_status
@@ -273,18 +273,18 @@ begin
       where x.assessment_id=v_component.assessment_id and x.student_id=v_student.student_id
         and x.result_published_at is not null;
       if not found then raise exception 'A student is missing a published mark for a required component'; end if;
-      if v_result_status='incomplete' or v_student.result_status='exempt' then
+      if v_result_status='incomplete' or v_result_status='exempt' then
         raise exception 'Resolve incomplete or exempt component results before final calculation';
       end if;
-      v_weighted:=v_weighted+(case when v_student.result_status='absent' then 0 else
+      v_weighted:=v_weighted+(case when v_result_status='absent' then 0 else
         least(100,greatest(0,v_component_score/v_component.total_marks*100)) end)
         *v_component.weighting_percentage/100;
       v_details:=v_details||jsonb_build_array(jsonb_build_object(
         'component_id',v_component.id,'component_name',v_component.component_name,
         'weighting_percentage',v_component.weighting_percentage,
         'assessment_id',v_component.assessment_id,'component_percentage',
-        case when v_student.result_status='absent' then 0 else round(v_component_score/v_component.total_marks*100,4) end,
-        'result_status',v_student.result_status
+        case when v_result_status='absent' then 0 else round(v_component_score/v_component.total_marks*100,4) end,
+        'result_status',v_result_status
       ));
     end loop;
     v_rounded:=case v_scheme.rounding_mode
