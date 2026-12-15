@@ -1753,7 +1753,7 @@ alter table public.institution_hostel_condition_logs enable row level security;
 revoke all on public.institution_hostel_blocks,public.institution_hostels,
   public.institution_hostel_allocations,public.institution_hostel_condition_logs
   from public,anon,authenticated;
-grant select,insert,update,delete on public.institution_hostel_blocks,public.institution_hostels to authenticated;
+grant select,insert,update on public.institution_hostel_blocks,public.institution_hostels to authenticated;
 grant select,insert on public.institution_hostel_allocations,public.institution_hostel_condition_logs to authenticated;
 revoke update on public.institution_hostel_allocations,public.institution_hostel_condition_logs from authenticated;
 grant update(status,end_date,notes) on public.institution_hostel_allocations to authenticated;
@@ -1766,8 +1766,7 @@ create policy hostel_blocks_insert on public.institution_hostel_blocks for inser
 create policy hostel_blocks_update on public.institution_hostel_blocks for update to authenticated
   using(public.is_global_admin() or private.has_institution_permission(institution_id,'hostels.manage'))
   with check(public.is_global_admin() or private.has_institution_permission(institution_id,'hostels.manage'));
-create policy hostel_blocks_delete on public.institution_hostel_blocks for delete to authenticated
-  using(public.is_global_admin() or private.has_institution_permission(institution_id,'hostels.manage'));
+drop policy if exists hostel_blocks_delete on public.institution_hostel_blocks;
 
 create policy hostels_read on public.institution_hostels for select to authenticated
   using(public.is_global_admin() or private.has_institution_permission(institution_id,'hostels.read'));
@@ -1777,8 +1776,7 @@ create policy hostels_insert on public.institution_hostels for insert to authent
 create policy hostels_update on public.institution_hostels for update to authenticated
   using(public.is_global_admin() or private.has_institution_permission(institution_id,'hostels.manage'))
   with check(public.is_global_admin() or private.has_institution_permission(institution_id,'hostels.manage'));
-create policy hostels_delete on public.institution_hostels for delete to authenticated
-  using(public.is_global_admin() or private.has_institution_permission(institution_id,'hostels.manage'));
+drop policy if exists hostels_delete on public.institution_hostels;
 
 create policy hostel_allocations_read on public.institution_hostel_allocations for select to authenticated
   using(student_id=(select auth.uid()) or public.is_global_admin() or private.has_institution_permission(institution_id,'hostels.read'));
@@ -1801,14 +1799,16 @@ create or replace function public.guard_hostel_allocation_capacity()
 returns trigger language plpgsql security definer
 set search_path=pg_catalog,public,auth
 as $function$
-declare hostel_capacity integer; occupied integer;
+declare hostel_capacity integer; occupied integer; hostel_status text; block_status text;
 begin
   if new.status<>'active' then return new; end if;
-  select h.capacity into hostel_capacity
+  select h.capacity,h.status,b.status into hostel_capacity,hostel_status,block_status
   from public.institution_hostels h
+  join public.institution_hostel_blocks b on b.id=h.block_id and b.institution_id=h.institution_id
   where h.id=new.hostel_id and h.institution_id=new.institution_id
-  for update;
+  for update of h,b;
   if hostel_capacity is null then raise exception 'Choose a hostel in this institution'; end if;
+  if hostel_status<>'active' or block_status<>'active' then raise exception 'This hostel or its block is not accepting new allocations'; end if;
   if not exists(
     select 1 from public.institutional_records ir
     join public.role_assignments ra on ra.user_id=ir.account_user_id
