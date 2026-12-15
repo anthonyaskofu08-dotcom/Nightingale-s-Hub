@@ -122,13 +122,25 @@ Deno.serve(async (request) => {
 
       const { data: existingAttendance, error: existingAttendanceError } = await admin
         .from("independent_class_attendance")
-        .select("id")
+        .select("id,joined_at")
         .eq("class_id", independentClass.id)
         .eq("user_id", userId)
         .is("left_at", null)
         .maybeSingle();
       if (existingAttendanceError) return respond({ error: "Class attendance could not be checked." }, 503);
-      if (!existingAttendance) {
+      let hasOpenAttendance = Boolean(existingAttendance);
+      if (existingAttendance && Date.now() - new Date(existingAttendance.joined_at).getTime() > 6 * 60 * 60 * 1000) {
+        const leftAt = new Date();
+        const duration = Math.max(0, Math.floor((leftAt.getTime() - new Date(existingAttendance.joined_at).getTime()) / 1000));
+        const { error: staleCloseError } = await admin
+          .from("independent_class_attendance")
+          .update({ left_at: leftAt.toISOString(), duration_seconds: duration })
+          .eq("id", existingAttendance.id)
+          .is("left_at", null);
+        if (staleCloseError) return respond({ error: "Previous classroom attendance could not be reconciled." }, 503);
+        hasOpenAttendance = false;
+      }
+      if (!hasOpenAttendance) {
         const { error: insertAttendanceError } = await admin
           .from("independent_class_attendance")
           .insert({
