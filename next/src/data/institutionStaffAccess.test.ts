@@ -19,9 +19,9 @@ describe('institution staff access profiles', () => {
     expect(allowed.has('records')).toBe(true);
     expect(allowed.has('invitations')).toBe(true);
     expect(allowed.has('assignment-support')).toBe(true);
-    expect(allowed.has('academics')).toBe(false);
-    expect(allowed.has('timetable')).toBe(false);
-    expect(allowed.has('assessment-prep')).toBe(false);
+    expect(allowed.has('academics')).toBe(true);
+    expect(allowed.has('timetable')).toBe(true);
+    expect(allowed.has('assessment-prep')).toBe(true);
     expect(allowed.has('finance')).toBe(false);
     expect(allowed.has('users')).toBe(false);
     expect(allowed.has('institutions')).toBe(false);
@@ -41,6 +41,15 @@ describe('institution staff access profiles', () => {
     expect([...allowed]).toEqual(['overview', 'finance']);
     expect(allowed.has('students')).toBe(false);
     expect(allowed.has('records')).toBe(false);
+  });
+
+  it('keeps a lecturer's teaching destinations available when another school duty is assigned', () => {
+    const allowed = getStaffAccessAllowedScreens(['head_of_department', 'independent_lecturer']);
+    expect(allowed.has('subjects')).toBe(true);
+    expect(allowed.has('catalogue')).toBe(true);
+    expect(allowed.has('shorts')).toBe(true);
+    expect(allowed.has('timetable')).toBe(true);
+    expect(allowed.has('hostels')).toBe(false);
   });
 
   it('limits the matron to hostel operations', () => {
