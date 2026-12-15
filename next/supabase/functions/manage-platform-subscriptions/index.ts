@@ -186,67 +186,22 @@ Deno.serve(async (request) => {
     if (action === 'verify_payment' || action === 'reject_payment') {
       const paymentId = String(body.payment_id ?? '');
       if (!UUID.test(paymentId)) return respond({ error: 'A valid payment record is required.' }, 400);
-      const { data: payment, error: lookupError } = await admin
-        .from('student_platform_subscription_payments')
-        .select('id,subscription_id,student_id,status')
-        .eq('id', paymentId)
-        .maybeSingle();
-      if (lookupError || !payment) return respond({ error: 'Payment record not found.' }, 404);
-      if (payment.status !== 'pending') return respond({ error: 'This payment has already been reviewed.' }, 409);
-
-      let activation: { starts_at: string; ends_at: string | null } | null = null;
-      if (action === 'verify_payment') {
-        const { data: subscription, error: subscriptionError } = await admin
-          .from('student_platform_subscriptions')
-          .select('id,billing_period,ends_at,status')
-          .eq('id', payment.subscription_id)
-          .eq('student_id', payment.student_id)
-          .maybeSingle();
-        if (subscriptionError || !subscription || subscription.status !== 'pending') {
-          return respond({ error: 'The pending subscription could not be verified.' }, 409);
+      const { data: review, error: reviewError } = await admin.rpc('review_platform_subscription_payment', {
+        p_payment_id: paymentId,
+        p_actor_id: auth.user.id,
+        p_action: action === 'verify_payment' ? 'verify' : 'reject',
+      });
+      if (reviewError) {
+        const message = String(reviewError.message ?? '').toLowerCase();
+        if (message.includes('already reviewed') || message.includes('pending subscription not found')) {
+          return respond({ error: 'This payment or subscription has already been reviewed.' }, 409);
         }
-        const startsAt = new Date();
-        try {
-          const endsAt = subscription.billing_period === 'term'
-            ? expiryFor('term', startsAt, subscription.ends_at)
-            : expiryFor(subscription.billing_period, startsAt, null);
-          activation = { starts_at: startsAt.toISOString(), ends_at: endsAt };
-        } catch (error) {
-          return respond({ error: error instanceof Error ? error.message : 'The subscription period is no longer valid.' }, 409);
+        if (message.includes('term subscription end date has passed')) {
+          return respond({ error: 'The term end date has passed. Update the subscription before verifying payment.' }, 409);
         }
+        throw new Error('The payment review could not be completed.');
       }
-
-      const verified = action === 'verify_payment';
-      const receipt = verified ? 'NGH-R-' + crypto.randomUUID().replaceAll('-', '').slice(0, 12).toUpperCase() : null;
-      const { data: reviewedPayment, error: updateError } = await admin
-        .from('student_platform_subscription_payments')
-        .update({
-          status: verified ? 'verified' : 'rejected',
-          receipt_number: receipt,
-          verified_by: auth.user.id,
-          verified_at: new Date().toISOString(),
-        })
-        .eq('id', payment.id)
-        .eq('status', 'pending')
-        .select('id')
-        .maybeSingle();
-      if (updateError) throw new Error('The payment review could not be saved.');
-      if (!reviewedPayment) return respond({ error: 'This payment has already been reviewed.' }, 409);
-
-      if (verified && activation) {
-        const { data: activated, error: subscriptionUpdateError } = await admin
-          .from('student_platform_subscriptions')
-          .update({ status: 'active', starts_at: activation.starts_at, ends_at: activation.ends_at, updated_by: auth.user.id })
-          .eq('id', payment.subscription_id)
-          .eq('student_id', payment.student_id)
-          .eq('status', 'pending')
-          .select('id')
-          .maybeSingle();
-        if (subscriptionUpdateError || !activated) {
-          throw new Error('Payment was verified, but subscription activation needs reconciliation.');
-        }
-      }
-      return respond({ success: true, status: verified ? 'verified' : 'rejected', receipt_number: receipt });
+      return respond(review ?? { success: true });
     }
 
     if (action === 'deactivate_subscription') {
