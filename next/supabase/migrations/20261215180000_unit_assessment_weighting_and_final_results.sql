@@ -439,8 +439,7 @@ create or replace function public.list_hod_unit_assessment_offerings(p_instituti
 returns table(unit_offering_id uuid,unit_name text,programme_name text,year_of_study integer,semester text,class_name text)
 language plpgsql security definer
 set search_path = pg_catalog, public, auth
-as $
-begin
+as $$begin
   if auth.uid() is null or not exists (
     select 1 from public.institution_staff_access h
     join public.institution_memberships m on m.user_id=h.user_id and m.institution_id=h.institution_id and m.status='active'
@@ -461,7 +460,7 @@ begin
         and (h.programme_id is null or h.programme_id=o.programme_id))
   order by p.name,au.name,o.year_of_study;
 end;
-$;
+$$;
 revoke all on function public.list_hod_unit_assessment_offerings(uuid) from public,anon;
 grant execute on function public.list_hod_unit_assessment_offerings(uuid) to authenticated;
 
