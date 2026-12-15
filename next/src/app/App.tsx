@@ -46,24 +46,39 @@ export default function App() {
     let active = true;
     setRoleReady(false);
     const resolveAccess = async () => {
+      let registrationError: Error | null = null;
       if (session.user.user_metadata?.registration_path === 'independent_lecturer') {
         const { error: completionError } = await requireSupabase().rpc('complete_independent_lecturer_registration');
-        if (completionError) throw completionError;
+        if (completionError) {
+          registrationError = completionError;
+          console.error('[Nightingale] Independent lecturer account completion failed:', completionError);
+        }
       } else if (session.user.user_metadata?.registration_path === 'independent_student') {
-        await requireSupabase().functions.invoke('complete-independent-registration', { body: {} });
+        const { error: completionError } = await requireSupabase().functions.invoke('complete-independent-registration', { body: {} });
+        if (completionError) console.error('[Nightingale] Independent student account completion failed:', completionError);
       } else if (session.user.user_metadata?.registration_path === 'institution_applicant') {
-        await requireSupabase().functions.invoke('submit-institution-registration', { body: {} });
+        const { error: completionError } = await requireSupabase().functions.invoke('submit-institution-registration', { body: {} });
+        if (completionError) console.error('[Nightingale] Institution application submission failed:', completionError);
       }
       const { data, error } = await requireSupabase().from('role_assignments').select('role,status').eq('user_id', session.user.id).eq('status', 'active');
       if (!active) return;
+      if (error) {
+        console.error('[Nightingale] Account role lookup failed:', error);
+        throw error;
+      }
       const roles = data?.map((item) => item.role) ?? [];
       const role = ['global_admin','institution_admin','institution_finance','institutional_student','tutor','lecturer','independent_lecturer','independent_student'].find((candidate) => roles.includes(candidate) && portalForRole[candidate]);
       if (role) { setPortal(portalForRole[role]); setPathway(pathwayForRole[role] ?? 'independent'); }
-      else setAccessError(error ? 'Your account access could not be loaded. Please sign in again or contact support.' : 'Your account is awaiting activation. Contact your institution administrator for help.');
+      else if (registrationError) {
+        setAccessError('Independent lecturer account setup is not yet available in the connected database. The database migration must be applied before this account can enter the Lecturer Portal.');
+      } else {
+        setAccessError('Your account is awaiting activation. Contact your institution administrator for help.');
+      }
       setRoleReady(true);
     };
-    void resolveAccess().catch(() => {
+    void resolveAccess().catch((error: unknown) => {
       if (!active) return;
+      console.error('[Nightingale] Account permissions could not be resolved:', error);
       setAccessError('Your account permissions could not be loaded. Please sign in again or contact support.');
       setRoleReady(true);
     });
