@@ -2092,3 +2092,155 @@ begin
   end loop;
 end;
 $rls_initplan_cleanup$;
+
+
+
+-- School administrators can issue staff numbers before or alongside assigning a responsibility.
+create or replace function public.allocate_institution_staff_number(
+  p_institution_id uuid,
+  p_user_id uuid,
+  p_department text default null,
+  p_job_title text default null
+)
+returns text
+language plpgsql
+security definer
+set search_path=pg_catalog,public,auth
+as $function$
+declare
+  actor_id uuid := auth.uid();
+  staff_sequence bigint;
+  allocated_number text;
+  staff_name text;
+  clean_department text := left(trim(coalesce(p_department,'')),120);
+  clean_job_title text := left(trim(coalesce(p_job_title,'')),80);
+begin
+  if actor_id is null or not public.is_active_institution_admin(p_institution_id) then
+    raise exception 'Only the school administrator can allocate staff numbers';
+  end if;
+  if p_user_id is null or not exists(
+    select 1 from auth.users u where u.id=p_user_id and u.email_confirmed_at is not null
+  ) then raise exception 'Choose a verified staff account'; end if;
+
+  if exists(
+    select 1 from public.role_assignments r
+    where r.user_id=p_user_id and r.status='active'
+      and r.role in ('global_admin','independent_student','institutional_student','institution_admin','institution_finance')
+  ) then raise exception 'Student, finance and platform administrator accounts cannot be added to the school staff directory'; end if;
+
+  if not (
+    exists(
+      select 1 from public.role_assignments r
+      where r.user_id=p_user_id and r.status='active'
+        and r.role in ('independent_staff','independent_lecturer') and r.institution_id is null
+    )
+    or exists(
+      select 1 from public.role_assignments r
+      join public.institution_memberships m on m.user_id=r.user_id
+        and m.institution_id=r.institution_id and m.status='active'
+      where r.user_id=p_user_id and r.institution_id=p_institution_id
+        and r.role in ('lecturer','tutor','institution_staff') and r.status='active'
+    )
+  ) then raise exception 'The person needs a verified independent staff/lecturer account or an active teaching account at this school'; end if;
+
+  insert into public.institution_memberships(institution_id,user_id,status)
+  values(p_institution_id,p_user_id,'active')
+  on conflict(institution_id,user_id) do update set status='active';
+
+  if exists(
+    select 1 from public.role_assignments r
+    where r.user_id=p_user_id and r.role='independent_lecturer'
+      and r.institution_id is null and r.status='active'
+  ) then
+    update public.role_assignments set status='active',granted_by=actor_id
+    where user_id=p_user_id and role='lecturer' and institution_id=p_institution_id;
+    if not found then
+      insert into public.role_assignments(user_id,role,institution_id,status,granted_by)
+      values(p_user_id,'lecturer',p_institution_id,'active',actor_id)
+      on conflict do nothing;
+    end if;
+  end if;
+
+  update public.role_assignments set status='active',granted_by=actor_id
+  where user_id=p_user_id and role='institution_staff' and institution_id=p_institution_id;
+  if not found then
+    insert into public.role_assignments(user_id,role,institution_id,status,granted_by)
+    values(p_user_id,'institution_staff',p_institution_id,'active',actor_id)
+    on conflict do nothing;
+  end if;
+
+  select coalesce(nullif(trim(p.display_name),''),nullif(trim(u.raw_user_meta_data->>'display_name'),''),u.email)
+  into staff_name
+  from auth.users u left join public.profiles p on p.id=u.id
+  where u.id=p_user_id;
+
+  select d.staff_number into allocated_number
+  from public.institution_staff_directory d
+  where d.institution_id=p_institution_id and d.user_id=p_user_id
+  for update;
+
+  if allocated_number is null then
+    insert into public.institution_staff_counters(institution_id,next_value)
+    values(p_institution_id,1)
+    on conflict(institution_id) do nothing;
+    update public.institution_staff_counters
+      set next_value=next_value+1
+      where institution_id=p_institution_id
+      returning next_value-1 into staff_sequence;
+    allocated_number:='STF-'||lpad(staff_sequence::text,4,'0');
+    insert into public.institution_staff_directory(
+      institution_id,user_id,staff_number,normalized_staff_number,full_name,department,job_title,status,created_by
+    ) values(
+      p_institution_id,p_user_id,allocated_number,
+      'stf'||lpad(staff_sequence::text,4,'0'),
+      staff_name,clean_department,coalesce(nullif(clean_job_title,''),'School staff member'),'active',actor_id
+    );
+  else
+    update public.institution_staff_directory
+    set full_name=staff_name,
+        department=case when clean_department='' then department else clean_department end,
+        job_title=case when clean_job_title='' then job_title else clean_job_title end,
+        status='active',updated_at=now()
+    where institution_id=p_institution_id and user_id=p_user_id;
+  end if;
+
+  insert into public.audit_events(actor_id,institution_id,action,target_type,target_id,metadata)
+  values(actor_id,p_institution_id,'institution_staff_number_allocated','institution_staff_directory',
+    p_user_id::text,jsonb_build_object('staff_number',allocated_number,'department',clean_department,'job_title',clean_job_title));
+
+  return allocated_number;
+end;
+$function$;
+revoke all on function public.allocate_institution_staff_number(uuid,uuid,text,text) from public,anon;
+grant execute on function public.allocate_institution_staff_number(uuid,uuid,text,text) to authenticated;
+
+create or replace function public.list_institution_staff_directory(p_institution_id uuid)
+returns table(
+  user_id uuid,staff_number text,email text,display_name text,department text,job_title text,
+  status text,responsibilities text[]
+)
+language plpgsql
+stable
+security definer
+set search_path=pg_catalog,public,auth
+as $function$
+begin
+  if auth.uid() is null or not public.is_active_institution_admin(p_institution_id) then
+    raise exception 'Only the school administrator can view the staff directory';
+  end if;
+  return query
+    select d.user_id,d.staff_number,u.email,d.full_name,d.department,d.job_title,d.status,
+      coalesce(a.responsibilities,'{}'::text[])
+    from public.institution_staff_directory d
+    join auth.users u on u.id=d.user_id
+    left join lateral (
+      select array_agg(distinct x.role_title order by x.role_title) as responsibilities
+      from public.institution_staff_access x
+      where x.institution_id=d.institution_id and x.user_id=d.user_id and x.status='active'
+    ) a on true
+    where d.institution_id=p_institution_id
+    order by d.staff_number;
+end;
+$function$;
+revoke all on function public.list_institution_staff_directory(uuid) from public,anon;
+grant execute on function public.list_institution_staff_directory(uuid) to authenticated;
