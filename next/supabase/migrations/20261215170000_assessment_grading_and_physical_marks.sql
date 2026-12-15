@@ -386,3 +386,37 @@ end;
 $$;
 revoke all on function public.set_institution_hod_programme_scope(uuid,uuid,uuid) from public,anon;
 grant execute on function public.set_institution_hod_programme_scope(uuid,uuid,uuid) to authenticated;
+
+-- Grant HOD access and programme scope atomically so a failed scope update
+-- can never leave a newly granted school-wide HOD role behind.
+create or replace function public.grant_institution_hod_programme(
+  p_institution_id uuid,
+  p_user_id uuid,
+  p_programme_id uuid,
+  p_role_title text default 'Head of Department'
+) returns void
+language plpgsql security definer
+set search_path = pg_catalog, public, auth, private
+as $$
+begin
+  if auth.uid() is null or not public.is_active_institution_admin(p_institution_id) then
+    raise exception 'Only the institution administrator can appoint a head of department';
+  end if;
+  if not exists (
+    select 1 from public.institution_programme_offerings o
+    where o.institution_id=p_institution_id and o.programme_id=p_programme_id and o.status='active'
+  ) then raise exception 'Choose an active programme offered by this institution'; end if;
+  perform private.manage_institution_staff_access(
+    'grant',p_institution_id,p_user_id,'head_of_department',
+    coalesce(nullif(trim(p_role_title),''),'Head of Department'),null
+  );
+  update public.institution_staff_access
+  set programme_id=p_programme_id,updated_at=now()
+  where institution_id=p_institution_id and user_id=p_user_id
+    and access_profile='head_of_department' and status='active';
+  if not found then raise exception 'The HOD responsibility could not be scoped to the selected programme'; end if;
+end;
+$$;
+revoke all on function public.grant_institution_hod_programme(uuid,uuid,uuid,text) from public,anon;
+grant execute on function public.grant_institution_hod_programme(uuid,uuid,uuid,text) to authenticated;
+
