@@ -187,13 +187,14 @@ export default function InstitutionStaffAccess({ institutionId, notify }: Props)
           <div className="list-row" key={row.id}>
             <div>
               <b>{row.display_name ?? 'School staff member'}</b>
-              <small>{row.email} · {row.role_title}</small>
+              <small>{row.staff_number ? `Staff no. ${row.staff_number} · ` : ''}{row.email} · {row.role_title}</small>
             </div>
             <Button disabled={busy} onClick={() => void revoke(row)}>Remove access</Button>
           </div>
         ))}
       </div>
 
+      <p className="muted small-text">A unique staff number is allocated automatically the first time a responsibility is assigned. Staff use the school code, this staff number and their own password to sign in.</p>
       <p className="muted small-text">Delegated access is limited to the selected responsibility and institution. The institution administrator keeps full control and can remove access at any time. Every change is recorded.</p>
     </Card>
   );
