@@ -115,7 +115,7 @@ export default function ResearchConversation({ project }: { project: ResearchPro
     setDraft('');
     setLoading(true);
     setError('');
-    void requireSupabase().from('student_research_messages')
+    void Promise.resolve(requireSupabase().from('student_research_messages')
       .select('id,role,content,sources,created_at')
       .eq('project_id', project.id)
       .order('created_at', { ascending: true })
@@ -126,7 +126,7 @@ export default function ResearchConversation({ project }: { project: ResearchPro
           ...row,
           sources: Array.isArray(row.sources) ? row.sources.map(safeSource).filter((item): item is Source => item !== null) : [],
         })) as Message[]);
-      })
+      }))
       .catch((cause: unknown) => {
         if (active) setError(cause instanceof Error ? cause.message : 'Conversation history could not be loaded.');
       })
