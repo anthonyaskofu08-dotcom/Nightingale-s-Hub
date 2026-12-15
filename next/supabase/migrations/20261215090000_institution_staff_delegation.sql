@@ -8,6 +8,8 @@ alter table public.role_assignments
   check (role in (
     'independent_student',
     'independent_lecturer',
+    'independent_staff',
+    'institution_staff',
     'institutional_student',
     'tutor',
     'lecturer',
@@ -21,9 +23,9 @@ alter table public.role_assignments
 alter table public.role_assignments
   add constraint role_assignments_check
   check (
-    (role in ('independent_student','independent_lecturer','global_admin') and institution_id is null)
+    (role in ('independent_student','independent_lecturer','independent_staff','global_admin') and institution_id is null)
     or
-    (role not in ('independent_student','independent_lecturer','global_admin') and institution_id is not null)
+    (role not in ('independent_student','independent_lecturer','independent_staff','global_admin') and institution_id is not null)
   );
 
 create table if not exists public.institution_staff_access (
@@ -215,19 +217,47 @@ begin
       raise exception 'Choose a verified staff account';
     end if;
 
-    if not exists (
-      select 1
-      from public.role_assignments r
-      join public.institution_memberships m
-        on m.user_id = r.user_id
-       and m.institution_id = r.institution_id
-       and m.status = 'active'
-      where r.user_id = p_user_id
-        and r.institution_id = p_institution_id
-        and r.role in ('lecturer','tutor')
-        and r.status = 'active'
+    if exists (
+      select 1 from public.role_assignments r
+      where r.user_id = p_user_id and r.status = 'active'
+        and r.role in ('global_admin','institution_admin','institution_finance','independent_student','institutional_student')
     ) then
-      raise exception 'The person must first have an active lecturer or tutor account at this institution';
+      raise exception 'Student, finance and platform administrator accounts cannot be assigned a delegated school staff role';
+    end if;
+
+    if not (
+      exists (
+        select 1 from public.role_assignments r
+        where r.user_id = p_user_id and r.role in ('independent_staff','independent_lecturer')
+          and r.institution_id is null and r.status = 'active'
+      )
+      or exists (
+        select 1
+        from public.role_assignments r
+        join public.institution_memberships m
+          on m.user_id = r.user_id
+         and m.institution_id = r.institution_id
+         and m.status = 'active'
+        where r.user_id = p_user_id
+          and r.institution_id = p_institution_id
+          and r.role in ('lecturer','tutor','institution_staff')
+          and r.status = 'active'
+      )
+    ) then
+      raise exception 'The person needs a verified independent lecturer or school staff account, or an active lecturer/tutor account at this institution';
+    end if;
+
+    insert into public.institution_memberships(institution_id,user_id,status)
+    values(p_institution_id,p_user_id,'active')
+    on conflict (institution_id,user_id) do update set status='active';
+
+    update public.role_assignments
+       set status='active',granted_by=actor_id
+     where user_id=p_user_id and institution_id=p_institution_id and role='institution_staff';
+    if not found then
+      insert into public.role_assignments(user_id,role,institution_id,status,granted_by)
+      values(p_user_id,'institution_staff',p_institution_id,'active',actor_id)
+      on conflict do nothing;
     end if;
 
     if p_programme_id is not null and not exists (
@@ -285,6 +315,24 @@ begin
 
   if affected_id is null then
     raise exception 'No active delegated responsibility was found';
+  end if;
+
+  if not exists (
+    select 1 from public.institution_staff_access
+    where institution_id=p_institution_id and user_id=p_user_id and status='active'
+  ) then
+    update public.role_assignments
+       set status='revoked'
+     where institution_id=p_institution_id and user_id=p_user_id and role='institution_staff' and status='active';
+    if not exists (
+      select 1 from public.role_assignments
+      where institution_id=p_institution_id and user_id=p_user_id
+        and role in ('lecturer','tutor') and status='active'
+    ) then
+      update public.institution_memberships
+         set status='ended'
+       where institution_id=p_institution_id and user_id=p_user_id and status='active';
+    end if;
   end if;
 
   insert into public.audit_events(actor_id,institution_id,action,target_type,target_id,metadata)
