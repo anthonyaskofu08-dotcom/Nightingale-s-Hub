@@ -86,9 +86,13 @@ Deno.serve(async (request) => {
       .eq("status", "active");
     if (roleError) return respond({ error: "Research access could not be verified." }, 503);
     const roleNames = new Set((activeRoles ?? []).map((row) => String(row.role)));
-    const requiresPaidLibrary = !roleNames.has("global_admin") && (
-      roleNames.has("lecturer") || roleNames.has("tutor") || roleNames.has("independent_lecturer")
-    );
+    const isGlobalAdmin = roleNames.has("global_admin");
+    const isStudent = roleNames.has("independent_student") || roleNames.has("institutional_student");
+    const isLecturer = roleNames.has("lecturer") || roleNames.has("tutor") || roleNames.has("independent_lecturer");
+    if (!isGlobalAdmin && !isStudent && !isLecturer) {
+      return respond({ error: "An active student or lecturer account is required to use Assignment Research." }, 403);
+    }
+    const requiresPaidLibrary = !isGlobalAdmin && isLecturer;
     let canUseCentralLibrary = !requiresPaidLibrary;
     if (requiresPaidLibrary) {
       const { data: subscriptions, error: subscriptionError } = await admin
