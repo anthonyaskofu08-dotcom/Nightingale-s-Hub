@@ -310,14 +310,44 @@ begin
     where la.lecturer_id=auth.uid() and la.unit_offering_id=a.unit_offering_id
       and la.institution_id=a.institution_id and la.status='active'
   ) then raise exception 'Your active teaching allocation is required'; end if;
-  if a.assessment_type<>c.component_type or a.total_marks<>c.maximum_marks then
-    raise exception 'Assessment type and maximum marks must match the institution-approved component';
+  if a.assessment_type<>c.component_type then
+    raise exception 'Assessment type must match the institution-approved component';
+  end if;
+  if a.status<>'draft' and a.total_marks<>c.maximum_marks then
+    raise exception 'Maximum marks must match the institution-approved component';
   end if;
   update public.assessments set assessment_component_id=p_component_id where id=a.id;
 end;
 $$;
 revoke all on function public.assign_assessment_component(uuid,uuid) from public,anon;
 grant execute on function public.assign_assessment_component(uuid,uuid) to authenticated;
+
+create or replace function public.validate_assessment_component_before_publish()
+returns trigger
+language plpgsql
+set search_path = pg_catalog, public
+as $
+declare c public.institution_unit_assessment_components%rowtype;
+begin
+  if new.status='published' and old.status is distinct from new.status and new.assessment_component_id is not null then
+    select * into c from public.institution_unit_assessment_components where id=new.assessment_component_id;
+    if not found or c.component_type<>new.assessment_type or c.maximum_marks<>new.total_marks then
+      raise exception 'Published assessment type and maximum marks must match its approved unit assessment component';
+    end if;
+    if not exists (
+      select 1 from public.institution_unit_assessment_plans p
+      where p.id=c.plan_id and p.unit_offering_id=new.unit_offering_id
+        and p.institution_id=new.institution_id and p.status='active'
+    ) then raise exception 'Assessment component must belong to the active plan for this unit'; end if;
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists validate_assessment_component_before_publish on public.assessments;
+create trigger validate_assessment_component_before_publish
+before update of status on public.assessments
+for each row execute function public.validate_assessment_component_before_publish();
 
 create or replace function public.calculate_unit_results(p_unit_offering_id uuid)
 returns integer
