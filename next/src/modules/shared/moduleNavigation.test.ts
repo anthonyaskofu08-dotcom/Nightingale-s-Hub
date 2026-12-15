@@ -25,6 +25,38 @@ describe('portal navigation', () => {
     expect(missing).toEqual([]);
   });
 
+  it('keeps lecturer destinations direct and removes overlapping resource/history links', () => {
+    expect(navigation.lecturer.items.map(([screen]) => screen)).toEqual([
+      'overview',
+      'subjects',
+      'catalogue',
+      'assignment-support',
+      'assessment-prep',
+      'timetable',
+      'students-activity',
+      'shorts',
+      'announcements',
+      'notifications',
+      'profile',
+    ]);
+  });
+
+  it('keeps institution administration focused on school operations and people access', () => {
+    expect(navigation.admin.items.map(([screen]) => screen)).toEqual([
+      'overview',
+      'profile',
+      'programmes',
+      'academics',
+      'assessment-prep',
+      'students',
+      'lecturers',
+      'records',
+      'invitations',
+      'timetable',
+      'finance',
+    ]);
+  });
+
   it('keeps the agreed nine student destinations and study materials accessible', () => {
     const studentScreens = navigation.student.items.map(([screen]) => screen);
 
