@@ -14,6 +14,7 @@ type Plan = {
 
 type Subscription = {
   id: string;
+  plan_id: string | null;
   plan_name: string;
   billing_period: string;
   amount_due: number;
@@ -81,7 +82,7 @@ export default function StudentSubscriptionWorkspace() {
           .eq('active', true)
           .order('amount'),
         client.from('student_platform_subscriptions')
-          .select('id,plan_name,billing_period,amount_due,currency,status,starts_at,ends_at,subscription_reference,created_at')
+          .select('id,plan_id,plan_name,billing_period,amount_due,currency,status,starts_at,ends_at,subscription_reference,created_at')
           .order('created_at', { ascending: false }),
         client.from('student_platform_subscription_payments')
           .select('id,subscription_id,amount,currency,payment_method,payment_reference,status,receipt_number,paid_at,created_at')
@@ -184,7 +185,7 @@ export default function StudentSubscriptionWorkspace() {
               <div className="grid two">
                 {plans.map((plan) => {
                   const alreadyHeld = subscriptions.some((item) =>
-                    item.plan_name === plan.name && ['pending', 'active'].includes(item.status),
+                    item.plan_id === plan.id && ['pending', 'active'].includes(item.status),
                   );
                   return (
                     <article className="list-row" key={plan.id}>
