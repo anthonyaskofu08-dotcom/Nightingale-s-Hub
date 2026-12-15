@@ -242,7 +242,7 @@ export type InstitutionStaffAccess = {
   id: string;
   institution_id: string;
   user_id: string;
-  access_profile: 'registrar' | 'head_of_department' | 'examinations_officer' | 'finance_officer';
+  access_profile: 'registrar' | 'head_of_department' | 'examinations_officer' | 'finance_officer' | 'student_affairs_officer';
   role_title: string;
   programme_id: string | null;
   status: 'active' | 'revoked';
