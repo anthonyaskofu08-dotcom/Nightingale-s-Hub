@@ -130,7 +130,7 @@ The live `institutions` table has no `school_code` column. The live `role_assign
 - Existing bucket policy definitions were inspected. Preserve the current private bucket and ownership/approved-content controls.
 - The Supabase security advisor reports two exposed SECURITY DEFINER trigger callbacks (`audit_nightingale_short_admin_change()` and `enqueue_student_material()`). Their direct RPC execution should be revoked in a forward-only security patch after confirming no client calls them; trigger callbacks must continue working.
 - Twelve no-policy RLS tables were confirmed to have only `service_role` table grants (no `anon` or `authenticated` grants), so they are currently internal/service-only. Do not add client policies to them without a real feature requirement.
-- Eight authenticated-callable SECURITY DEFINER routines require individual actor-scope review; do not blanket revoke the intended authenticated business RPCs.
+- Ten SECURITY DEFINER routines are callable by authenticated users (two are also callable by anon); review each actor-scope check individually and do not blanket revoke intended authenticated business RPCs.
 - Supabase Auth leaked-password protection is disabled and needs a separate dashboard setting change before production launch.
 - Supabase performance advisors report 47 unindexed foreign keys, 8 multiple-permissive-policy combinations and 40 unused indexes. Treat these as review items, not automatic schema edits.
 
