@@ -1,4 +1,4 @@
-import { preflight, publicError, readJson, requireInstitutionPermission, respond } from '../_shared/core.ts';
+import { preflight, publicError, readJson, requireAdmin, respond } from '../_shared/core.ts';
 
 Deno.serve(async (request) => {
   const option = preflight(request); if (option) return option;
@@ -12,8 +12,7 @@ Deno.serve(async (request) => {
     }
     const accountType = records.every((row) => row?.accountType === 'student') ? 'student' : records.every((row) => row?.accountType === 'tutor') ? 'tutor' : null;
     if (!accountType) return respond({ error: 'An import chunk must contain one account type only.' }, 400);
-    const permission = accountType === 'student' ? 'students.manage' : 'staff.manage';
-    const { admin, actorId, institutionId } = await requireInstitutionPermission(request, String(body.institutionId ?? ''), permission);
+    const { admin, actorId, institutionId } = await requireAdmin(request, String(body.institutionId ?? ''));
     const staged = await admin.rpc('create_institutional_import_chunk', {
       p_actor_id: actorId, p_institution_id: institutionId, p_account_type: accountType,
       p_import_name: String(body.importName ?? 'Institution register').slice(0, 255),
