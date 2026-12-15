@@ -107,7 +107,7 @@ as $function$
             'institution.read','assessments.read','assessments.manage','records.read','timetable.read'
           ])
           when 'finance_officer' then required_permission = any(array[
-            'finance.view','finance.record','finance.approve','finance.post','finance.reverse','finance.reconcile'
+            'finance.view','finance.record','finance.reconcile'
           ])
           when 'student_affairs_officer' then required_permission = any(array[
             'institution.read','students.read','announcements.read','announcements.manage','notifications.read'
@@ -1523,7 +1523,9 @@ begin
   if to_regclass('public.institutional_records') is not null
     and to_regclass('public.institution_programme_offerings') is not null
     and to_regclass('public.tutor_authorizations') is not null
-    and to_regclass('public.assignments') is not null then
+    and to_regclass('public.assignments') is not null
+    and to_regclass('public.assignment_submissions') is not null
+    and to_regclass('public.assignment_reviews') is not null then
     return query select
       'head_of_department'::text,'Head of Department'::text,
       'Programme offerings, lecturer and tutor records, staff invitations and assignments.'::text;
