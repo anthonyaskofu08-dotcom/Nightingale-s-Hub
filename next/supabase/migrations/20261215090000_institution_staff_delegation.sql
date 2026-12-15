@@ -1742,7 +1742,10 @@ revoke all on public.institution_hostel_blocks,public.institution_hostels,
   public.institution_hostel_allocations,public.institution_hostel_condition_logs
   from public,anon,authenticated;
 grant select,insert,update,delete on public.institution_hostel_blocks,public.institution_hostels to authenticated;
-grant select,insert,update on public.institution_hostel_allocations,public.institution_hostel_condition_logs to authenticated;
+grant select,insert on public.institution_hostel_allocations,public.institution_hostel_condition_logs to authenticated;
+revoke update on public.institution_hostel_allocations,public.institution_hostel_condition_logs from authenticated;
+grant update(status,end_date,notes) on public.institution_hostel_allocations to authenticated;
+grant update(status,resolved_by,resolved_at) on public.institution_hostel_condition_logs to authenticated;
 
 create policy hostel_blocks_read on public.institution_hostel_blocks for select to authenticated
   using(public.is_global_admin() or private.has_institution_permission(institution_id,'hostels.read'));
@@ -1815,6 +1818,27 @@ create trigger guard_hostel_allocation_capacity
 before insert or update of hostel_id,institution_id,student_id,status
 on public.institution_hostel_allocations
 for each row execute function public.guard_hostel_allocation_capacity();
+
+create or replace function public.guard_hostel_capacity_change()
+returns trigger language plpgsql security definer
+set search_path=pg_catalog,public,auth
+as $function$
+declare occupied integer;
+begin
+  select count(*) into occupied
+  from public.institution_hostel_allocations a
+  where a.hostel_id=old.id and a.status='active';
+  if new.capacity<occupied then
+    raise exception 'Capacity cannot be reduced below the number of students currently allocated';
+  end if;
+  return new;
+end;
+$function$;
+revoke all on function public.guard_hostel_capacity_change() from public,anon,authenticated;
+drop trigger if exists guard_hostel_capacity_change on public.institution_hostels;
+create trigger guard_hostel_capacity_change
+before update of capacity on public.institution_hostels
+for each row execute function public.guard_hostel_capacity_change();
 
 create or replace function public.list_hostel_eligible_students(p_institution_id uuid)
 returns table(student_id uuid,admission_number text,display_name text)
