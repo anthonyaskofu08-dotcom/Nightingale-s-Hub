@@ -1,6 +1,6 @@
 
 import type { Portal, ScreenId } from '../data/models';
-import { getStaffAccessAllowedScreens, staffAccessProfileLabels } from '../data/institutionStaffAccess';
+import { getStaffAccessAllowedScreens, staffAccessProfileLabels, type StaffAccessProfile } from '../data/institutionStaffAccess';
 
 type Props = {
   portal: Portal;
@@ -11,7 +11,7 @@ type Props = {
   onClose: () => void;
   authenticated?: boolean;
   displayName?: string;
-  staffAccessProfiles?: string[];
+  staffAccessProfiles?: StaffAccessProfile[];
 };
 
 export const navigation: Record<
