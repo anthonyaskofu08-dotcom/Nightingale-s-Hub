@@ -127,8 +127,14 @@ export function Sidebar({
   staffAccessProfiles = [],
 }: Props) {
   const menu = navigation[portal];
+  const staffScreens = getStaffAccessAllowedScreens(staffAccessProfiles);
+  const candidateItems = portal === 'admin' && staffAccessProfiles.includes('independent_lecturer')
+    ? [...menu.items, ...navigation.lecturer.items]
+    : menu.items;
   const visibleItems = portal === 'admin' && staffAccessProfiles.length > 0
-    ? menu.items.filter(([id]) => getStaffAccessAllowedScreens(staffAccessProfiles).has(id))
+    ? candidateItems.filter(([id], index, items) =>
+        staffScreens.has(id) && items.findIndex(([candidate]) => candidate === id) === index
+      )
     : menu.items;
   const fallback = accountDefaults[portal];
 
