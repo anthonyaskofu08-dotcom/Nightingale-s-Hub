@@ -97,10 +97,15 @@ export default function App() {
         setPortal('finance');
         setPathway('independent');
       } else if (delegatedProfiles.length > 0) {
-        setStaffAccessProfiles([
-          ...delegatedProfiles,
-          ...(roles.includes('independent_lecturer') ? ['independent_lecturer'] : roles.some((item) => item === 'lecturer' || item === 'tutor') ? ['institution_lecturer'] : []),
-        ]);
+        const resolvedProfiles: StaffAccessProfile[] = [...delegatedProfiles];
+
+        if (roles.includes('independent_lecturer')) {
+          resolvedProfiles.push('independent_lecturer');
+        } else if (roles.some((item) => item === 'lecturer' || item === 'tutor')) {
+          resolvedProfiles.push('institution_lecturer');
+        }
+
+        setStaffAccessProfiles(resolvedProfiles);
         setPortal('admin');
         setPathway('independent');
       } else if (role) {
