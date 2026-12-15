@@ -113,4 +113,23 @@ grant usage on schema private to service_role;
 grant execute on function private.review_platform_subscription_payment(uuid, uuid, text)
   to service_role;
 
+-- PostgREST exposes public RPCs; this invoker wrapper remains service-role only.
+create or replace function public.review_platform_subscription_payment(
+  p_payment_id uuid,
+  p_actor_id uuid,
+  p_action text
+)
+returns jsonb
+language sql
+security invoker
+set search_path = pg_catalog, public, private
+as $
+  select private.review_platform_subscription_payment(p_payment_id, p_actor_id, p_action);
+$;
+
+revoke all on function public.review_platform_subscription_payment(uuid, uuid, text)
+  from public, anon, authenticated;
+grant execute on function public.review_platform_subscription_payment(uuid, uuid, text)
+  to service_role;
+
 commit;
