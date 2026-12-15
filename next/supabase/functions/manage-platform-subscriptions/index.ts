@@ -71,16 +71,21 @@ Deno.serve(async (request) => {
           .maybeSingle();
         if (planError || !plan) return respond({ error: 'This subscription plan is unavailable.' }, 404);
 
-        const { data: existing, error: existingError } = await admin
+        const { data: existingRows, error: existingError } = await admin
           .from('student_platform_subscriptions')
-          .select('id')
+          .select('id,status,starts_at,ends_at')
           .eq('student_id', auth.user.id)
           .eq('plan_id', plan.id)
-          .in('status', ['pending', 'active'])
-          .limit(1)
-          .maybeSingle();
+          .in('status', ['pending', 'active']);
         if (existingError) throw new Error('Existing subscription status could not be checked.');
-        if (existing) return respond({ error: 'You already have a pending or active subscription for this plan.' }, 409);
+        const now = Date.now();
+        const alreadyHeld = (existingRows ?? []).some((item) =>
+          item.status === 'pending' ||
+          (item.status === 'active' &&
+            (!item.starts_at || new Date(item.starts_at).getTime() <= now) &&
+            (!item.ends_at || new Date(item.ends_at).getTime() > now))
+        );
+        if (alreadyHeld) return respond({ error: 'You already have a pending or active subscription for this plan.' }, 409);
 
         const startsAt = new Date();
         const isFree = Number(plan.amount) === 0;
