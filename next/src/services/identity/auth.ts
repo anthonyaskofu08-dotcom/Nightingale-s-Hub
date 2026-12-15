@@ -261,8 +261,9 @@ export type InstitutionStaffAccess = {
   id: string;
   institution_id: string;
   user_id: string;
-  access_profile: 'registrar' | 'head_of_department' | 'examinations_officer' | 'finance_officer' | 'student_affairs_officer';
+  access_profile: 'registrar' | 'head_of_department' | 'examinations_officer' | 'finance_officer' | 'student_affairs_officer' | 'matron';
   role_title: string;
+  staff_number?: string | null;
   programme_id: string | null;
   status: 'active' | 'revoked';
   created_at: string;
@@ -352,7 +353,7 @@ export async function getInstitutionAdminInstitutions() {
 }
 
 export async function getInstitutionProfile(institutionId: string) {
-  const { data, error } = await requireSupabase().from('institutions').select('id,name,institution_type,location,official_contact,status').eq('id', institutionId).single();
+  const { data, error } = await requireSupabase().from('institutions').select('id,name,institution_type,location,official_contact,school_code,status').eq('id', institutionId).single();
   if (error) throw error;
   return data;
 }
