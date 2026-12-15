@@ -231,7 +231,7 @@ begin
   return query
   select ir.identifier,
     coalesce(nullif(trim(ir.current_data->>'full_name'),''),nullif(trim(concat_ws(' ',ir.current_data->>'first_name',ir.current_data->>'middle_name',ir.current_data->>'last_name')),''),ir.identifier),
-    case when x.result_status='present' then x.manual_score when x.result_status='absent' then 0 else null end,
+    case when x.result_status in ('exempt','incomplete') then null else coalesce(x.auto_score,0)+coalesce(x.manual_score,0) end,
     a.total_marks,x.result_status,x.feedback
   from public.assessment_attempts x
   left join public.institutional_records ir on ir.account_user_id=x.student_id and ir.institution_id=a.institution_id and ir.account_type='student'
