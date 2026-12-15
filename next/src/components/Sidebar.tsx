@@ -35,40 +35,32 @@ export const navigation: Record<
     label: 'TEACHING WORKSPACE',
     items: [
       ['overview', 'Overview'],
-      ['subjects', 'My Subjects'],
-      ['resources', 'Learning Resources'],
-      ['upload', 'Educational Materials'],
+      ['subjects', 'My Classes'],
+      ['resources', 'Teaching Materials'],
+      ['assignment-support', 'Assignments'],
       ['assessment-prep', 'Examination Centre'],
       ['timetable', 'Timetable and Classroom'],
-      ['assignment-support', 'Assignment Support'],
-      ['shorts', 'Nightingale Shorts'],
       ['students-activity', 'Student Activity'],
-      ['teaching-history', 'Activity History'],
-      ['notifications', 'Notifications'],
+      ['shorts', 'Nightingale Shorts'],
       ['announcements', 'Institution Announcements'],
+      ['notifications', 'Notifications'],
       ['profile', 'My Profile'],
     ],
   },
 
   admin: {
-    label: 'INSTITUTION ADMIN',
+    label: 'INSTITUTION ADMINISTRATION',
     items: [
       ['overview', 'Overview'],
       ['profile', 'Institution Profile'],
       ['programmes', 'Programmes'],
-      ['academics', 'Learning Levels'],
-      ['finance', 'Institution Finance'],
-      ['timetable', 'Timetable and Classroom'],
-      ['academic-years', 'Academic Years'],
-      ['intakes', 'Intakes'],
+      ['academics', 'Academic Structure'],
       ['students', 'Students'],
-      ['lecturers', 'Lecturers & Tutors'],
+      ['lecturers', 'Staff and Delegated Access'],
       ['records', 'Official Records'],
-      ['invitations', 'Invitations'],
-      ['codes', 'Access Codes'],
-      ['institution-analytics', 'Institution Analytics'],
-      ['announcements', 'Announcements'],
-      ['institution-subscription', 'Subscription & Payments'],
+      ['invitations', 'Invitations and Account Setup'],
+      ['timetable', 'Timetable and Classroom'],
+      ['finance', 'Institution Finance'],
     ],
   },
 
@@ -243,16 +235,16 @@ function sectionFor(portal: Portal, id: ScreenId) {
   }
 
   if (portal === 'lecturer') {
-    return ['students-activity', 'teaching-history', 'notifications'].includes(id)
-      ? 'ACTIVITY'
+    return ['students-activity', 'notifications'].includes(id)
+      ? 'CLASS AND ACCOUNT ACTIVITY'
       : 'TEACHING';
   }
 
   if (portal === 'admin') {
-    return ['students', 'lecturers', 'records', 'invitations', 'codes'].includes(id)
-      ? 'PEOPLE AND RECORDS'
-      : ['institution-analytics', 'announcements', 'institution-subscription'].includes(id)
-        ? 'INSTITUTION'
+    return ['students', 'lecturers', 'records', 'invitations'].includes(id)
+      ? 'PEOPLE AND ACCESS'
+      : ['profile', 'finance'].includes(id)
+        ? 'INSTITUTION OPERATIONS'
         : 'ACADEMIC SETUP';
   }
 
