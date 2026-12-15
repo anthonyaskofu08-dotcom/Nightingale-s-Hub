@@ -1,4 +1,4 @@
-import { configuredAppOrigin, hashToken, preflight, publicError, randomToken, requireAdmin, respond, serviceClient } from '../_shared/core.ts';
+import { configuredAppOrigin, hashToken, preflight, publicError, randomToken, requireInstitutionPermission, respond, serviceClient } from '../_shared/core.ts';
 
 Deno.serve(async (request) => {
   const option = preflight(request); if (option) return option;
@@ -6,7 +6,8 @@ Deno.serve(async (request) => {
     const body = await request.json(); const admin = serviceClient();
     const found = await admin.from('institutional_records').select('*').eq('id', String(body.recordId ?? '')).maybeSingle();
     if (!found.data) return respond({ error: 'The record could not be found.' }, 404);
-    const context = await requireAdmin(request, found.data.institution_id);
+    const permission = found.data.account_type === 'student' ? 'students.manage' : 'staff.manage';
+    const context = await requireInstitutionPermission(request, found.data.institution_id, permission);
     const origin = configuredAppOrigin();
     if (!origin) return respond({ error: 'Account setup links are temporarily unavailable.' }, 503);
     if (!['pending','needs_review','verified'].includes(found.data.verification_status)) return respond({ error: 'This record requires a separate verification review.' }, 409);
