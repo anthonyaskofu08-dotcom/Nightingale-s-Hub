@@ -25,12 +25,13 @@ describe('portal navigation', () => {
     expect(missing).toEqual([]);
   });
 
-  it('keeps lecturer destinations direct and removes overlapping resource/history links', () => {
+  it('keeps lecturer destinations direct and includes teaching materials', () => {
     expect(navigation.lecturer.items.map(([screen]) => screen)).toEqual([
       'overview',
       'subjects',
       'timetable',
       'catalogue',
+      'resources',
       'assignment-support',
       'shorts',
       'profile',
