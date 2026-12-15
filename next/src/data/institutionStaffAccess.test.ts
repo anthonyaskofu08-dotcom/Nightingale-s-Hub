@@ -26,7 +26,7 @@ describe('institution staff access profiles', () => {
   });
 
   it('does not grant platform administration to any delegated school profile', () => {
-    for (const profile of ['registrar', 'head_of_department', 'examinations_officer']) {
+    for (const profile of ['registrar', 'head_of_department', 'examinations_officer', 'finance_officer', 'student_affairs_officer']) {
       const allowed = getStaffAccessAllowedScreens([profile]);
       expect(allowed.has('users')).toBe(false);
       expect(allowed.has('institutions')).toBe(false);
