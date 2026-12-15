@@ -29,7 +29,7 @@ export default function PhysicalMarksWorkspace(){
     setLoading(true);setError('');
     try{
       const client=requireSupabase();const [unitRows,user]=await Promise.all([listMyTeachingUnits(),client.auth.getUser()]);
-      setUnits(unitRows);if(!offeringId&&unitRows[0])setOfferingId(unitRows[0].unit_offering_id);
+      setUnits(unitRows);if(!offeringId&&unitRows[0]){setOfferingId(unitRows[0].unit_offering_id);const students=await listAllocatedStudents(unitRows[0].unit_offering_id);setRoster(students);setRows(blankRows(students));}
       if(user.data.user){const {data,error:queryError}=await client.from('assessments').select('id,title,unit_name,assessment_type,total_marks,unit_offering_id,results_published_at').eq('created_by',user.data.user.id).eq('delivery_mode','physical').order('created_at',{ascending:false});if(queryError)throw queryError;setAssessments((data??[]) as PhysicalAssessment[]);}
     }catch(cause){setError(cause instanceof Error?cause.message:'Physical assessments could not be loaded.');}
     finally{setLoading(false);}
