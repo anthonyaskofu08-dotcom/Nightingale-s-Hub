@@ -1,5 +1,6 @@
 
 import type { Portal, ScreenId } from '../data/models';
+import { getStaffAccessAllowedScreens } from '../data/institutionStaffAccess';
 
 type Props = {
   portal: Portal;
@@ -10,6 +11,7 @@ type Props = {
   onClose: () => void;
   authenticated?: boolean;
   displayName?: string;
+  staffAccessProfiles?: string[];
 };
 
 export const navigation: Record<
@@ -55,6 +57,7 @@ export const navigation: Record<
       ['profile', 'Institution Profile'],
       ['programmes', 'Programmes'],
       ['academics', 'Academic Structure'],
+      ['assessment-prep', 'Examinations'],
       ['students', 'Students'],
       ['lecturers', 'Staff and Delegated Access'],
       ['records', 'Official Records'],
@@ -123,8 +126,12 @@ export function Sidebar({
   onClose,
   authenticated = false,
   displayName,
+  staffAccessProfiles = [],
 }: Props) {
   const menu = navigation[portal];
+  const visibleItems = portal === 'admin' && staffAccessProfiles.length > 0
+    ? menu.items.filter(([id]) => getStaffAccessAllowedScreens(staffAccessProfiles).has(id))
+    : menu.items;
   const fallback = accountDefaults[portal];
 
   const name = authenticated
@@ -173,13 +180,13 @@ export function Sidebar({
         </div>
 
         <nav aria-label="Portal pages">
-          {menu.items.map(([id, label], index) => {
+          {visibleItems.map(([id, label], index) => {
             const active =
               activeScreen === id ||
               (activeScreen === 'learning' && id === 'catalogue');
             const section = sectionFor(portal, id);
             const previousSection = index > 0
-              ? sectionFor(portal, menu.items[index - 1][0])
+              ? sectionFor(portal, visibleItems[index - 1][0])
               : '';
 
             return (
