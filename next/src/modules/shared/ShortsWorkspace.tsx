@@ -136,6 +136,7 @@ export default function ShortsWorkspace({ role }: Props) {
   const [topicFilter, setTopicFilter] = useState('All topics');
   const [statusFilter, setStatusFilter] = useState('All statuses');
   const [search, setSearch] = useState('');
+  const [showSearch, setShowSearch] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -682,9 +683,14 @@ export default function ShortsWorkspace({ role }: Props) {
             <h2>{isAdmin ? 'Platform video inventory' : 'Explore videos'}</h2>
           </div>
 
-          <span className="muted">
-            {visible.length} matching {visible.length === 1 ? 'video' : 'videos'}
-          </span>
+          <div className="button-row">
+            <span className="muted">
+              {visible.length} matching {visible.length === 1 ? 'video' : 'videos'}
+            </span>
+            <Button variant="secondary" onClick={() => setShowSearch((current) => !current)}>
+              {showSearch ? 'Hide search' : 'Search videos'}
+            </Button>
+          </div>
         </div>
 
         <div className="button-row shorts-tabs">
@@ -721,100 +727,103 @@ export default function ShortsWorkspace({ role }: Props) {
           )}
         </div>
 
-        <div className="grid two">
-          <label className="field-label">
-            Subject
-            <select
-              value={category}
-              onChange={(event) => setCategory(event.target.value)}
-            >
-              <option>All subjects</option>
-              {CATEGORIES.map((value) => (
-                <option key={value}>{value}</option>
-              ))}
-            </select>
-          </label>
-
-          <label className="field-label">
-            Programme
-            <select
-              value={programmeFilter}
-              onChange={(event) => setProgrammeFilter(event.target.value)}
-            >
-              <option>All programmes</option>
-              {programmeOptions.map((value) => (
-                <option key={value}>{value}</option>
-              ))}
-            </select>
-          </label>
-
-          <label className="field-label">
-            Unit
-            <select
-              value={unitFilter}
-              onChange={(event) => setUnitFilter(event.target.value)}
-            >
-              <option>All units</option>
-              {unitOptions.map((value) => (
-                <option key={value}>{value}</option>
-              ))}
-            </select>
-          </label>
-
-          <label className="field-label">
-            Topic
-            <select
-              value={topicFilter}
-              onChange={(event) => setTopicFilter(event.target.value)}
-            >
-              <option>All topics</option>
-              {topicOptions.map((value) => (
-                <option key={value}>{value}</option>
-              ))}
-            </select>
-          </label>
-
-          {isAdmin && (
+        {showSearch && (
+          <div className="grid two">
             <label className="field-label">
-              Moderation status
+              Subject
               <select
-                value={statusFilter}
-                onChange={(event) => setStatusFilter(event.target.value)}
+                value={category}
+                onChange={(event) => setCategory(event.target.value)}
               >
-                <option>All statuses</option>
-                {MODERATION_STATUSES.map((value) => (
-                  <option key={value} value={value}>
-                    {formatStatus(value)}
-                  </option>
+                <option>All subjects</option>
+                {CATEGORIES.map((value) => (
+                  <option key={value}>{value}</option>
                 ))}
               </select>
             </label>
-          )}
+  
+            <label className="field-label">
+              Programme
+              <select
+                value={programmeFilter}
+                onChange={(event) => setProgrammeFilter(event.target.value)}
+              >
+                <option>All programmes</option>
+                {programmeOptions.map((value) => (
+                  <option key={value}>{value}</option>
+                ))}
+              </select>
+            </label>
+  
+            <label className="field-label">
+              Unit
+              <select
+                value={unitFilter}
+                onChange={(event) => setUnitFilter(event.target.value)}
+              >
+                <option>All units</option>
+                {unitOptions.map((value) => (
+                  <option key={value}>{value}</option>
+                ))}
+              </select>
+            </label>
+  
+            <label className="field-label">
+              Topic
+              <select
+                value={topicFilter}
+                onChange={(event) => setTopicFilter(event.target.value)}
+              >
+                <option>All topics</option>
+                {topicOptions.map((value) => (
+                  <option key={value}>{value}</option>
+                ))}
+              </select>
+            </label>
+  
+            {isAdmin && (
+              <label className="field-label">
+                Moderation status
+                <select
+                  value={statusFilter}
+                  onChange={(event) => setStatusFilter(event.target.value)}
+                >
+                  <option>All statuses</option>
+                  {MODERATION_STATUSES.map((value) => (
+                    <option key={value} value={value}>
+                      {formatStatus(value)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+  
+            <label className="field-label">
+              Search
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search titles, contributors, units, topics..."
+              />
+            </label>
+          </div>
+  
+          <div className="button-row">
+            <Button variant="secondary" onClick={resetFilters}>
+              Clear filters
+            </Button>
+  
+            <Button
+              variant="secondary"
+              disabled={loading || busy}
+              onClick={() => void reload()}
+            >
+              Refresh videos
+            </Button>
+          </div>
+        )}
 
-          <label className="field-label">
-            Search
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search titles, contributors, units, topics..."
-            />
-          </label>
-        </div>
-
-        <div className="button-row">
-          <Button variant="secondary" onClick={resetFilters}>
-            Clear filters
-          </Button>
-
-          <Button
-            variant="secondary"
-            disabled={loading || busy}
-            onClick={() => void reload()}
-          >
-            Refresh videos
-          </Button>
-        </div>
       </Card>
 
       {loading ? (
