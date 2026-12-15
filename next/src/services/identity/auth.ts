@@ -1,7 +1,7 @@
 import type { Session, User } from '@supabase/supabase-js';
 import { requireSupabase } from '../supabase/client';
 
-export type AccountRole = 'independent_student' | 'institutional_student' | 'tutor' | 'institution_admin';
+export type AccountRole = 'independent_student' | 'independent_lecturer' | 'institutional_student' | 'tutor' | 'lecturer' | 'institution_admin' | 'institution_finance' | 'global_admin';
 export type AcademicChoice = { programmeId: string; learningLevelId: string };
 
 
