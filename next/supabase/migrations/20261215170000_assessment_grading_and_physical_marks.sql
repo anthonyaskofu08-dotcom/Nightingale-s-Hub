@@ -350,3 +350,39 @@ language sql security definer set search_path = pg_catalog, public, auth as $$
 $$;
 revoke all on function public.get_my_assessment_results(uuid) from public,anon;
 grant execute on function public.get_my_assessment_results(uuid) to authenticated;
+
+-- Let the institution administrator scope an HOD delegation to one programme.
+create or replace function public.set_institution_hod_programme_scope(
+  p_institution_id uuid,
+  p_user_id uuid,
+  p_programme_id uuid
+) returns void
+language plpgsql security definer
+set search_path = pg_catalog, public, auth
+as $$
+declare
+  v_actor uuid := auth.uid();
+begin
+  if v_actor is null or not public.is_active_institution_admin(p_institution_id) then
+    raise exception 'Only the institution administrator can assign HOD programme scope';
+  end if;
+  if not exists (
+    select 1 from public.institution_staff_access h
+    where h.institution_id=p_institution_id and h.user_id=p_user_id
+      and h.access_profile='head_of_department' and h.status='active'
+  ) then raise exception 'Assign the head of department responsibility before setting its programme'; end if;
+  if not exists (
+    select 1 from public.institution_programme_offerings o
+    where o.institution_id=p_institution_id and o.programme_id=p_programme_id and o.status='active'
+  ) then raise exception 'Choose an active programme offered by this institution'; end if;
+  update public.institution_staff_access
+  set programme_id=p_programme_id,updated_at=now()
+  where institution_id=p_institution_id and user_id=p_user_id
+    and access_profile='head_of_department' and status='active';
+  insert into public.audit_events(actor_id,institution_id,action,target_type,target_id,metadata)
+  values(v_actor,p_institution_id,'institution.hod_programme_scope_assigned',
+    'institution_staff_access',p_user_id::text,jsonb_build_object('programme_id',p_programme_id));
+end;
+$$;
+revoke all on function public.set_institution_hod_programme_scope(uuid,uuid,uuid) from public,anon;
+grant execute on function public.set_institution_hod_programme_scope(uuid,uuid,uuid) to authenticated;
