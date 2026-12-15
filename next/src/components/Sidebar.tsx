@@ -132,11 +132,12 @@ export function Sidebar({
     ? [...menu.items, ...navigation.lecturer.items]
     : menu.items;
   const restrictedProfiles = staffAccessProfiles.filter((profile) => profile !== 'independent_lecturer' && profile !== 'institution_lecturer');
+  const uniqueItems = candidateItems.filter(([id], index, items) =>
+    items.findIndex(([candidate]) => candidate === id) === index
+  );
   const visibleItems = portal === 'admin' && restrictedProfiles.length > 0
-    ? candidateItems.filter(([id], index, items) =>
-        staffScreens.has(id) && items.findIndex(([candidate]) => candidate === id) === index
-      )
-    : candidateItems;
+    ? uniqueItems.filter(([id]) => staffScreens.has(id))
+    : uniqueItems;
   const fallback = accountDefaults[portal];
 
   const name = authenticated
