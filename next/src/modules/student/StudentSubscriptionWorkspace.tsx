@@ -50,6 +50,13 @@ function dateLabel(value: string | null) {
   return value ? new Date(value).toLocaleDateString() : 'No expiry';
 }
 
+function effectiveStatus(item: Subscription) {
+  const now = Date.now();
+  if (item.status === 'active' && item.starts_at && new Date(item.starts_at).getTime() > now) return 'scheduled';
+  if (item.status === 'active' && item.ends_at && new Date(item.ends_at).getTime() <= now) return 'expired';
+  return item.status;
+}
+
 export default function StudentSubscriptionWorkspace() {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [subscriptions, setSubscriptions] = useState<Subscription[]>([]);
@@ -185,7 +192,7 @@ export default function StudentSubscriptionWorkspace() {
               <div className="grid two">
                 {plans.map((plan) => {
                   const alreadyHeld = subscriptions.some((item) =>
-                    item.plan_id === plan.id && ['pending', 'active'].includes(item.status),
+                    item.plan_id === plan.id && (item.status === 'pending' || effectiveStatus(item) === 'active' || effectiveStatus(item) === 'scheduled'),
                   );
                   return (
                     <article className="list-row" key={plan.id}>
@@ -215,7 +222,7 @@ export default function StudentSubscriptionWorkspace() {
           </Card>
 
           <div className="stats">
-            <div className="stat"><small>Active subscriptions</small><strong>{subscriptions.filter((item) => item.status === 'active').length}</strong></div>
+            <div className="stat"><small>Active subscriptions</small><strong>{subscriptions.filter((item) => effectiveStatus(item) === 'active').length}</strong></div>
             <div className="stat"><small>Pending subscriptions</small><strong>{subscriptions.filter((item) => item.status === 'pending').length}</strong></div>
             <div className="stat"><small>Verified payments</small><strong>{paidSummary || '—'}</strong></div>
           </div>
@@ -233,7 +240,7 @@ export default function StudentSubscriptionWorkspace() {
                   <div>
                     <strong>{item.plan_name}</strong>
                     <small>{item.billing_period.replaceAll('_', ' ')} · {money(Number(item.amount_due), item.currency)}</small>
-                    <small>{item.status.replaceAll('_', ' ')} · {dateLabel(item.starts_at)} to {dateLabel(item.ends_at)}</small>
+                    <small>{effectiveStatus(item).replaceAll('_', ' ')} · {dateLabel(item.starts_at)} to {dateLabel(item.ends_at)}</small>
                     {item.subscription_reference && <small>Reference: {item.subscription_reference}</small>}
                     {pendingPayment && <small>Payment reference {pendingPayment.payment_reference} is awaiting verification.</small>}
                     {item.status === 'pending' && !pendingPayment && (
