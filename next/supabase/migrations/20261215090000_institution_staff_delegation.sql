@@ -1,6 +1,18 @@
 -- Institution staff delegation: scoped responsibilities without sharing the institution-admin account.
 -- The institution administrator remains the only person who can grant or revoke delegated access.
 
+
+-- Every institution receives a short, stable school code for staff sign-in.
+alter table public.institutions add column if not exists school_code text;
+update public.institutions
+set school_code = 'NH-' || upper(substr(replace(id::text,'-',''),1,8))
+where school_code is null or trim(school_code) = '';
+alter table public.institutions
+  alter column school_code set default ('NH-' || upper(substr(replace(gen_random_uuid()::text,'-',''),1,8)));
+alter table public.institutions alter column school_code set not null;
+create unique index if not exists institutions_school_code_unique
+  on public.institutions(upper(trim(school_code)));
+
 alter table public.role_assignments
   drop constraint if exists role_assignments_role_check;
 alter table public.role_assignments
@@ -57,6 +69,34 @@ create index if not exists institution_staff_access_user_idx
 create index if not exists institution_staff_access_institution_idx
   on public.institution_staff_access(institution_id,access_profile)
   where status = 'active';
+
+
+create table if not exists public.institution_staff_counters (
+  institution_id uuid primary key references public.institutions(id) on delete cascade,
+  next_value bigint not null default 1 check (next_value > 0)
+);
+
+create table if not exists public.institution_staff_directory (
+  id uuid primary key default gen_random_uuid(),
+  institution_id uuid not null references public.institutions(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  staff_number text not null,
+  normalized_staff_number text not null,
+  full_name text not null,
+  department text not null default '',
+  job_title text not null default '',
+  status text not null default 'active' check (status in ('active','inactive','suspended')),
+  created_by uuid not null references auth.users(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique(institution_id,user_id),
+  unique(institution_id,normalized_staff_number)
+);
+create index if not exists institution_staff_directory_active_idx
+  on public.institution_staff_directory(institution_id,status,staff_number);
+alter table public.institution_staff_directory enable row level security;
+alter table public.institution_staff_counters enable row level security;
+revoke all on public.institution_staff_directory,public.institution_staff_counters from public,anon,authenticated;
 
 alter table public.institution_staff_access enable row level security;
 revoke all on public.institution_staff_access from public,anon,authenticated;
@@ -212,6 +252,7 @@ as $function$
 declare
   actor_id uuid := auth.uid();
   clean_title text;
+  staff_sequence bigint;
   affected_id uuid;
 begin
   if actor_id is null then
@@ -325,6 +366,30 @@ begin
       end
     );
 
+    insert into public.institution_staff_counters(institution_id,next_value)
+    values(p_institution_id,1)
+    on conflict(institution_id) do nothing;
+    update public.institution_staff_counters
+       set next_value=next_value+1
+     where institution_id=p_institution_id
+     returning next_value-1 into staff_sequence;
+
+    insert into public.institution_staff_directory(
+      institution_id,user_id,staff_number,normalized_staff_number,full_name,job_title,status,created_by
+    )
+    select p_institution_id,p_user_id,
+      'STF-' || lpad(staff_sequence::text,4,'0'),
+      'STF' || lpad(staff_sequence::text,4,'0'),
+      coalesce(nullif(trim(pr.display_name),''),nullif(trim(u.raw_user_meta_data->>'display_name'),''),u.email),
+      clean_title,'active',actor_id
+    from auth.users u left join public.profiles pr on pr.id=u.id
+    where u.id=p_user_id
+    on conflict(institution_id,user_id) do update
+      set full_name=excluded.full_name,
+          job_title=excluded.job_title,
+          status='active',
+          updated_at=now();
+
     insert into public.institution_staff_access(
       institution_id,user_id,access_profile,role_title,programme_id,status,granted_by,revoked_at,updated_at
     )
@@ -372,6 +437,14 @@ begin
     select 1 from public.institution_staff_access
     where institution_id=p_institution_id and user_id=p_user_id and status='active'
   ) then
+    update public.institution_staff_directory
+       set status='inactive',updated_at=now()
+     where institution_id=p_institution_id and user_id=p_user_id
+       and not exists (
+         select 1 from public.role_assignments r
+         where r.institution_id=p_institution_id and r.user_id=p_user_id
+           and r.role in ('lecturer','tutor') and r.status='active'
+       );
     update public.role_assignments
        set status='revoked'
      where institution_id=p_institution_id and user_id=p_user_id and role='institution_staff' and status='active';
@@ -1428,7 +1501,7 @@ grant execute on function public.find_assignable_institution_staff(uuid,text) to
 
 create or replace function public.list_institution_staff_access(p_institution_id uuid)
 returns table(
-  id uuid,user_id uuid,email text,display_name text,access_profile text,
+  id uuid,user_id uuid,email text,display_name text,staff_number text,access_profile text,
   role_title text,programme_id uuid,status text,created_at timestamptz
 )
 language plpgsql
@@ -1440,10 +1513,11 @@ begin
   if not public.is_active_institution_admin(p_institution_id) then raise exception 'forbidden'; end if;
   return query
     select a.id,a.user_id,u.email,coalesce(nullif(trim(p.display_name),''),u.raw_user_meta_data->>'display_name','Staff member'),
-      a.access_profile,a.role_title,a.programme_id,a.status,a.created_at
+      d.staff_number,a.access_profile,a.role_title,a.programme_id,a.status,a.created_at
     from public.institution_staff_access a
     join auth.users u on u.id=a.user_id
     left join public.profiles p on p.id=a.user_id
+    left join public.institution_staff_directory d on d.institution_id=a.institution_id and d.user_id=a.user_id
     where a.institution_id=p_institution_id and a.status='active'
     order by a.created_at desc;
 end;
