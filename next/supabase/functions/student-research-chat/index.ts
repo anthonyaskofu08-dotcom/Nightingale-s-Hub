@@ -9,7 +9,6 @@ function containsSensitiveIdentifiers(value: string): boolean {
     /\b(patient|client)\s+(name|number|id|record)\s*[:#]/i,
     /\b(national\s+id|passport|medical\s+record\s+number|mrn)\s*[:#]/i,
     /(?:\+?254|0)(?:7|1)\d{8}\b/,
-    /\b\d{8,12}\b/,
   ].some((pattern) => pattern.test(value));
 }
 
