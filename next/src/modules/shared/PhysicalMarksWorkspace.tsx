@@ -60,7 +60,6 @@ export default function PhysicalMarksWorkspace(){
       if(!componentId)throw new Error('Choose the assessment component from the institution\'s approved weighting plan.');
       const {data,error:callError}=await requireSupabase().rpc('create_physical_assessment_for_component',{p_unit_offering_id:offeringId,p_title:title.trim(),p_assessment_type:kind,p_maximum_marks:Number(maximum),p_component_id:componentId});
       if(callError)throw callError;
-      const {error:assignError}=await requireSupabase().rpc('assign_assessment_component',{p_assessment_id:String(data),p_component_id:componentId});if(assignError)throw new Error('The mark sheet was created, but its assessment component could not be assigned: '+assignError.message);
       await reload();const item={id:String(data),title,unit_name:selectedUnit?.academic_units.name??'',assessment_type:kind,total_marks:Number(maximum),unit_offering_id:offeringId,assessment_component_id:componentId,results_published_at:null};
       setAssessments((current)=>[item,...current]);setAssessmentId(item.id);setRows(blankRows(roster));setNotice('Physical assessment created. Enter or import marks for every student, then submit the complete mark sheet.');
     }catch(cause){setError(cause instanceof Error?cause.message:'Physical assessment could not be created.');}
