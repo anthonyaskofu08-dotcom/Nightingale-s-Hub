@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Button, Card, EmptyState, Eyebrow } from '../../components/ui/Primitives';
+import InstitutionAssessmentPlanSettings from './InstitutionAssessmentPlanSettings';
 import {
   loadInstitutionGradingSettings,
   saveInstitutionGradingScheme,
