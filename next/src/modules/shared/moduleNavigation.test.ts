@@ -29,6 +29,7 @@ describe('portal navigation', () => {
     expect(navigation.lecturer.items.map(([screen]) => screen)).toEqual([
       'overview',
       'subjects',
+      'timetable',
       'catalogue',
       'assignment-support',
       'shorts',
@@ -39,13 +40,18 @@ describe('portal navigation', () => {
   it('keeps institution administration focused on school operations and people access', () => {
     expect(navigation.admin.items.map(([screen]) => screen)).toEqual([
       'overview',
-      'profile',
       'programmes',
-      'assignment-support',
+      'academics',
       'students',
       'lecturers',
+      'assessment-prep',
+      'assignment-support',
+      'timetable',
+      'hostels',
+      'finance',
       'records',
       'invitations',
+      'profile',
     ]);
   });
 
