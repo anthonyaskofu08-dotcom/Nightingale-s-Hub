@@ -80,7 +80,7 @@ export default function App() {
       if (!active) return;
       const role = ['global_admin','institution_admin','institution_finance','institutional_student','tutor','lecturer','independent_lecturer','independent_student'].find((candidate) => roles.includes(candidate) && portalForRole[candidate]);
       if (role === 'global_admin' || role === 'institution_admin') {
-        setStaffAccessProfiles(role === 'institution_admin' && roles.some((item) => item === 'lecturer' || item === 'tutor') ? ['institution_lecturer'] : []);
+        setStaffAccessProfiles(role === 'institution_admin' && roles.includes('independent_lecturer') ? ['independent_lecturer'] : role === 'institution_admin' && roles.some((item) => item === 'lecturer' || item === 'tutor') ? ['institution_lecturer'] : []);
         setPortal(portalForRole[role]);
         setPathway(pathwayForRole[role] ?? 'independent');
       } else if (
@@ -138,7 +138,7 @@ const labels: Record<ScreenId, string> = {
   subjects: 'My Subjects', resources: 'Learning Resources', upload: 'Educational Materials', 'students-activity': 'Student Activity', programmes: 'Programme Management', students: 'Student Management', lecturers: 'Staff and Delegated Access', codes: 'Access Codes', academics: 'Academic Administration', records: 'Official Records', invitations: 'Invitations', registrations: 'Institution Review', 'catalogue-admin': 'Academic Catalogue', 'recovery-cases': 'Exceptional Recovery Cases',
   exams: 'Examination Centre', research: 'Assignment Research', assignments: 'Assignments', 'case-studies': 'Clinical Case Studies', pharmacology: 'Pharmacology Centre', 'anatomy-lab': 'Anatomy and Physiology Lab', 'ai-tutor': 'AI Nursing Tutor', progress: 'Progress Centre', notifications: 'Notifications', subscription: 'My Subscription', publications: 'Nightingale Publications', shorts: 'Shorts',
   'question-bank': 'Question Bank Management', 'assessment-prep': 'Examination Centre', 'assignment-support': 'Assignment Support', 'teaching-history': 'Teaching Activity History',
-  'academic-years': 'Academic Years', intakes: 'Intakes and Cohorts', 'institution-subscription': 'Institution Subscription', 'institution-analytics': 'Institution Analytics', announcements: 'Institution Announcements', timetable: 'Timetable and Classroom',
+  'academic-years': 'Academic Years', intakes: 'Intakes and Cohorts', 'institution-subscription': 'Institution Subscription', 'institution-analytics': 'Institution Analytics', announcements: 'Institution Announcements', timetable: 'Timetable and Classroom', hostels: 'Hostel Management',
   'content-management': 'Platform Content Management', users: 'Platform User Management', institutions: 'Institution Management', 'library-admin': 'Global Academic Library', 'knowledge-engine': 'Knowledge Engine', 'resource-review': 'Resource Approval Queue', moderation: 'Content Moderation', 'publications-admin': 'Nightingale Publications Administration', 'shorts-admin': 'Nightingale Shorts Administration', 'platform-analytics': 'Platform Analytics', 'audit-log': 'Audit Log', 'announcements-admin': 'Platform Announcements', support: 'Support and Exceptional Cases', settings: 'System Configuration', 'system-activity': 'Administrator Activity History',
 };
 
