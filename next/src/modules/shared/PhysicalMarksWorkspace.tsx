@@ -6,7 +6,8 @@ import { listAllocatedStudents, listMyTeachingUnits, type AllocatedStudent, type
 
 type ResultStatus = 'present'|'absent'|'exempt'|'incomplete';
 type MarkRow = { student_user_id:string; admission_number:string; display_name:string; marks:string; result_status:ResultStatus; feedback:string };
-type PhysicalAssessment = { id:string; title:string; unit_name:string; assessment_type:'cat'|'examination'; total_marks:number; unit_offering_id:string; assessment_component_id:string|null; results_published_at:string|null };\ntype AssessmentComponent = {id:string;component_name:string;component_type:string;weighting_percentage:number};
+type PhysicalAssessment = { id:string; title:string; unit_name:string; assessment_type:'cat'|'examination'; total_marks:number; unit_offering_id:string; assessment_component_id:string|null; results_published_at:string|null };
+type AssessmentComponent = {id:string;component_name:string;component_type:string;weighting_percentage:number};
 const inputStyle:React.CSSProperties={width:'100%',padding:9,border:'1px solid var(--border)',borderRadius:8};
 const blankRows=(students:AllocatedStudent[]):MarkRow[]=>students.map((student)=>({...student,marks:'',result_status:'incomplete',feedback:''}));
 function parseCsv(text:string):unknown[][]{
@@ -29,15 +30,15 @@ export default function PhysicalMarksWorkspace(){
     setLoading(true);setError('');
     try{
       const client=requireSupabase();const [unitRows,user]=await Promise.all([listMyTeachingUnits(),client.auth.getUser()]);
-      setUnits(unitRows);if(!offeringId&&unitRows[0]){setOfferingId(unitRows[0].unit_offering_id);const students=await listAllocatedStudents(unitRows[0].unit_offering_id);setRoster(students);setRows(blankRows(students));}
+      setUnits(unitRows);if(!offeringId&&unitRows[0]){setOfferingId(unitRows[0].unit_offering_id);const students=await listAllocatedStudents(unitRows[0].unit_offering_id);const {data:plan,error:planError}=await client.from('institution_unit_assessment_plans').select('id,institution_unit_assessment_components(id,component_name,component_type,weighting_percentage)').eq('unit_offering_id',unitRows[0].unit_offering_id).eq('status','active').maybeSingle();if(planError)throw planError;setAssessmentComponents((plan?.institution_unit_assessment_components??[]) as AssessmentComponent[]);setRoster(students);setRows(blankRows(students));}
       if(user.data.user){const {data,error:queryError}=await client.from('assessments').select('id,title,unit_name,assessment_type,total_marks,unit_offering_id,assessment_component_id,results_published_at').eq('created_by',user.data.user.id).eq('delivery_mode','physical').order('created_at',{ascending:false});if(queryError)throw queryError;setAssessments((data??[]) as PhysicalAssessment[]);}
     }catch(cause){setError(cause instanceof Error?cause.message:'Physical assessments could not be loaded.');}
     finally{setLoading(false);}
   },[offeringId]);
   useEffect(()=>{void reload();},[reload]);
   const loadRoster=useCallback(async(id:string)=>{
-    setOfferingId(id);setAssessmentId('');setError('');
-    try{const students=await listAllocatedStudents(id);setRoster(students);setRows(blankRows(students));}
+    setOfferingId(id);setAssessmentId('');setComponentId('');setError('');
+    try{const students=await listAllocatedStudents(id);const {data:plan,error:planError}=await requireSupabase().from('institution_unit_assessment_plans').select('id,institution_unit_assessment_components(id,component_name,component_type,weighting_percentage)').eq('unit_offering_id',id).eq('status','active').maybeSingle();if(planError)throw planError;setAssessmentComponents((plan?.institution_unit_assessment_components??[]) as AssessmentComponent[]);setRoster(students);setRows(blankRows(students));}
     catch(cause){setError(cause instanceof Error?cause.message:'Class roster could not be loaded.');}
   },[]);
   const openAssessment=async(item:PhysicalAssessment)=>{
@@ -45,7 +46,7 @@ export default function PhysicalMarksWorkspace(){
     try{const students=await listAllocatedStudents(item.unit_offering_id);const {data,error:queryError}=await requireSupabase().from('assessment_attempts').select('student_id,manual_score,result_status,feedback').eq('assessment_id',item.id);if(queryError)throw queryError;
       const saved=new Map((data??[]).map((row)=>[row.student_id,row]));
       setRoster(students);setRows(students.map((student)=>{const row=saved.get(student.student_user_id);return {...student,marks:row?.manual_score===null||row?.manual_score===undefined?'':String(row.manual_score),result_status:(row?.result_status??'incomplete') as ResultStatus,feedback:row?.feedback??''};}));
-      setOfferingId(item.unit_offering_id);setAssessmentId(item.id);
+      setOfferingId(item.unit_offering_id);setAssessmentId(item.id);setComponentId(item.assessment_component_id??'');
     }catch(cause){setError(cause instanceof Error?cause.message:'The class marks could not be loaded.');}
     finally{setBusy(false);}
   };
@@ -56,9 +57,11 @@ export default function PhysicalMarksWorkspace(){
     setBusy(true);setError('');setNotice('');
     try{
       if(!offeringId)throw new Error('Choose an allocated unit and class.');
+      if(!componentId)throw new Error('Choose the assessment component from the institution\'s approved weighting plan.');
       const {data,error:callError}=await requireSupabase().rpc('create_physical_assessment',{p_unit_offering_id:offeringId,p_title:title.trim(),p_assessment_type:kind,p_maximum_marks:Number(maximum),p_weighting_percentage:null});
       if(callError)throw callError;
-      await reload();const item={id:String(data),title,unit_name:selectedUnit?.academic_units.name??'',assessment_type:kind,total_marks:Number(maximum),unit_offering_id:offeringId,results_published_at:null};
+      const {error:assignError}=await requireSupabase().rpc('assign_assessment_component',{p_assessment_id:String(data),p_component_id:componentId});if(assignError)throw new Error('The mark sheet was created, but its assessment component could not be assigned: '+assignError.message);
+      await reload();const item={id:String(data),title,unit_name:selectedUnit?.academic_units.name??'',assessment_type:kind,total_marks:Number(maximum),unit_offering_id:offeringId,assessment_component_id:componentId,results_published_at:null};
       setAssessments((current)=>[item,...current]);setAssessmentId(item.id);setRows(blankRows(roster));setNotice('Physical assessment created. Enter or import marks for every student, then submit the complete mark sheet.');
     }catch(cause){setError(cause instanceof Error?cause.message:'Physical assessment could not be created.');}
     finally{setBusy(false);}
