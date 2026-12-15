@@ -6,7 +6,7 @@ alter table public.role_assignments
   drop constraint if exists role_assignments_role_check;
 alter table public.role_assignments
   add constraint role_assignments_role_check
-  check (role in ('independent_student','independent_lecturer','institutional_student','tutor','lecturer','institution_admin','global_admin'));
+  check (role in ('independent_student','independent_lecturer','institutional_student','tutor','lecturer','institution_admin','institution_finance','global_admin'));
 
 alter table public.role_assignments
   drop constraint if exists role_assignments_check;
