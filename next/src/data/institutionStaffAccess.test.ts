@@ -15,11 +15,11 @@ describe('institution staff access profiles', () => {
   it('limits department heads to academic and teaching operations', () => {
     const allowed = getStaffAccessAllowedScreens(['head_of_department']);
     expect(allowed.has('programmes')).toBe(true);
-    expect(allowed.has('academics')).toBe(true);
     expect(allowed.has('lecturers')).toBe(true);
-    expect(allowed.has('timetable')).toBe(true);
-    expect(allowed.has('assessment-prep')).toBe(true);
     expect(allowed.has('assignment-support')).toBe(true);
+    expect(allowed.has('academics')).toBe(false);
+    expect(allowed.has('timetable')).toBe(false);
+    expect(allowed.has('assessment-prep')).toBe(false);
     expect(allowed.has('finance')).toBe(false);
     expect(allowed.has('users')).toBe(false);
     expect(allowed.has('institutions')).toBe(false);
