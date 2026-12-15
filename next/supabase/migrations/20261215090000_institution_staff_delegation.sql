@@ -50,7 +50,8 @@ create table if not exists public.institution_staff_access (
     'finance_officer',
     'examinations_officer',
     'student_affairs_officer',
-    'matron'
+    'matron',
+    'timetable_coordinator'
   )),
   role_title text not null,
   programme_id uuid references public.programmes(id),
@@ -156,6 +157,9 @@ as $function$
           when 'matron' then required_permission = any(array[
             'institution.read','hostels.read','hostels.manage'
           ])
+          when 'timetable_coordinator' then required_permission = any(array[
+            'institution.read','academics.read','timetable.read','timetable.manage'
+          ])
           else false
         end
     );
@@ -210,6 +214,9 @@ as $function$
           ])
           when 'matron' then p_permission = any(array[
             'institution.read','hostels.read','hostels.manage'
+          ])
+          when 'timetable_coordinator' then p_permission = any(array[
+            'institution.read','academics.read','timetable.read','timetable.manage'
           ])
           else false
         end
@@ -271,7 +278,7 @@ begin
     raise exception 'Programme-specific delegation is not enabled yet';
   end if;
 
-  if p_access_profile is null or p_access_profile not in ('registrar','head_of_department','examinations_officer','finance_officer','student_affairs_officer','matron') then
+  if p_access_profile is null or p_access_profile not in ('registrar','head_of_department','examinations_officer','finance_officer','student_affairs_officer','matron','timetable_coordinator') then
     raise exception 'Choose a supported institutional responsibility';
   end if;
 
@@ -375,6 +382,7 @@ begin
         when 'finance_officer' then 'Finance Officer'
         when 'student_affairs_officer' then 'Student Affairs Officer'
         when 'matron' then 'Matron / Hostel Warden'
+        when 'timetable_coordinator' then 'Timetable Coordinator'
       end
     );
 
@@ -1661,6 +1669,14 @@ begin
     return query select
       'matron'::text,'Matron / Hostel Warden'::text,
       'Manage hostel blocks, room capacity, student accommodation and inspection records.'::text;
+  end if;
+
+  if to_regclass('public.institution_unit_offerings') is not null
+    and to_regclass('public.institution_class_sessions') is not null
+    and to_regprocedure('public.can_manage_class_session(uuid,uuid)') is not null then
+    return query select
+      'timetable_coordinator'::text,'Timetable Coordinator'::text,
+      'Prepare the school timetable, schedule classes and coordinate room or online session details.'::text;
   end if;
 end;
 $function$;
