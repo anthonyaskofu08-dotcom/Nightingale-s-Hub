@@ -215,7 +215,7 @@ begin
     raise exception 'Only the institution administrator can delegate staff access';
   end if;
 
-  if p_action not in ('grant','revoke') then
+  if p_action is null or p_action not in ('grant','revoke') then
     raise exception 'Unsupported staff access action';
   end if;
 
@@ -223,7 +223,7 @@ begin
     raise exception 'Programme-specific delegation is not enabled yet';
   end if;
 
-  if p_access_profile not in ('registrar','head_of_department','examinations_officer','finance_officer','student_affairs_officer') then
+  if p_access_profile is null or p_access_profile not in ('registrar','head_of_department','examinations_officer','finance_officer','student_affairs_officer') then
     raise exception 'Choose a supported institutional responsibility';
   end if;
 
