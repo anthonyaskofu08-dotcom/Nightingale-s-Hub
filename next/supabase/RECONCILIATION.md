@@ -166,9 +166,9 @@ The audit script is read-only. It inventories:
 
 Run the SQL in the Supabase SQL Editor against the intended project and preserve all result sets as the schema baseline. The final migration-history query is deliberately separate and should be run only if the history table exists.
 
-## Required next reconciliation work
+## Remaining object-level reconciliation work
 
-The audit output must be compared against all 51 migration files. For each migration, create a ledger with:
+The table-footprint comparison against all 51 migration files is now recorded in `MIGRATION_RECONCILIATION_LEDGER.md`. The remaining work is to compare each migration's exact object definitions. For each migration, complete and verify:
 
 - migration filename and timestamp;
 - tables/columns added or altered;
@@ -267,7 +267,7 @@ The live project's database advisors were also run on 2026-12-15.
 
 - **12 internal tables have RLS enabled but no policies.** A direct grants check showed these tables grant client access to neither `anon` nor `authenticated`; they are restricted to `service_role`. This appears intentional for rate-limit buckets, provisioning reservations, evidence/provenance, audit and tutor rate-limit internals. Keep that service-only boundary; do not add broad client policies just to silence the INFO finding.
 - **Two SECURITY DEFINER trigger functions are exposed as callable RPCs:** `audit_nightingale_short_admin_change()` and `enqueue_student_material()`. The advisor reports both are executable by anon and authenticated. They are trigger callbacks and should not be exposed as RPC endpoints. Prepare a forward-only grant repair to revoke direct EXECUTE from PUBLIC/anon/authenticated while retaining trigger behaviour; verify no direct RPC caller exists before upload.
-- The advisor also flags 8 SECURITY DEFINER functions callable by authenticated users, including identity helper/RPCs and assignment/tutor functions. These need function-body/actor-scope review; do not blanket-revoke them because some are intended authenticated workflows. Confirm each checks the authenticated actor or otherwise constrains its target records.
+- The advisor flags 10 SECURITY DEFINER functions callable by authenticated users (including the two trigger callbacks also exposed to anon), including identity helper/RPCs and assignment/tutor functions. These need function-body/actor-scope review; do not blanket-revoke them because some are intended authenticated workflows. Confirm each checks the authenticated actor or otherwise constrains its target records.
 - Leaked-password protection is disabled in Supabase Auth. This is a dashboard Auth setting, not a SQL migration; enable it before production launch.
 
 ### Performance findings
