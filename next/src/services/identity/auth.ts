@@ -111,6 +111,25 @@ export async function loginInstitutional(input: { institutionId: string; identif
   return sessionData;
 }
 
+export async function loginSchoolStaff(input: { schoolCode: string; staffNumber: string; password: string }) {
+  const { data, error } = await requireSupabase().functions.invoke('institutional-login', {
+    body: {
+      accountType: 'staff',
+      schoolCode: input.schoolCode.trim().toUpperCase(),
+      staffNumber: input.staffNumber.trim(),
+      password: input.password,
+    },
+  });
+  if (error) throw error;
+  if (!data?.access_token || !data?.refresh_token) throw new Error('Those school staff details could not be verified.');
+  const { data: sessionData, error: sessionError } = await requireSupabase().auth.setSession({
+    access_token: data.access_token,
+    refresh_token: data.refresh_token,
+  });
+  if (sessionError) throw sessionError;
+  return sessionData;
+}
+
 export async function redeemInstitutionalInvitation(input: { token: string; identifier: string; password: string }) {
   const { data, error } = await requireSupabase().functions.invoke('redeem-institutional-invitation', { body: input });
   if (error) throw error;
