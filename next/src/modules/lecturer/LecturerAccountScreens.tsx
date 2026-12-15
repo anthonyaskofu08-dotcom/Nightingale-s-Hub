@@ -27,20 +27,33 @@ export default function LecturerAccountScreens({
   const [roster, setRoster] = useState<AllocatedStudent[]>([]);
   const [rosterLoading, setRosterLoading] = useState(false);
   const [error, setError] = useState('');
+  const [academicStructureUnavailable, setAcademicStructureUnavailable] = useState(false);
 
   useEffect(() => {
     let active = true;
-    void Promise.all([
+    void Promise.allSettled([
       requireSupabase().from('tutor_authorizations').select('id,subject_name,programme_id,status,institutions(name)').eq('status', 'active').order('subject_name'),
       listMyTeachingUnits(),
-    ]).then(([authorizationResult, unitRows]) => {
+    ]).then(([authorizationResult, unitResult]) => {
       if (!active) return;
-      if (authorizationResult.error) setError(authorizationResult.error.message);
-      else setAuthorizations(authorizationResult.data ?? []);
-      setTeachingUnits(unitRows);
-      setSelectedOffering((current) => current || unitRows[0]?.unit_offering_id || '');
-    }).catch((cause: unknown) => {
-      if (active) setError(cause instanceof Error ? cause.message : 'Teaching assignments could not be loaded.');
+      if (authorizationResult.status === 'fulfilled') {
+        if (authorizationResult.value.error) setError(authorizationResult.value.error.message);
+        else setAuthorizations(authorizationResult.value.data ?? []);
+      } else {
+        setError(authorizationResult.reason instanceof Error ? authorizationResult.reason.message : 'Subject authorisations could not be loaded.');
+      }
+
+      if (unitResult.status === 'fulfilled') {
+        setTeachingUnits(unitResult.value);
+        setSelectedOffering((current) => current || unitResult.value[0]?.unit_offering_id || '');
+      } else {
+        const failure = unitResult.reason as { code?: string; message?: string };
+        if (failure?.code === 'PGRST205' || failure?.code === '42P01') {
+          setAcademicStructureUnavailable(true);
+        } else {
+          setError(failure?.message ?? 'Teaching allocations could not be loaded.');
+        }
+      }
     });
     return () => { active = false; };
   }, []);
@@ -104,7 +117,7 @@ export default function LecturerAccountScreens({
             </div>
           ))}
         </Card>
-        <Card><h2>Allocated unit offerings</h2>{teachingUnits.length === 0 ? <p className="muted">No unit offerings are allocated to your account.</p> : teachingUnits.map((allocation) => { const unit = allocation.institution_unit_offerings; return <div className="list-row" key={allocation.id}><div><b>{unit.academic_units.code} · {unit.academic_units.name}</b><small>{unit.institution_academic_terms.academic_year} · {unit.institution_academic_terms.semester} · {unit.programmes.name}, Year {unit.year_of_study}{unit.class_name ? ` · ${unit.class_name}` : ''}</small></div><span className="status-chip">Assigned</span></div>; })}</Card>
+        <Card><h2>Allocated unit offerings</h2>{academicStructureUnavailable ? <p className="muted">Unit-level class allocations will appear here when your institution's academic structure is connected.</p> : teachingUnits.length === 0 ? <p className="muted">No unit offerings are allocated to your account.</p> : teachingUnits.map((allocation) => { const unit = allocation.institution_unit_offerings; return <div className="list-row" key={allocation.id}><div><b>{unit.academic_units.code} · {unit.academic_units.name}</b><small>{unit.institution_academic_terms.academic_year} · {unit.institution_academic_terms.semester} · {unit.programmes.name}, Year {unit.year_of_study}{unit.class_name ? ` · ${unit.class_name}` : ''}</small></div><span className="status-chip">Assigned</span></div>; })}</Card>
         </>
       )}
 
