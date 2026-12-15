@@ -44,14 +44,6 @@ create policy institution_grading_schemes_read on public.institution_grading_sch
   for select to authenticated
   using (public.is_active_institution_admin(institution_id) or public.is_global_admin());
 
-drop policy if exists institution_grading_schemes_insert on public.institution_grading_schemes;
-create policy institution_grading_schemes_insert on public.institution_grading_schemes
-  for insert to authenticated
-  with check (
-    created_by = (select auth.uid())
-    and (public.is_active_institution_admin(institution_id) or public.is_global_admin())
-  );
-
 drop policy if exists institution_grading_bands_read on public.institution_grading_bands;
 create policy institution_grading_bands_read on public.institution_grading_bands
   for select to authenticated
@@ -61,18 +53,8 @@ create policy institution_grading_bands_read on public.institution_grading_bands
       and (public.is_active_institution_admin(s.institution_id) or public.is_global_admin())
   ));
 
-drop policy if exists institution_grading_bands_insert on public.institution_grading_bands;
-create policy institution_grading_bands_insert on public.institution_grading_bands
-  for insert to authenticated
-  with check (exists (
-    select 1 from public.institution_grading_schemes s
-    where s.id = institution_grading_bands.scheme_id
-      and (public.is_active_institution_admin(s.institution_id) or public.is_global_admin())
-  ));
-
-revoke all on public.institution_grading_schemes, public.institution_grading_bands from anon;
-revoke update, delete on public.institution_grading_schemes, public.institution_grading_bands from authenticated;
-grant select, insert on public.institution_grading_schemes, public.institution_grading_bands to authenticated;
+revoke all on public.institution_grading_schemes, public.institution_grading_bands from anon, authenticated;
+grant select on public.institution_grading_schemes, public.institution_grading_bands to authenticated;
 
 create or replace function public.save_institution_grading_scheme(
   p_institution_id uuid,
@@ -84,6 +66,7 @@ create or replace function public.save_institution_grading_scheme(
   p_rules jsonb
 ) returns uuid
 language plpgsql
+security definer
 set search_path = pg_catalog, public
 as $$
 declare
@@ -127,7 +110,10 @@ begin
   ) then
     raise exception 'The selected learning level does not belong to the selected programme';
   end if;
-  if p_rules is null or jsonb_typeof(p_rules) <> 'array' or jsonb_array_length(p_rules) = 0 then
+  if p_rules is null or jsonb_typeof(p_rules) <> 'array' then
+    raise exception 'Grade bands must be supplied as a list';
+  end if;
+  if jsonb_array_length(p_rules) = 0 then
     raise exception 'Add at least one grade band';
   end if;
 
