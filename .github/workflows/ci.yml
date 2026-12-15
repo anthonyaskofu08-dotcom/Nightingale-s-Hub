@@ -1,0 +1,38 @@
+name: Nightingale Hub CI
+
+on:
+  push:
+    branches:
+      - codex/accounting-live-classroom-completion-20261214
+  pull_request:
+    branches:
+      - codex/accounting-live-classroom-completion-20261214
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightingale-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: next
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: next/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Run production build
+        run: npm run build
+      - name: Run tests
+        run: npm test
