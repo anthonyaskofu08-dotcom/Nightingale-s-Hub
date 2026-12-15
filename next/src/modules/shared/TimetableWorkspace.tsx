@@ -308,7 +308,7 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
           </article>)}
       </Card>
     </div>
-    {activeSession && <LiveClassroom sessionId={activeSession.id} title={activeSession.title} onClose={() => setActiveSession(null}/>}
+    {activeSession && <LiveClassroom sessionId={activeSession.id} title={activeSession.title} onClose={() => setActiveSession(null)}/>}
     {attendanceSession && <ClassAttendancePanel sessionId={attendanceSession.id} title={attendanceSession.title}/>}
   </>;
 }
