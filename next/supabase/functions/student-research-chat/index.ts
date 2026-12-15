@@ -56,7 +56,7 @@ Deno.serve(async (request) => {
       const name = typeof file.name === "string" ? file.name.slice(0, 180) : "";
       const mimeType = typeof file.mimeType === "string" ? file.mimeType : "";
       const dataUrl = typeof file.dataUrl === "string" ? file.dataUrl : "";
-      const match = /^data:([\\w.+-]+\\/[\\w.+-]+);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+      const match = /^data:([\w.+-]+\/[\w.+-]+);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
       if (!name || !allowedMime.has(mimeType) || !match || match[1] !== mimeType) {
         return respond({ error: "Only JPG, PNG, WebP, PDF, Word, PowerPoint and text files are supported." }, 400);
       }
@@ -116,7 +116,7 @@ Deno.serve(async (request) => {
         if (googleResponse.ok) {
           const googlePayload = await googleResponse.json();
           googleSources = (googlePayload.items ?? []).slice(0, 5).filter((item: Record<string, unknown>) =>
-            typeof item.title === "string" && typeof item.link === "string" && /^https?:\\/\\//i.test(item.link as string)
+            typeof item.title === "string" && typeof item.link === "string" && /^https?:\/\//i.test(item.link as string)
           ).map((item: Record<string, unknown>) => ({
             title: String(item.title).slice(0, 300), url: String(item.link), snippet: String(item.snippet ?? "").slice(0, 900),
           }));
@@ -163,7 +163,7 @@ Deno.serve(async (request) => {
       if (attachment.mimeType.startsWith("image/")) {
         userContent.push({ type: "input_image", image_url: attachment.dataUrl, detail: "high" });
       } else {
-        userContent.push({ type: "input_file", filename: attachment.name, file_data: attachment.dataUrl, detail: "high" });
+        userContent.push(attachment.mimeType === "application/pdf" ? { type: "input_file", filename: attachment.name, file_data: attachment.dataUrl, detail: "high" } : { type: "input_file", filename: attachment.name, file_data: attachment.dataUrl });
       }
     }
 
