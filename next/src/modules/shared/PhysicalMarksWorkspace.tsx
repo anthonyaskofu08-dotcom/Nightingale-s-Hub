@@ -50,7 +50,7 @@ export default function PhysicalMarksWorkspace(){
     finally{setBusy(false);}
   };
   const updateRow=(studentId:string,field:keyof Pick<MarkRow,'marks'|'result_status'|'feedback'>,value:string)=>{
-    setRows((current)=>current.map((row)=>row.student_user_id===studentId?{...row,[field]:value}:row));
+    setRows((current)=>current.map((row)=>row.student_user_id===studentId?({...row,[field]:value} as MarkRow):row));
   };
   const createAssessment=async()=>{
     setBusy(true);setError('');setNotice('');
