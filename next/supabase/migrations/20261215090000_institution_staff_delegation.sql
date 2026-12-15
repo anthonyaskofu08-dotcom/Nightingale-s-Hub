@@ -966,3 +966,164 @@ begin
   end if;
 end;
 $delegated_module_policies$;
+
+
+do $delegated_assessment_functions$
+begin
+  if to_regprocedure('public.publish_assessment(uuid)') is not null then
+    execute $function$
+      create or replace function public.publish_assessment(p_assessment_id uuid)
+      returns void language plpgsql security definer set search_path = public, pg_temp as $body$
+      declare a public.assessments%rowtype;
+      begin
+        select * into a from public.assessments where id=p_assessment_id for update;
+        if not found or (a.created_by <> auth.uid() and not private.has_institution_permission(a.institution_id,'assessments.manage')) or a.status <> 'draft' then
+          raise exception 'Assessment access denied';
+        end if;
+        if a.closes_at is not null and a.closes_at <= now() then raise exception 'Closing time must be in the future'; end if;
+        if not exists(select 1 from public.assessment_items where assessment_id=a.id) then raise exception 'Add questions before publishing'; end if;
+        if exists(
+          select 1 from public.assessment_items i
+          join public.assessment_questions q on q.id=i.question_id
+          left join public.assessment_question_keys k on k.question_id=q.id
+          where i.assessment_id=a.id and q.question_type in ('multiple_choice','multiple_select','true_false') and k.question_id is null
+        ) then raise exception 'Objective questions require answer keys'; end if;
+        update public.assessments
+          set total_marks=(select coalesce(sum(marks),0) from public.assessment_items where assessment_id=a.id),
+              status=case when opens_at is not null and opens_at>now() then 'scheduled' else 'published' end
+          where id=a.id;
+        insert into public.assessment_audit_events(assessment_id,actor_id,event_type)
+        values(a.id,auth.uid(),'assessment_published');
+      end;
+      $body$;
+    $function$;
+  end if;
+
+  if to_regprocedure('public.grade_assessment_response(uuid,uuid,numeric,text)') is not null then
+    execute $function$
+      create or replace function public.grade_assessment_response(
+        p_attempt_id uuid,p_question_id uuid,p_marks numeric,p_feedback text default null
+      )
+      returns void language plpgsql security definer set search_path = public, pg_temp as $body$
+      declare a public.assessments%rowtype; q public.assessment_attempt_items%rowtype; x public.assessment_attempts%rowtype;
+      begin
+        select * into x from public.assessment_attempts where id=p_attempt_id for update;
+        select * into a from public.assessments where id=x.assessment_id;
+        if x.id is null
+          or (a.created_by <> auth.uid() and not private.has_institution_permission(a.institution_id,'assessments.manage'))
+          or a.results_published_at is not null
+          or x.status not in ('needs_marking','submitted','marked') then
+          raise exception 'Assessment marking access denied';
+        end if;
+        select * into q from public.assessment_attempt_items where attempt_id=p_attempt_id and question_id=p_question_id;
+        if q.question_type not in ('short_answer','structured','essay','clinical_scenario') then raise exception 'This question is automatically marked'; end if;
+        if p_marks < 0 or p_marks > q.marks then raise exception 'Mark is outside the question range'; end if;
+        insert into public.assessment_attempt_responses(attempt_id,question_id,response,manual_marks,feedback)
+        values(p_attempt_id,p_question_id,'null'::jsonb,p_marks,left(coalesce(p_feedback,''),12000))
+        on conflict(attempt_id,question_id) do update set manual_marks=excluded.manual_marks,feedback=excluded.feedback;
+        if not exists(
+          select 1 from public.assessment_attempt_items i
+          left join public.assessment_attempt_responses r on r.attempt_id=i.attempt_id and r.question_id=i.question_id
+          where i.attempt_id=p_attempt_id and i.question_type in ('short_answer','structured','essay','clinical_scenario') and r.manual_marks is null
+        ) then
+          update public.assessment_attempts
+            set manual_score=(select coalesce(sum(manual_marks),0) from public.assessment_attempt_responses where attempt_id=p_attempt_id),
+                feedback=(select string_agg(feedback, ' | ' order by saved_at) from public.assessment_attempt_responses where attempt_id=p_attempt_id and feedback is not null and feedback<>''),
+                status='marked'
+            where id=p_attempt_id;
+        end if;
+        insert into public.assessment_audit_events(assessment_id,attempt_id,actor_id,event_type,details)
+        values(a.id,p_attempt_id,auth.uid(),'response_marked',jsonb_build_object('question_id',p_question_id));
+      end;
+      $body$;
+    $function$;
+  end if;
+
+  if to_regprocedure('public.publish_assessment_results(uuid)') is not null then
+    execute $function$
+      create or replace function public.publish_assessment_results(p_assessment_id uuid)
+      returns void language plpgsql security definer set search_path = public, pg_temp as $body$
+      declare a public.assessments%rowtype;
+      begin
+        select * into a from public.assessments where id=p_assessment_id for update;
+        if not found or (a.created_by <> auth.uid() and not private.has_institution_permission(a.institution_id,'assessments.manage')) then
+          raise exception 'Assessment access denied';
+        end if;
+        if a.status not in ('published','scheduled','suspended','closed') then raise exception 'Assessment must be published before releasing results'; end if;
+        if a.results_published_at is not null then raise exception 'Assessment results have already been released'; end if;
+        if exists(select 1 from public.assessment_attempts where assessment_id=a.id and status in ('in_progress','needs_marking')) then raise exception 'All attempts must be submitted and marked first'; end if;
+        update public.assessments set results_published_at=now() where id=a.id;
+        update public.assessment_attempts set result_published_at=now() where assessment_id=a.id and status in ('submitted','marked');
+        insert into public.assessment_audit_events(assessment_id,actor_id,event_type)
+        values(a.id,auth.uid(),'results_published');
+      end;
+      $body$;
+    $function$;
+  end if;
+
+  if to_regprocedure('public.set_assessment_status(uuid,text)') is not null then
+    execute $function$
+      create or replace function public.set_assessment_status(p_assessment_id uuid,p_status text)
+      returns void language plpgsql security definer set search_path = public, pg_temp as $body$
+      declare a public.assessments%rowtype;
+      begin
+        select * into a from public.assessments where id=p_assessment_id for update;
+        if not found or (a.created_by <> auth.uid() and not private.has_institution_permission(a.institution_id,'assessments.manage')) then
+          raise exception 'Assessment access denied';
+        end if;
+        if p_status not in ('suspended','closed','published','scheduled') then raise exception 'Invalid status transition'; end if;
+        if p_status='suspended' and a.status not in ('published','scheduled') then raise exception 'Only an open assessment can be suspended'; end if;
+        if p_status='closed' and a.status not in ('draft','published','scheduled','suspended') then raise exception 'Assessment cannot be closed from its current status'; end if;
+        if p_status in ('published','scheduled') and a.status <> 'suspended' then raise exception 'Only a suspended assessment can be resumed'; end if;
+        if p_status in ('published','scheduled') and a.closes_at is not null and a.closes_at<=now() then raise exception 'Assessment closing time has passed'; end if;
+        update public.assessments
+          set status=case when p_status in ('published','scheduled') then case when opens_at is not null and opens_at>now() then 'scheduled' else 'published' end else p_status end
+          where id=a.id;
+        insert into public.assessment_audit_events(assessment_id,actor_id,event_type,details)
+        values(a.id,auth.uid(),'assessment_status_changed',jsonb_build_object('status',p_status));
+      end;
+      $body$;
+    $function$;
+  end if;
+
+  if to_regprocedure('public.save_assessment_question_key(uuid,jsonb,text)') is not null then
+    execute $function$
+      create or replace function public.save_assessment_question_key(
+        p_question_id uuid,p_correct_answer jsonb,p_explanation text default null
+      )
+      returns void language plpgsql security definer set search_path = public, pg_temp as $body$
+      declare q public.assessment_questions%rowtype;
+      begin
+        select * into q from public.assessment_questions where id=p_question_id for update;
+        if found and (
+          (q.question_type='multiple_select' and (jsonb_typeof(p_correct_answer)<>'array' or exists(
+            select 1 from jsonb_array_elements_text(p_correct_answer) as v(value)
+            where not exists(select 1 from jsonb_array_elements(q.options) as o(value) where o.value->>'id'=v.value)
+          )))
+          or (q.question_type='multiple_choice' and (jsonb_typeof(p_correct_answer)<>'string' or not exists(
+            select 1 from jsonb_array_elements(q.options) as o(value) where o.value->>'id'=p_correct_answer#>>'{}'
+          )))
+          or (q.question_type='true_false' and jsonb_typeof(p_correct_answer)<>'boolean')
+          or q.question_type not in ('multiple_select','multiple_choice','true_false')
+        ) then raise exception 'Answer key format does not match question type'; end if;
+        if found and exists(
+          select 1 from public.assessment_items i join public.assessments a on a.id=i.assessment_id
+          where i.question_id=q.id and a.status in ('published','scheduled')
+        ) then raise exception 'Question belongs to a published assessment'; end if;
+        if not found or (
+          q.author_id<>auth.uid()
+          and not private.has_institution_permission(q.institution_id,'assessments.manage')
+        ) then raise exception 'Question access denied'; end if;
+        if q.author_id<>auth.uid() and not private.has_institution_permission(q.institution_id,'assessments.manage') then
+          raise exception 'Question access denied';
+        end if;
+        insert into public.assessment_question_keys(question_id,correct_answer,explanation,updated_by)
+        values(p_question_id,p_correct_answer,left(p_explanation,12000),auth.uid())
+        on conflict(question_id) do update
+          set correct_answer=excluded.correct_answer,explanation=excluded.explanation,updated_by=excluded.updated_by,updated_at=now();
+      end;
+      $body$;
+    $function$;
+  end if;
+end;
+$delegated_assessment_functions$;
