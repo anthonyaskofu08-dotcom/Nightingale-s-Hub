@@ -257,3 +257,30 @@ The `institutions` table currently has no `school_code` column. These constraint
 The detailed 51-migration table-footprint matrix is now in [`MIGRATION_RECONCILIATION_LEDGER.md`](./MIGRATION_RECONCILIATION_LEDGER.md). It distinguishes confirmed missing table foundations from migrations whose created tables already exist but whose complete object effects still need verification.
 
 **Important:** the matrix is not a completed function/policy/column parity sign-off. A present table does not prove that the corresponding migration is fully installed.
+
+
+## Supabase advisor review (read-only)
+
+The live project's database advisors were also run on 2026-12-15.
+
+### Security findings
+
+- **12 internal tables have RLS enabled but no policies.** A direct grants check showed these tables grant client access to neither `anon` nor `authenticated`; they are restricted to `service_role`. This appears intentional for rate-limit buckets, provisioning reservations, evidence/provenance, audit and tutor rate-limit internals. Keep that service-only boundary; do not add broad client policies just to silence the INFO finding.
+- **Two SECURITY DEFINER trigger functions are exposed as callable RPCs:** `audit_nightingale_short_admin_change()` and `enqueue_student_material()`. The advisor reports both are executable by anon and authenticated. They are trigger callbacks and should not be exposed as RPC endpoints. Prepare a forward-only grant repair to revoke direct EXECUTE from PUBLIC/anon/authenticated while retaining trigger behaviour; verify no direct RPC caller exists before upload.
+- The advisor also flags 8 SECURITY DEFINER functions callable by authenticated users, including identity helper/RPCs and assignment/tutor functions. These need function-body/actor-scope review; do not blanket-revoke them because some are intended authenticated workflows. Confirm each checks the authenticated actor or otherwise constrains its target records.
+- Leaked-password protection is disabled in Supabase Auth. This is a dashboard Auth setting, not a SQL migration; enable it before production launch.
+
+### Performance findings
+
+- 47 foreign keys lack covering indexes. Review the actual workload and add only useful indexes in forward-only migrations; do not automatically index every FK without checking overlap and write cost.
+- 8 table/action pairs have multiple permissive policies. These are currently intentional layered access paths in assignments and Shorts; consolidate only if equivalent semantics can be proven.
+- 40 indexes are currently unused. The project has low/early traffic, so do not drop them based on this snapshot alone.
+- RLS advisor flags several policies that call `auth.uid()` without scalar-subquery wrapping. The later staff migration already contains some initplan cleanup, but a complete policy optimization pass should be prepared after policy parity is known.
+
+### Existing storage policy state
+
+The three private buckets and their storage-object policies were confirmed. Assignment uploads are owner-scoped and linked to published assignment/enrolment checks; student library files are owner-scoped; Shorts uploads/read/update/delete are contributor/admin-scoped with approved-public playback. Preserve these controls when preparing any bucket or policy repair.
+
+## Edge Function comparison
+
+The live `institutional-login` is ACTIVE version 4 with `verify_jwt=false`. Its code accepts only student/tutor account types and resolves institutional records by institution ID. The repository source accepts `accountType: 'staff'`, resolves school code and normalized staff number, and requires active membership plus an active teaching or delegated responsibility. The repository version is not deployed. It must remain staged until the schema prerequisites are uploaded and verified; retain `verify_jwt=false` for the function's custom password-grant flow.
