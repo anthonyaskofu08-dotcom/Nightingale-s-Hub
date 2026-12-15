@@ -1904,7 +1904,7 @@ create table if not exists public.independent_lecturer_classes (
   description text not null default '' check(length(description)<=4000),
   starts_at timestamptz not null,
   ends_at timestamptz not null,
-  meeting_url text not null check(meeting_url ~ '^https://meet[.]google\\.com/'),
+  meeting_url text not null check(meeting_url ~ '^https://meet[.]google[.]com/'),
   invite_emails text[] not null default '{}',
   status text not null default 'scheduled' check(status in ('scheduled','cancelled')),
   created_at timestamptz not null default now(),
