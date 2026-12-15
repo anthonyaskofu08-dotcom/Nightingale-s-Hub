@@ -1796,6 +1796,7 @@ create table if not exists public.institution_hostel_allocations (
   notes text not null default '' check(length(notes)<=1000),
   created_at timestamptz not null default now(),
   check(end_date is null or end_date>=start_date),
+  check((status='active' and end_date is null) or (status='ended' and end_date is not null)),
   foreign key(hostel_id,institution_id)
     references public.institution_hostels(id,institution_id)
 );
@@ -1821,7 +1822,7 @@ create table if not exists public.institution_hostel_condition_logs (
   created_at timestamptz not null default now(),
   foreign key(hostel_id,institution_id)
     references public.institution_hostels(id,institution_id),
-  check((status='resolved' and resolved_at is not null) or status<>'resolved')
+  check((status='resolved' and resolved_at is not null and resolved_by is not null) or status<>'resolved')
 );
 
 create index if not exists hostel_condition_logs_recent_idx
