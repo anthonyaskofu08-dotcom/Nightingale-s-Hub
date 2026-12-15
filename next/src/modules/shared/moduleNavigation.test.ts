@@ -55,7 +55,7 @@ describe('portal navigation', () => {
     ]);
   });
 
-  it('keeps the agreed nine student destinations and study materials accessible', () => {
+  it('keeps the agreed student destinations and study materials accessible', () => {
     const studentScreens = navigation.student.items.map(([screen]) => screen);
 
     expect(studentScreens).toEqual([
@@ -68,6 +68,7 @@ describe('portal navigation', () => {
       'materials',
       'timetable',
       'subscription',
+      'profile',
     ]);
 
     expect(hasModuleWorkspace('materials')).toBe(true);
