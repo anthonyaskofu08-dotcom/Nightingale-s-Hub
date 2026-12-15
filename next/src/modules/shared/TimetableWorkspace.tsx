@@ -70,14 +70,14 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
           .select('id,institution_id,unit_offering_id:id,academic_units(code,name),institution_academic_terms(academic_year,semester)')
           .eq('status','active')
           .order('created_at',{ascending:false});
-        if (unitsError && !missingSchema(unitsError)) throw unitsError;
+        if (unitsError && !missingSchema(unitsError) && unitsError.code !== '42501') throw unitsError;
         unitRows = (data ?? []) as unknown as Offering[];
         if (unitsError) setSchemaNotice('Institution timetable data is waiting for the academic database setup.');
         if (institutionId) unitRows = unitRows.filter((row) => row.institution_id === institutionId);
       }
       setOfferings(unitRows);
 
-      if (role === 'lecturer') {
+      if (role === 'lecturer' || role === 'admin') {
         const { data: auth, error: authError } = await client.auth.getUser();
         if (authError) throw authError;
         if (auth.user) {
@@ -107,7 +107,7 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
         .select('id,institution_id,unit_offering_id,title,starts_at,ends_at,location,meeting_url,notes,status,institution_unit_offerings(academic_units(code,name),institution_academic_terms(academic_year,semester))')
         .gte('ends_at', new Date(Date.now()-24*60*60*1000).toISOString())
         .order('starts_at');
-      if (sessionsError && !missingSchema(sessionsError)) throw sessionsError;
+      if (sessionsError && !missingSchema(sessionsError) && sessionsError.code !== '42501') throw sessionsError;
       setSessions((data ?? []) as unknown as Session[]);
       if (sessionsError && !schemaNotice) setSchemaNotice('Institution class sessions are waiting for the timetable database setup.');
     } catch (cause) {
