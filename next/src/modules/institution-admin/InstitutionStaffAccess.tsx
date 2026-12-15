@@ -138,16 +138,17 @@ export default function InstitutionStaffAccess({ institutionId, notify }: Props)
         department,
         jobTitle,
       });
-      await manageInstitutionStaffAccess({
-        action: 'grant',
-        institutionId,
-        userId: account.user_id,
-        accessProfile: profile,
-        roleTitle: roleTitle.trim() || undefined,
-      });
       if(profile==='head_of_department'){
-        const {error:scopeError}=await requireSupabase().rpc('set_institution_hod_programme_scope',{p_institution_id:institutionId,p_user_id:account.user_id,p_programme_id:selectedProgrammeId});
-        if(scopeError)throw scopeError;
+        const {error:hodError}=await requireSupabase().rpc('grant_institution_hod_programme',{
+          p_institution_id:institutionId,p_user_id:account.user_id,p_programme_id:selectedProgrammeId,
+          p_role_title:roleTitle.trim()||'Head of Department',
+        });
+        if(hodError)throw hodError;
+      }else{
+        await manageInstitutionStaffAccess({
+          action: 'grant', institutionId, userId: account.user_id,
+          accessProfile: profile, roleTitle: roleTitle.trim() || undefined,
+        });
       }
       setAccount(null);
       setEmail('');
