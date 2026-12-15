@@ -170,6 +170,19 @@ begin
     where p.unit_offering_id=p_unit_offering_id and p.status='active'
       and a.results_published_at is null
   ) then raise exception 'Complete or resolve all assessments under the current plan before replacing its weighting'; end if;
+  if exists (
+    select 1 from public.institution_unit_assessment_plans p
+    join public.institution_unit_assessment_components c on c.plan_id=p.id
+    join public.assessments a on a.assessment_component_id=c.id
+    join public.student_unit_enrolments se on se.unit_offering_id=p_unit_offering_id
+      and se.institution_id=p_institution_id and se.status='enrolled'
+    where p.unit_offering_id=p_unit_offering_id and p.status='active'
+      and a.results_published_at is not null
+      and not exists (
+        select 1 from public.student_unit_result_snapshots r
+        where r.assessment_plan_id=p.id and r.student_id=se.student_id
+      )
+  ) then raise exception 'Calculate and publish the current final unit results before replacing this assessment plan'; end if;
 
   select coalesce(max(version),0)+1 into v_version
   from public.institution_unit_assessment_plans where unit_offering_id=p_unit_offering_id;
