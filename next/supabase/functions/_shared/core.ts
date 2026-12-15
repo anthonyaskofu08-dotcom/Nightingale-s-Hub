@@ -291,6 +291,44 @@ export async function requireAdmin(
   };
 }
 
+export async function requireInstitutionPermission(
+  request: Request,
+  institutionId: string | undefined,
+  permission: string,
+) {
+  const user = userClient(request);
+  const { data: auth, error: authError } = await user.auth.getUser();
+
+  if (authError || !auth.user) {
+    throw new Error('unauthorized');
+  }
+
+  if (!institutionId) {
+    throw new Error('institution scope required');
+  }
+
+  const admin = serviceClient();
+  const permissionResult = await admin.rpc('has_institution_permission_for_actor', {
+    p_actor_id: auth.user.id,
+    p_institution_id: institutionId,
+    p_permission: permission,
+  });
+
+  if (permissionResult.error) {
+    throw new Error('authorization check failed');
+  }
+  if (permissionResult.data !== true) {
+    throw new Error('forbidden');
+  }
+
+  return {
+    admin,
+    user,
+    actorId: auth.user.id,
+    institutionId,
+  };
+}
+
 export function normalizeIdentifier(value: unknown) {
   return String(value ?? '')
     .normalize('NFKC')
