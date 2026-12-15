@@ -1,4 +1,4 @@
-import { consumeLookupLimit, normalizeIdentifier, preflight, publicError, rateLimitKeys, requireAdmin, respond, trustedClientIp, provisioningRecord } from '../_shared/core.ts';
+import { consumeLookupLimit, normalizeIdentifier, preflight, publicError, rateLimitKeys, requireInstitutionPermission, respond, trustedClientIp, provisioningRecord } from '../_shared/core.ts';
 
 Deno.serve(async (request) => {
   const option = preflight(request); if (option) return option;
@@ -7,7 +7,8 @@ Deno.serve(async (request) => {
     const accountType = body.accountType === 'tutor' ? 'tutor' : body.accountType === 'student' ? 'student' : null;
     const identifier = String(body.identifier ?? '').trim();
     if (!accountType || !normalizeIdentifier(identifier) || identifier.length > 100) return respond({ error: 'Enter a valid identifier.' }, 400);
-    const { admin, institutionId, actorId } = await requireAdmin(request, String(body.institutionId ?? ''));
+    const permission = accountType === 'student' ? 'students.read' : 'staff.read';
+    const { admin, institutionId, actorId } = await requireInstitutionPermission(request, String(body.institutionId ?? ''), permission);
     const ip = trustedClientIp(request);
     const buckets = await rateLimitKeys([`record-lookup:user:${actorId}`, `record-lookup:institution:${institutionId}`, ...(ip ? [`record-lookup:ip:${ip}`] : [])]);
     if (!await consumeLookupLimit(admin, buckets)) return respond({ error: 'Too many record lookups. Wait a minute and try again.' }, 429, { 'Retry-After': '60' });
