@@ -8,6 +8,7 @@ type Plan = {
   name: string;
   description: string;
   billing_period: 'monthly' | 'term' | 'annual' | 'one_time';
+  duration_days: number | null;
   amount: number;
   currency: string;
   active: boolean;
@@ -50,6 +51,7 @@ type PlanDraft = {
   description: string;
   billing_period: Plan['billing_period'];
   amount: string;
+  duration_days: string;
   currency: string;
   active: boolean;
 };
@@ -61,6 +63,7 @@ const emptyDraft: PlanDraft = {
   description: '',
   billing_period: 'monthly',
   amount: '',
+  duration_days: '',
   currency: 'KES',
   active: true,
 };
@@ -98,7 +101,7 @@ export default function PlatformSubscriptionWorkspace() {
       const client = requireSupabase();
       const [planRows, subscriptionRows, paymentRows, accountResult] = await Promise.all([
         client.from('platform_subscription_plans')
-          .select('id,code,name,description,billing_period,amount,currency,active')
+          .select('id,code,name,description,billing_period,duration_days,amount,currency,active')
           .order('created_at', { ascending: false }),
         client.from('student_platform_subscriptions')
           .select('id,student_id,plan_name,billing_period,amount_due,currency,status,starts_at,ends_at,subscription_reference,created_at')
@@ -139,6 +142,7 @@ export default function PlatformSubscriptionWorkspace() {
       description: plan.description,
       billing_period: plan.billing_period,
       amount: String(plan.amount),
+      duration_days: plan.duration_days == null ? '' : String(plan.duration_days),
       currency: plan.currency,
       active: plan.active,
     });
@@ -158,6 +162,7 @@ export default function PlatformSubscriptionWorkspace() {
         description: draft.description,
         billing_period: draft.billing_period,
         amount: Number(draft.amount),
+        duration_days: draft.billing_period === 'term' ? Number(draft.duration_days) : null,
         currency: draft.currency,
         active: draft.active,
       });
@@ -244,6 +249,11 @@ export default function PlatformSubscriptionWorkspace() {
             <label className="field-label">Amount
               <input type="number" min="0" step="0.01" value={draft.amount} onChange={(event) => setDraft((current) => ({ ...current, amount: event.target.value }))} required />
             </label>
+            {draft.billing_period === 'term' && (
+              <label className="field-label">Term duration (days)
+                <input type="number" min="1" max="730" step="1" value={draft.duration_days} onChange={(event) => setDraft((current) => ({ ...current, duration_days: event.target.value }))} required />
+              </label>
+            )}
             <label className="field-label">Currency
               <input value={draft.currency} onChange={(event) => setDraft((current) => ({ ...current, currency: event.target.value.toUpperCase() }))} required minLength={3} maxLength={3} />
             </label>
@@ -262,7 +272,7 @@ export default function PlatformSubscriptionWorkspace() {
           <article className="list-row" key={plan.id}>
             <div>
               <strong>{plan.name}</strong>
-              <small>{plan.code} · {plan.billing_period.replaceAll('_', ' ')} · {money(Number(plan.amount), plan.currency)} · {plan.active ? 'Active' : 'Inactive'}</small>
+              <small>{plan.code} · {plan.billing_period.replaceAll('_', ' ')}{plan.duration_days ? ' · ' + plan.duration_days + ' days' : ''} · {money(Number(plan.amount), plan.currency)} · {plan.active ? 'Active' : 'Inactive'}</small>
               {plan.description && <p className="muted">{plan.description}</p>}
             </div>
             <Button onClick={() => editPlan(plan)}>Edit</Button>
