@@ -97,7 +97,7 @@ as $function$
           ])
           when 'head_of_department' then required_permission = any(array[
             'institution.read','academics.read','academics.manage','staff.read','staff.manage',
-            'assessments.read','timetable.read','timetable.manage','invitations.manage'
+            'assessments.read','assessments.manage','timetable.read','timetable.manage','invitations.manage'
           ])
           when 'examinations_officer' then required_permission = any(array[
             'institution.read','assessments.read','assessments.manage','records.read','timetable.read'
