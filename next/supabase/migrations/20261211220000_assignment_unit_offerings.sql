@@ -103,7 +103,7 @@ create policy submissions_lecturer_read on public.assignment_submissions for sel
   exists (select 1 from public.assignments a where a.id = assignment_submissions.assignment_id and (
     (a.unit_offering_id is not null and exists (select 1 from public.lecturer_unit_allocations la where la.lecturer_id = auth.uid() and la.unit_offering_id = a.unit_offering_id and la.status = 'active'))
     or (a.unit_offering_id is null and exists (select 1 from public.tutor_authorizations ta where ta.tutor_user_id = auth.uid() and ta.institution_id = a.institution_id and ta.status = 'active' and (ta.programme_id is null or ta.programme_id = a.programme_id) and lower(trim(ta.subject_name)) = lower(trim(a.subject_name)))
-  ))
+  )))
 );
 
 drop policy if exists reviews_lecturer_read on public.assignment_reviews;
@@ -112,7 +112,7 @@ create policy reviews_lecturer_read on public.assignment_reviews for select to a
     where s.id = assignment_reviews.submission_id and (
       (a.unit_offering_id is not null and exists (select 1 from public.lecturer_unit_allocations la where la.lecturer_id = auth.uid() and la.unit_offering_id = a.unit_offering_id and la.status = 'active'))
       or (a.unit_offering_id is null and exists (select 1 from public.tutor_authorizations ta where ta.tutor_user_id = auth.uid() and ta.institution_id = a.institution_id and ta.status = 'active' and (ta.programme_id is null or ta.programme_id = a.programme_id) and lower(trim(ta.subject_name)) = lower(trim(a.subject_name)))
-    ))
+    )))
 );
 drop policy if exists reviews_lecturer_insert on public.assignment_reviews;
 create policy reviews_lecturer_insert on public.assignment_reviews for insert to authenticated with check (
@@ -120,7 +120,7 @@ create policy reviews_lecturer_insert on public.assignment_reviews for insert to
     where s.id = assignment_reviews.submission_id and (
       (a.unit_offering_id is not null and exists (select 1 from public.lecturer_unit_allocations la where la.lecturer_id = auth.uid() and la.unit_offering_id = a.unit_offering_id and la.status = 'active'))
       or (a.unit_offering_id is null and exists (select 1 from public.tutor_authorizations ta where ta.tutor_user_id = auth.uid() and ta.institution_id = a.institution_id and ta.status = 'active' and (ta.programme_id is null or ta.programme_id = a.programme_id) and lower(trim(ta.subject_name)) = lower(trim(a.subject_name)))
-    ))
+    )))
 );
 
 grant update (unit_offering_id) on public.assignments to authenticated;
