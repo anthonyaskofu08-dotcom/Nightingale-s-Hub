@@ -30,6 +30,7 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
   const [activeSession, setActiveSession] = useState<Session | null>(null);
   const [activeIndependentClass, setActiveIndependentClass] = useState<IndependentClass | null>(null);
   const [attendanceSession, setAttendanceSession] = useState<Session | null>(null);
+  const [attendanceIndependentClass, setAttendanceIndependentClass] = useState<IndependentClass | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [schemaNotice, setSchemaNotice] = useState('');
@@ -256,6 +257,7 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
                     <Button variant="primary" disabled={busy || !canJoinIndependentClass(item)} onClick={() => setActiveIndependentClass(item)}>
                       {canJoinIndependentClass(item) ? 'Join live classroom' : 'Classroom opens 30 minutes before class'}
                     </Button>
+                    {isOwner && isIndependentLecturer && <Button variant="secondary" onClick={() => setAttendanceIndependentClass(item)}>Attendance</Button>}
                     {isOwner && isIndependentLecturer && <Button variant="secondary" disabled={busy} onClick={() => void cancelIndependentClass(item)}>Cancel class</Button>}
                   </div>}
                 </div>
@@ -302,5 +304,6 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
     {activeSession && <LiveClassroom sessionId={activeSession.id} title={activeSession.title} onClose={() => setActiveSession(null)}/>}
     {activeIndependentClass && <LiveClassroom independentClassId={activeIndependentClass.id} title={activeIndependentClass.title} onClose={() => setActiveIndependentClass(null)}/>}
     {attendanceSession && <ClassAttendancePanel sessionId={attendanceSession.id} title={attendanceSession.title}/>}
+    {attendanceIndependentClass && <ClassAttendancePanel independentClassId={attendanceIndependentClass.id} title={attendanceIndependentClass.title}/>}
   </>;
 }
