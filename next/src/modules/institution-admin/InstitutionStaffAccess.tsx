@@ -36,6 +36,11 @@ const profiles: { value: InstitutionStaffAccess['access_profile']; label: string
     label: 'Examinations Officer',
     description: 'Examination administration, marking oversight and results workflows.',
   },
+  {
+    value: 'finance_officer',
+    label: 'Finance Officer',
+    description: 'Institution finance viewing, recording and reconciliation. Approval and posting remain separately controlled.',
+  },
 ];
 
 export default function InstitutionStaffAccess({ institutionId, notify }: Props) {
@@ -74,7 +79,7 @@ export default function InstitutionStaffAccess({ institutionId, notify }: Props)
     try {
       const result = await lookupAssignableInstitutionStaff(institutionId, email);
       if (!result) {
-        setError('No verified staff account was found for that email. Ask the person to create and verify an Independent School Staff or Independent Lecturer account first.');
+        setError('No verified staff account was found for that email. Ask the person to create and verify an Independent School Staff or Independent Lecturer account, or complete their institution-issued Tutor ID setup.');
       } else {
         setAccount(result);
       }
