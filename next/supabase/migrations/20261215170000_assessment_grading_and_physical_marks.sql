@@ -122,7 +122,7 @@ begin
     select 1 from jsonb_to_recordset(p_marks) as m(
       student_id uuid, marks numeric, result_status text, feedback text
     )
-    where student_id is null or result_status not in ('present','absent','exempt','incomplete')
+    where student_id is null or result_status is null or result_status not in ('present','absent','exempt','incomplete')
       or (result_status='present' and (marks is null or marks<0 or marks>a.total_marks))
       or (result_status<>'present' and marks is not null and marks<0)
   ) then raise exception 'One or more marks or result statuses are invalid'; end if;
@@ -185,9 +185,6 @@ begin
     join public.institution_memberships m on m.user_id=h.user_id and m.institution_id=h.institution_id and m.status='active'
     where h.user_id=auth.uid() and h.institution_id=p_institution_id
       and h.access_profile='head_of_department' and h.status='active'
-      and (h.programme_id is null or h.programme_id in (
-        select a.programme_id from public.assessments a where a.institution_id=p_institution_id
-      ))
   ) then raise exception 'Head of department access is required'; end if;
 
   return query
