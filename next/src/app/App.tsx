@@ -127,7 +127,18 @@ export default function App() {
     void resolveAccess().catch((error: unknown) => {
       if (!active) return;
       console.error('[Nightingale] Account permissions could not be resolved:', error);
-      setAccessError('Your account permissions could not be loaded. Please sign in again or contact support.');
+      const details = error as { code?: string; message?: string; status?: number; context?: { status?: number } };
+      const code = details?.code ?? '';
+      const message = (details?.message ?? '').toLowerCase();
+      if (['PGRST202','PGRST205','42883','42P01'].includes(code)) {
+        setAccessError('Your account is signed in, but the connected database is missing part of the account-access setup. The administrator needs to apply the identity and staff-access migrations.');
+      } else if (code === '42501' || message.includes('permission denied')) {
+        setAccessError('Your account is signed in, but its school access record could not be read. Ask your school administrator to review your assigned role.');
+      } else if (details?.status === 401 || details?.context?.status === 401 || message.includes('jwt expired')) {
+        setAccessError('Your sign-in session has expired. Sign in again to continue.');
+      } else {
+        setAccessError('We could not verify your account access just now. Check your connection and sign in again. If it continues, ask your administrator to review your account.');
+      }
       setRoleReady(true);
     });
     return () => { active = false; };
