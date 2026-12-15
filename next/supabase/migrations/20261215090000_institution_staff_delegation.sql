@@ -2061,12 +2061,23 @@ begin
   loop
     using_expression := case
       when policy_row.polqual is null then null
-      else replace(pg_get_expr(policy_row.polqual,policy_row.polrelid),'auth.uid()','(select auth.uid())')
+      else pg_get_expr(policy_row.polqual,policy_row.polrelid)
     end;
     check_expression := case
       when policy_row.polwithcheck is null then null
-      else replace(pg_get_expr(policy_row.polwithcheck,policy_row.polrelid),'auth.uid()','(select auth.uid())')
+      else pg_get_expr(policy_row.polwithcheck,policy_row.polrelid)
     end;
+
+    if using_expression is not null
+      and using_expression like '%auth.uid()%'
+      and lower(using_expression) not like '%select auth.uid()%' then
+      using_expression := replace(using_expression,'auth.uid()','(select auth.uid())');
+    end if;
+    if check_expression is not null
+      and check_expression like '%auth.uid()%'
+      and lower(check_expression) not like '%select auth.uid()%' then
+      check_expression := replace(check_expression,'auth.uid()','(select auth.uid())');
+    end if;
 
     if using_expression is not null and check_expression is not null then
       execute format('alter policy %I on %I.%I using (%s) with check (%s)',
