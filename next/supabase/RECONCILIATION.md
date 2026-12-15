@@ -210,3 +210,50 @@ This branch contains documentation and read-only diagnostics only. It does **not
 - modify user accounts or existing records.
 
 A separate reviewed forward-only migration set should be prepared after the audit result sets have been saved and the per-migration object comparison is complete.
+
+
+## Updated live read-only verification (2026-12-15)
+
+Direct read-only catalog queries confirmed the following more detailed baseline:
+
+| Object | Verified count |
+|---|---:|
+| Public base tables | 48 |
+| Public columns | 476 |
+| Public constraints | 273 |
+| Public indexes | 134 |
+| Public RLS policies | 63 |
+| Public functions | 46 |
+| Public non-internal triggers | 6 |
+| Migration history rows | 0 |
+
+All 48 public base tables have RLS enabled. None currently has FORCE ROW LEVEL SECURITY enabled.
+
+The six public triggers are:
+- `assignment_submission_prepare` and `assignment_submission_updated_at` on `assignment_submissions`;
+- `nightingale_shorts_admin_audit_delete`, `nightingale_shorts_admin_audit_update`, and `protect_nightingale_short_moderation_fields` on `nightingale_shorts`;
+- `student_material_enqueue_processing` on `student_materials`.
+
+The three private storage buckets were verified:
+- `assignment-files`: 10 MiB; PDF, DOC and DOCX.
+- `nightingale-shorts`: 100 MiB; MP4, WebM and QuickTime.
+- `student-study-library`: 25 MiB; PDF, DOC, DOCX, PPT, PPTX and plain text.
+
+The live `role_assignments` table has two separate checks:
+- role allowlist currently contains only `independent_student`, `institutional_student`, `tutor`, `lecturer`, `institution_admin`, `global_admin`;
+- scope check requires independent_student/global_admin to have NULL `institution_id`, and all other roles to have a non-NULL `institution_id`.
+
+The `institutions` table currently has no `school_code` column. These constraints mean the independent lecturer/staff role model must be introduced with a deliberate role + scope redesign, not just by appending values to one check constraint.
+
+### Security review flags
+
+- The live function inventory contains SECURITY DEFINER routines with restricted ACLs, which is the expected pattern for service-only privileged RPCs.
+- Two trigger functions, `audit_nightingale_short_admin_change()` and `enqueue_student_material()`, currently show PUBLIC execute in their ACLs. They return `trigger` and are used as trigger callbacks, but the final forward-only security patch should explicitly revoke direct EXECUTE from PUBLIC/anon/authenticated after verifying that no RPC caller depends on them. Keep trigger execution intact.
+- The assignment trigger helper functions have an empty search_path setting and restricted execute grants; preserve and verify this intentionally.
+- Every SECURITY DEFINER function must be reviewed for explicit actor authorization, safe `search_path`, and least-privilege execute grants before any replacement.
+
+### Migration ledger
+
+The detailed 51-migration table-footprint matrix is now in [`MIGRATION_RECONCILIATION_LEDGER.md`](./MIGRATION_RECONCILIATION_LEDGER.md). It distinguishes confirmed missing table foundations from migrations whose created tables already exist but whose complete object effects still need verification.
+
+**Important:** the matrix is not a completed function/policy/column parity sign-off. A present table does not prove that the corresponding migration is fully installed.
