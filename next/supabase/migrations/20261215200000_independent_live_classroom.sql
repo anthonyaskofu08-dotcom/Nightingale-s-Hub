@@ -14,7 +14,7 @@ as $$
     select 1
     from public.independent_lecturer_classes c
     where c.id = target_class
-      and c.status = 'scheduled'
+      and c.status in ('scheduled', 'cancelled')
       and (
         (
           c.owner_id = auth.uid()
