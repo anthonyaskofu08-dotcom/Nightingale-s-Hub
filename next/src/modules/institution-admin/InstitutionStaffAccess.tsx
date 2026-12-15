@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Button, Card } from '../../components/ui/Primitives';
 import {
+  getAvailableInstitutionStaffProfiles,
   getInstitutionStaffAccess,
   lookupAssignableInstitutionStaff,
   manageInstitutionStaffAccess,
+  type AvailableStaffAccessProfile,
   type InstitutionStaffAccess,
 } from '../../services/identity/auth';
 
@@ -20,36 +22,9 @@ type Props = {
   notify: (message: string) => void;
 };
 
-const profiles: { value: InstitutionStaffAccess['access_profile']; label: string; description: string }[] = [
-  {
-    value: 'registrar',
-    label: 'Academic Registrar',
-    description: 'Student registers, official records and student account invitations.',
-  },
-  {
-    value: 'head_of_department',
-    label: 'Head of Department',
-    description: 'Academic programme oversight, lecturer coordination and assessment oversight.',
-  },
-  {
-    value: 'examinations_officer',
-    label: 'Examinations Officer',
-    description: 'Examination administration, marking oversight and results workflows.',
-  },
-  {
-    value: 'finance_officer',
-    label: 'Finance Officer',
-    description: 'Institution finance viewing, recording and reconciliation. Approval and posting remain separately controlled.',
-  },
-  {
-    value: 'student_affairs_officer',
-    label: 'Student Affairs Officer',
-    description: 'Student directory visibility and institution-wide announcements and updates.',
-  },
-];
-
 export default function InstitutionStaffAccess({ institutionId, notify }: Props) {
   const [accessRows, setAccessRows] = useState<InstitutionStaffAccess[]>([]);
+  const [availableProfiles, setAvailableProfiles] = useState<AvailableStaffAccessProfile[]>([]);
   const [email, setEmail] = useState('');
   const [account, setAccount] = useState<AssignableStaffAccount | null>(null);
   const [profile, setProfile] = useState<InstitutionStaffAccess['access_profile']>('registrar');
@@ -63,9 +38,17 @@ export default function InstitutionStaffAccess({ institutionId, notify }: Props)
 
   useEffect(() => {
     let active = true;
-    void getInstitutionStaffAccess(institutionId)
-      .then((rows) => {
-        if (active) setAccessRows(rows);
+    void Promise.all([
+      getInstitutionStaffAccess(institutionId),
+      getAvailableInstitutionStaffProfiles(institutionId),
+    ])
+      .then(([rows, options]) => {
+        if (!active) return;
+        setAccessRows(rows);
+        setAvailableProfiles(options);
+        if (!options.some((item) => item.access_profile === profile) && options[0]) {
+          setProfile(options[0].access_profile);
+        }
       })
       .catch((cause: unknown) => {
         if (!active) return;
@@ -111,11 +94,11 @@ export default function InstitutionStaffAccess({ institutionId, notify }: Props)
         accessProfile: profile,
         roleTitle: roleTitle.trim() || undefined,
       });
-      await reload();
       setAccount(null);
       setEmail('');
       setRoleTitle('');
       notify('Institution responsibility assigned and recorded.');
+      try { await reload(); } catch { setError('The responsibility was assigned, but the current list could not be refreshed. Reload this page to see it.'); }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The responsibility could not be assigned.');
     } finally {
@@ -134,8 +117,8 @@ export default function InstitutionStaffAccess({ institutionId, notify }: Props)
         userId: row.user_id,
         accessProfile: row.access_profile,
       });
-      await reload();
       notify('Delegated responsibility removed.');
+      try { await reload(); } catch { setError('Access was removed, but the current list could not be refreshed. Reload this page to confirm.'); }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The delegated access could not be removed.');
     } finally {
@@ -143,7 +126,7 @@ export default function InstitutionStaffAccess({ institutionId, notify }: Props)
     }
   };
 
-  const selectedProfile = profiles.find((item) => item.value === profile);
+  const selectedProfile = availableProfiles.find((item) => item.access_profile === profile);
 
   return (
     <Card>
@@ -154,41 +137,47 @@ export default function InstitutionStaffAccess({ institutionId, notify }: Props)
         </div>
       </div>
 
-      <form onSubmit={(event) => void grant(event)}>
-        <label className="field-label">
-          Staff account email
-          <input type="email" value={email} onChange={(event) => { setEmail(event.target.value); setAccount(null); }} placeholder="staff@college.ac.ke" autoComplete="off" required/>
-        </label>
-        <Button type="button" disabled={busy || !email.trim()} onClick={() => void searchAccount()}>
-          {busy ? 'Checking account…' : 'Find staff account'}
-        </Button>
+      {availableProfiles.length > 0 ? (
+        <form onSubmit={(event) => void grant(event)}>
+          <label className="field-label">
+            Staff account email
+            <input type="email" value={email} onChange={(event) => { setEmail(event.target.value); setAccount(null); }} placeholder="staff@college.ac.ke" autoComplete="off" required/>
+          </label>
+          <Button type="button" disabled={busy || !email.trim()} onClick={() => void searchAccount()}>
+            {busy ? 'Checking account…' : 'Find staff account'}
+          </Button>
 
-        {account && (
-          <div className="callout">
-            <b>{account.display_name}</b>
-            <p>{account.email} · {account.account_role.replaceAll('_', ' ')}</p>
-            <small>Verified Nightingale account found.</small>
-          </div>
-        )}
+          {account && (
+            <div className="callout">
+              <b>{account.display_name}</b>
+              <p>{account.email} · {account.account_role.replaceAll('_', ' ')}</p>
+              <small>Verified Nightingale account found.</small>
+            </div>
+          )}
 
-        <label className="field-label">
-          School responsibility
-          <select value={profile} onChange={(event) => setProfile(event.target.value as InstitutionStaffAccess['access_profile'])}>
-            {profiles.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
-          </select>
-        </label>
-        {selectedProfile && <p className="muted small-text">{selectedProfile.description}</p>}
+          <label className="field-label">
+            School responsibility
+            <select value={profile} onChange={(event) => setProfile(event.target.value as InstitutionStaffAccess['access_profile'])}>
+              {availableProfiles.map((item) => <option key={item.access_profile} value={item.access_profile}>{item.label}</option>)}
+            </select>
+          </label>
+          {selectedProfile && <p className="muted small-text">{selectedProfile.description}</p>}
 
-        <label className="field-label">
-          Display title (optional)
-          <input value={roleTitle} onChange={(event) => setRoleTitle(event.target.value)} maxLength={80} placeholder={selectedProfile?.label ?? 'Staff responsibility'}/>
-        </label>
+          <label className="field-label">
+            Display title (optional)
+            <input value={roleTitle} onChange={(event) => setRoleTitle(event.target.value)} maxLength={80} placeholder={selectedProfile?.label ?? 'Staff responsibility'}/>
+          </label>
 
-        {error && <div className="identity-error" role="alert">{error}</div>}
-        <Button variant="primary" type="submit" disabled={busy || !institutionId || !account}>
-          {busy ? 'Saving responsibility…' : 'Assign responsibility'}
-        </Button>
-      </form>
+          {error && <div className="identity-error" role="alert">{error}</div>}
+          <Button variant="primary" type="submit" disabled={busy || !institutionId || !account}>
+            {busy ? 'Saving responsibility…' : 'Assign responsibility'}
+          </Button>
+        </form>
+      ) : (
+        <p className="muted">No additional staff responsibilities are enabled yet. The available roles appear here as their required school modules are connected.</p>
+      )}
+
+      {error && availableProfiles.length === 0 && <div className="identity-error" role="alert">{error}</div>}
 
       <div className="top-gap">
         <h3>Current delegated responsibilities</h3>
