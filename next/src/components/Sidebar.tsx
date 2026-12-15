@@ -65,6 +65,8 @@ export const navigation: Record<
       ['invitations', 'Invitations and Account Setup'],
       ['timetable', 'Timetable and Classroom'],
       ['finance', 'Institution Finance'],
+      ['announcements', 'Announcements'],
+      ['notifications', 'Notifications'],
     ],
   },
 
@@ -253,7 +255,9 @@ function sectionFor(portal: Portal, id: ScreenId) {
   if (portal === 'admin') {
     return ['students', 'lecturers', 'records', 'invitations'].includes(id)
       ? 'PEOPLE AND ACCESS'
-      : ['profile', 'finance'].includes(id)
+      : ['announcements', 'notifications'].includes(id)
+        ? 'STUDENT AND STAFF COMMUNICATION'
+        : ['profile', 'finance'].includes(id)
         ? 'INSTITUTION OPERATIONS'
         : 'ACADEMIC SETUP';
   }
