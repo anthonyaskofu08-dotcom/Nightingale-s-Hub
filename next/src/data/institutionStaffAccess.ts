@@ -1,6 +1,6 @@
 import type { ScreenId } from './models';
 
-export type StaffAccessProfile = 'registrar' | 'head_of_department' | 'examinations_officer' | 'finance_officer' | 'student_affairs_officer';
+export type StaffAccessProfile = 'registrar' | 'head_of_department' | 'examinations_officer' | 'finance_officer' | 'student_affairs_officer' | 'matron';
 
 export const staffAccessProfileLabels: Record<StaffAccessProfile, string> = {
   registrar: 'Academic Registrar',
@@ -8,6 +8,7 @@ export const staffAccessProfileLabels: Record<StaffAccessProfile, string> = {
   examinations_officer: 'Examinations Officer',
   finance_officer: 'Finance Officer',
   student_affairs_officer: 'Student Affairs Officer',
+  matron: 'Matron / Hostel Warden',
 };
 
 export const staffAccessProfileScreens: Record<StaffAccessProfile, ScreenId[]> = {
@@ -16,6 +17,7 @@ export const staffAccessProfileScreens: Record<StaffAccessProfile, ScreenId[]> =
   examinations_officer: ['overview', 'assessment-prep'],
   finance_officer: ['finance'],
   student_affairs_officer: ['overview', 'students', 'announcements', 'notifications'],
+  matron: ['overview', 'hostels'],
 };
 
 export function getStaffAccessAllowedScreens(profiles: readonly string[]) {
