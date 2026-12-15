@@ -53,7 +53,7 @@ export const navigation: Record<
       ['programmes', 'Programmes'],
       ['academics', 'Academic Setup'],
       ['students', 'Student Directory'],
-      ['lecturers', 'Staff and Responsibilities'],
+      ['lecturers', 'Staff Directory and Responsibilities'],
       ['assessment-prep', 'Examinations'],
       ['assignment-support', 'Assignments'],
       ['timetable', 'Timetable and Classroom'],
