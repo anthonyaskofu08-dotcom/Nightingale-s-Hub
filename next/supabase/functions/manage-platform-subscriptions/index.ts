@@ -180,7 +180,7 @@ Deno.serve(async (request) => {
       const values = { code, name, description, billing_period: billingPeriod, duration_days: durationDays, amount, currency, active, updated_by: auth.user.id };
       const result = planId
         ? await admin.from('platform_subscription_plans').update(values).eq('id', planId).select('id,code,name,description,billing_period,duration_days,amount,currency,active').maybeSingle()
-        : await admin.from('platform_subscription_plans').insert({ ...values, created_by: auth.user.id }).select('id,code,name,description,billing_period,amount,currency,active').single();
+        : await admin.from('platform_subscription_plans').insert({ ...values, created_by: auth.user.id }).select('id,code,name,description,billing_period,duration_days,amount,currency,active').single();
       if (result.error || !result.data) {
         if (result.error?.code === '23505') return respond({ error: 'A plan with that code already exists.' }, 409);
         throw new Error('The subscription plan could not be saved.');
@@ -201,8 +201,8 @@ Deno.serve(async (request) => {
         if (message.includes('already reviewed') || message.includes('pending subscription not found')) {
           return respond({ error: 'This payment or subscription has already been reviewed.' }, 409);
         }
-        if (message.includes('term subscription end date has passed')) {
-          return respond({ error: 'The term end date has passed. Update the subscription before verifying payment.' }, 409);
+        if (message.includes('term subscription duration is not configured')) {
+          return respond({ error: 'The term duration is not configured. Update the subscription plan before verifying payment.' }, 409);
         }
         throw new Error('The payment review could not be completed.');
       }
