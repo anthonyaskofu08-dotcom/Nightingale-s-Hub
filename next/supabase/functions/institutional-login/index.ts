@@ -47,10 +47,11 @@ Deno.serve(async (request) => {
             admin.from('institution_staff_access').select('id')
               .eq('institution_id',institution.data.id).eq('user_id',userId).eq('status','active'),
           ]);
-          const rolesMatch = Boolean(roles.data?.some((row) =>
-            row.role === 'institution_staff' || row.role === 'lecturer' || row.role === 'tutor'
-          ));
-          if (!membership.error && !roles.error && !delegated.error && membership.data && rolesMatch) {
+          const hasTeachingRole = Boolean(roles.data?.some((row) => row.role === 'lecturer' || row.role === 'tutor'));
+          const hasDelegatedStaffRole = Boolean(
+            roles.data?.some((row) => row.role === 'institution_staff') && delegated.data?.length
+          );
+          if (!membership.error && !roles.error && !delegated.error && membership.data && (hasTeachingRole || hasDelegatedStaffRole)) {
             eligibleUserId = userId;
           }
         }
