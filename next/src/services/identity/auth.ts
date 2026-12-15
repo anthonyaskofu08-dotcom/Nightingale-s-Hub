@@ -261,7 +261,7 @@ export type InstitutionStaffAccess = {
   id: string;
   institution_id: string;
   user_id: string;
-  access_profile: 'registrar' | 'head_of_department' | 'examinations_officer' | 'finance_officer' | 'student_affairs_officer' | 'matron';
+  access_profile: 'registrar' | 'head_of_department' | 'examinations_officer' | 'finance_officer' | 'student_affairs_officer' | 'matron' | 'timetable_coordinator';
   role_title: string;
   staff_number?: string | null;
   programme_id: string | null;
