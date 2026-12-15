@@ -68,7 +68,7 @@ export default function ExaminationWorkspace({ role }: { role: 'student'|'lectur
     try {
       const client = requireSupabase();
       if (role === 'student') {
-        const [unitRows, rowsResult] = await Promise.all([listMyStudentUnits(), client.from('assessments').select('id,institution_id,programme_id,learning_level_id,unit_offering_id,unit_name,study_year,semester,academic_year,title,assessment_type,instructions,opens_at,closes_at,duration_minutes,max_attempts,total_marks,pass_marks,status,results_published_at,reveal_answers').order('opens_at',{ascending:true,nullsFirst:true})]);
+        const [unitRows, rowsResult] = await Promise.all([listMyStudentUnits(), client.from('assessments').select('id,institution_id,programme_id,learning_level_id,unit_offering_id,unit_name,study_year,semester,academic_year,title,assessment_type,instructions,opens_at,closes_at,duration_minutes,max_attempts,total_marks,pass_marks,status,results_published_at,reveal_answers,delivery_mode').eq('delivery_mode','online').order('opens_at',{ascending:true,nullsFirst:true})]);
         setStudentUnits(unitRows); const {data: rows,error: queryError}=rowsResult;
         if (queryError) throw queryError;
         const items=(rows??[]) as Assessment[]; setAssessments(items);
@@ -77,7 +77,7 @@ export default function ExaminationWorkspace({ role }: { role: 'student'|'lectur
         else setAttempts([]);
         const {data: resultRows,error: resultError}=await client.rpc('get_my_assessment_results',{p_assessment_id:null}); if(resultError) throw resultError; setResults((resultRows??[]) as Result[]);
       } else {
-        const [teachingRows, assessmentResult] = await Promise.all([listMyTeachingUnits(), client.from('assessments').select('id,institution_id,programme_id,learning_level_id,unit_offering_id,unit_name,study_year,semester,academic_year,title,assessment_type,instructions,opens_at,closes_at,duration_minutes,max_attempts,total_marks,pass_marks,status,results_published_at,reveal_answers').order('created_at',{ascending:false})]);
+        const [teachingRows, assessmentResult] = await Promise.all([listMyTeachingUnits(), client.from('assessments').select('id,institution_id,programme_id,learning_level_id,unit_offering_id,unit_name,study_year,semester,academic_year,title,assessment_type,instructions,opens_at,closes_at,duration_minutes,max_attempts,total_marks,pass_marks,status,results_published_at,reveal_answers,delivery_mode').eq('delivery_mode','online').order('created_at',{ascending:false})]);
         setTeachingUnits(teachingRows); const {data,error: queryError}=assessmentResult;
         if(queryError) throw queryError; setAssessments((data??[]) as Assessment[]);
       }
