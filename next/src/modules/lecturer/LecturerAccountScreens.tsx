@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ScreenId } from '../../data/models';
 import { Button, Card, Eyebrow } from '../../components/ui/Primitives';
+import LecturerTeachingMaterials from './LecturerTeachingMaterials';
 import { requireSupabase } from '../../services/supabase/client';
 import { listAllocatedStudents, listMyTeachingUnits, type AllocatedStudent, type MyTeachingUnit } from '../../services/supabase/institutionAcademic';
 
@@ -67,6 +68,8 @@ export default function LecturerAccountScreens({
       .finally(() => { if (active) setRosterLoading(false); });
     return () => { active = false; };
   }, [screen, selectedOffering]);
+
+  if (screen === 'resources' || screen === 'upload') return <LecturerTeachingMaterials />;
 
   const title = screen === 'overview'
     ? 'Teaching dashboard'
