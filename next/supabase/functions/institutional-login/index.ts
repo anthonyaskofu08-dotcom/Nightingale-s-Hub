@@ -33,25 +33,26 @@ Deno.serve(async (request) => {
       const institution = await admin.from('institutions')
         .select('id,status').eq('school_code',schoolCode).maybeSingle();
       if (!institution.error && institution.data && ['published','approved'].includes(institution.data.status)) {
-        const [staff, membership, roles, delegated] = await Promise.all([
-          admin.from('institution_staff_directory').select('user_id')
-            .eq('institution_id',institution.data.id)
-            .eq('normalized_staff_number',identifier).eq('status','active').maybeSingle(),
-          admin.from('institution_memberships').select('id')
-            .eq('institution_id',institution.data.id).eq('status','active'),
-          admin.from('role_assignments').select('id,role')
-            .eq('institution_id',institution.data.id).eq('status','active')
-            .in('role',['institution_staff','lecturer','tutor']),
-          admin.from('institution_staff_access').select('id')
-            .eq('institution_id',institution.data.id).eq('status','active'),
-        ]);
+        const staff = await admin.from('institution_staff_directory').select('user_id')
+          .eq('institution_id',institution.data.id)
+          .eq('normalized_staff_number',identifier).eq('status','active').maybeSingle();
         const userId = staff.data?.user_id;
-        const member = Boolean(userId && membership.data?.some((row) => row.id));
-        const activeRoles = Boolean(userId && roles.data?.some((row) => row.id && (row.role === 'institution_staff' || row.role === 'lecturer' || row.role === 'tutor')));
-        const hasDelegation = Boolean(userId && delegated.data?.some((row) => row.id));
-        const userRoleMatches = Boolean(userId && roles.data?.some((row) => row.id && (row.role === 'institution_staff' || row.role === 'lecturer' || row.role === 'tutor')));
-        if (!staff.error && !membership.error && !roles.error && !delegated.error && member && activeRoles && userRoleMatches && (hasDelegation || userRoleMatches)) {
-          eligibleUserId = userId;
+        if (!staff.error && userId) {
+          const [membership, roles, delegated] = await Promise.all([
+            admin.from('institution_memberships').select('id')
+              .eq('institution_id',institution.data.id).eq('user_id',userId).eq('status','active').maybeSingle(),
+            admin.from('role_assignments').select('id,role')
+              .eq('institution_id',institution.data.id).eq('user_id',userId).eq('status','active')
+              .in('role',['institution_staff','lecturer','tutor']),
+            admin.from('institution_staff_access').select('id')
+              .eq('institution_id',institution.data.id).eq('user_id',userId).eq('status','active'),
+          ]);
+          const rolesMatch = Boolean(roles.data?.some((row) =>
+            row.role === 'institution_staff' || row.role === 'lecturer' || row.role === 'tutor'
+          ));
+          if (!membership.error && !roles.error && !delegated.error && membership.data && rolesMatch) {
+            eligibleUserId = userId;
+          }
         }
       }
     } else {
