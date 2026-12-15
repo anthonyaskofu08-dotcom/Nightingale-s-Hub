@@ -38,7 +38,7 @@ export const navigation: Record<
     items: [
       ['overview', 'Overview'],
       ['subjects', 'My Classes'],
-      ['resources', 'Teaching Materials'],
+      ['catalogue', 'Library'],
       ['assignment-support', 'Assignments'],
       ['assessment-prep', 'Examination Centre'],
       ['timetable', 'Timetable and Classroom'],
