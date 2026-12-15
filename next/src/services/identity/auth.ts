@@ -247,6 +247,8 @@ export type InstitutionStaffAccess = {
   programme_id: string | null;
   status: 'active' | 'revoked';
   created_at: string;
+  email?: string;
+  display_name?: string;
 };
 
 function isMissingStaffAccessTable(error: { code?: string } | null | undefined) {
@@ -264,14 +266,18 @@ export async function getMyInstitutionStaffAccess() {
 }
 
 export async function getInstitutionStaffAccess(institutionId: string) {
-  const { data, error } = await requireSupabase()
-    .from('institution_staff_access')
-    .select('id,institution_id,user_id,access_profile,role_title,programme_id,status,created_at')
-    .eq('institution_id', institutionId)
-    .eq('status', 'active')
-    .order('created_at', { ascending: false });
+  const { data, error } = await requireSupabase().rpc('list_institution_staff_access', { p_institution_id: institutionId });
   if (error) throw error;
   return (data ?? []) as InstitutionStaffAccess[];
+}
+
+export async function lookupAssignableInstitutionStaff(institutionId: string, email: string) {
+  const { data, error } = await requireSupabase().rpc('find_assignable_institution_staff', {
+    p_institution_id: institutionId,
+    p_email: email.trim(),
+  });
+  if (error) throw error;
+  return (data?.[0] ?? null) as { user_id: string; email: string; display_name: string; account_role: string } | null;
 }
 
 export async function manageInstitutionStaffAccess(input: {
