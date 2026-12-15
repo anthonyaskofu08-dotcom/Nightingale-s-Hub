@@ -328,6 +328,18 @@ begin
     values(p_institution_id,p_user_id,'active')
     on conflict (institution_id,user_id) do update set status='active';
 
+    -- An independent lecturer keeps one login and gains an institution-scoped
+    -- lecturer role so the school can allocate teaching units to that account.
+    if exists (
+      select 1 from public.role_assignments r
+      where r.user_id=p_user_id and r.role='independent_lecturer'
+        and r.institution_id is null and r.status='active'
+    ) then
+      insert into public.role_assignments(user_id,role,institution_id,status,granted_by)
+      values(p_user_id,'lecturer',p_institution_id,'active',actor_id)
+      on conflict do nothing;
+    end if;
+
     update public.role_assignments
        set status='active',granted_by=actor_id
      where user_id=p_user_id and institution_id=p_institution_id and role='institution_staff';
