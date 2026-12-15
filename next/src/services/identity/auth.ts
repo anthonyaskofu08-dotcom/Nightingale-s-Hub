@@ -388,9 +388,17 @@ export async function getInstitutionAdminInstitutions() {
 }
 
 export async function getInstitutionProfile(institutionId: string) {
-  const { data, error } = await requireSupabase().from('institutions').select('id,name,institution_type,location,official_contact,school_code,status').eq('id', institutionId).single();
-  if (error) throw error;
-  return data;
+  const client = requireSupabase();
+  const { data, error } = await client.from('institutions')
+    .select('id,name,institution_type,location,official_contact,school_code,status')
+    .eq('id', institutionId).single();
+  if (!error) return data;
+  if (error.code !== 'PGRST204' && error.code !== '42703') throw error;
+  const fallback = await client.from('institutions')
+    .select('id,name,institution_type,location,official_contact,status')
+    .eq('id', institutionId).single();
+  if (fallback.error) throw fallback.error;
+  return { ...fallback.data, school_code: '' };
 }
 
 export async function saveInstitutionProfile(input: { institutionId: string; location: string; officialContact: string }) {
