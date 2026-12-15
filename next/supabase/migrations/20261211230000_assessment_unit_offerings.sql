@@ -74,7 +74,7 @@ create policy assessments_lecturer_read on public.assessments for select to auth
   created_by=auth.uid() or (unit_offering_id is not null and exists(select 1 from public.lecturer_unit_allocations la
     where la.lecturer_id=auth.uid() and la.unit_offering_id=assessments.unit_offering_id and la.status='active'))
   or (unit_offering_id is null and exists(select 1 from public.tutor_authorizations t where t.tutor_user_id=auth.uid()
-    and t.institution_id=assessments.institution_id and t.status='active' and lower(trim(t.subject_name))=lower(trim(assessments.unit_name)))
+    and t.institution_id=assessments.institution_id and t.status='active' and lower(trim(t.subject_name))=lower(trim(assessments.unit_name))))
 );
 drop policy if exists assessments_lecturer_insert on public.assessments;
 create policy assessments_lecturer_insert on public.assessments for insert to authenticated with check (
