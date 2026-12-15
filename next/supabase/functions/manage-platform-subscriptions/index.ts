@@ -83,11 +83,14 @@ Deno.serve(async (request) => {
         if (existing) return respond({ error: 'You already have a pending or active subscription for this plan.' }, 409);
 
         const startsAt = new Date();
-        let endsAt: string | null;
-        try {
-          endsAt = expiryFor(plan.billing_period, startsAt, body.ends_at);
-        } catch (error) {
-          return respond({ error: error instanceof Error ? error.message : 'A valid subscription end date is required.' }, 400);
+        const isFree = Number(plan.amount) === 0;
+        let endsAt: string | null = null;
+        if (plan.billing_period === 'term' || isFree) {
+          try {
+            endsAt = expiryFor(plan.billing_period, startsAt, body.ends_at);
+          } catch (error) {
+            return respond({ error: error instanceof Error ? error.message : 'A valid subscription end date is required.' }, 400);
+          }
         }
         const reference = 'NGH-' + crypto.randomUUID().replaceAll('-', '').slice(0, 12).toUpperCase();
         const { data: subscription, error: insertError } = await admin
@@ -99,8 +102,8 @@ Deno.serve(async (request) => {
             billing_period: plan.billing_period,
             amount_due: plan.amount,
             currency: plan.currency,
-            status: 'pending',
-            starts_at: startsAt.toISOString(),
+            status: isFree ? 'active' : 'pending',
+            starts_at: isFree ? startsAt.toISOString() : null,
             ends_at: endsAt,
             subscription_reference: reference,
             created_by: auth.user.id,
@@ -186,9 +189,31 @@ Deno.serve(async (request) => {
       if (lookupError || !payment) return respond({ error: 'Payment record not found.' }, 404);
       if (payment.status !== 'pending') return respond({ error: 'This payment has already been reviewed.' }, 409);
 
+      let activation: { starts_at: string; ends_at: string | null } | null = null;
+      if (action === 'verify_payment') {
+        const { data: subscription, error: subscriptionError } = await admin
+          .from('student_platform_subscriptions')
+          .select('id,billing_period,ends_at,status')
+          .eq('id', payment.subscription_id)
+          .eq('student_id', payment.student_id)
+          .maybeSingle();
+        if (subscriptionError || !subscription || subscription.status !== 'pending') {
+          return respond({ error: 'The pending subscription could not be verified.' }, 409);
+        }
+        const startsAt = new Date();
+        try {
+          const endsAt = subscription.billing_period === 'term'
+            ? expiryFor('term', startsAt, subscription.ends_at)
+            : expiryFor(subscription.billing_period, startsAt, null);
+          activation = { starts_at: startsAt.toISOString(), ends_at: endsAt };
+        } catch (error) {
+          return respond({ error: error instanceof Error ? error.message : 'The subscription period is no longer valid.' }, 409);
+        }
+      }
+
       const verified = action === 'verify_payment';
       const receipt = verified ? 'NGH-R-' + crypto.randomUUID().replaceAll('-', '').slice(0, 12).toUpperCase() : null;
-      const { error: updateError } = await admin
+      const { data: reviewedPayment, error: updateError } = await admin
         .from('student_platform_subscription_payments')
         .update({
           status: verified ? 'verified' : 'rejected',
@@ -197,17 +222,24 @@ Deno.serve(async (request) => {
           verified_at: new Date().toISOString(),
         })
         .eq('id', payment.id)
-        .eq('status', 'pending');
+        .eq('status', 'pending')
+        .select('id')
+        .maybeSingle();
       if (updateError) throw new Error('The payment review could not be saved.');
+      if (!reviewedPayment) return respond({ error: 'This payment has already been reviewed.' }, 409);
 
-      if (verified) {
-        const { error: subscriptionUpdateError } = await admin
+      if (verified && activation) {
+        const { data: activated, error: subscriptionUpdateError } = await admin
           .from('student_platform_subscriptions')
-          .update({ status: 'active', updated_by: auth.user.id })
+          .update({ status: 'active', starts_at: activation.starts_at, ends_at: activation.ends_at, updated_by: auth.user.id })
           .eq('id', payment.subscription_id)
           .eq('student_id', payment.student_id)
-          .eq('status', 'pending');
-        if (subscriptionUpdateError) throw new Error('Payment was verified, but subscription activation needs reconciliation.');
+          .eq('status', 'pending')
+          .select('id')
+          .maybeSingle();
+        if (subscriptionUpdateError || !activated) {
+          throw new Error('Payment was verified, but subscription activation needs reconciliation.');
+        }
       }
       return respond({ success: true, status: verified ? 'verified' : 'rejected', receipt_number: receipt });
     }
