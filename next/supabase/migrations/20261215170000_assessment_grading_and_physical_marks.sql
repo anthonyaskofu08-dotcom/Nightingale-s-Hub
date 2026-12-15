@@ -299,7 +299,7 @@ returns table(
 language sql security definer set search_path = pg_catalog, public, auth as $$
   select x.id,x.assessment_id,a.unit_offering_id,a.title,a.unit_name,a.assessment_type,
     x.started_at,x.submitted_at,x.status,
-    case when a.results_published_at is not null then coalesce(x.auto_score,0)+coalesce(x.manual_score,0) else null end,
+    case when a.results_published_at is not null and x.result_status not in ('exempt','incomplete') then coalesce(x.auto_score,0)+coalesce(x.manual_score,0) else null end,
     a.total_marks,
     case when a.results_published_at is not null then x.grade_outcome='pass' else null end,
     case when a.results_published_at is not null then x.feedback else null end,
