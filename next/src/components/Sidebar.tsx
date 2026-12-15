@@ -30,7 +30,6 @@ export const navigation: Record<
       ['materials', 'My Study Materials'],
       ['timetable', 'Timetable and Classroom'],
       ['subscription', 'My Subscription'],
-      ['profile', 'My Profile'],
     ],
   },
 
