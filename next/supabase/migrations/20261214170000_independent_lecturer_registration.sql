@@ -27,6 +27,7 @@ as $$
 declare
   current_user_id uuid := auth.uid();
   user_record record;
+  inserted_role integer := 0;
 begin
   if current_user_id is null then
     raise exception 'authentication required';
@@ -54,6 +55,15 @@ begin
     raise exception 'account already has another active role';
   end if;
 
+  if exists (
+    select 1 from public.role_assignments
+    where user_id = current_user_id
+      and role = 'independent_lecturer'
+      and status <> 'active'
+  ) then
+    raise exception 'independent lecturer account is not active';
+  end if;
+
   insert into public.profiles(id, display_name)
   values (current_user_id, coalesce(user_record.raw_user_meta_data->>'display_name', ''))
   on conflict (id) do nothing;
@@ -62,9 +72,12 @@ begin
   values (current_user_id, 'independent_lecturer', null, 'active')
   on conflict do nothing;
 
-  insert into public.audit_events(actor_id, action, target_type, target_id)
-  values (current_user_id, 'independent_lecturer_account_completed', 'user', current_user_id::text)
-  on conflict do nothing;
+  get diagnostics inserted_role = row_count;
+
+  if inserted_role > 0 then
+    insert into public.audit_events(actor_id, action, target_type, target_id)
+    values (current_user_id, 'independent_lecturer_account_completed', 'user', current_user_id::text);
+  end if;
 end;
 $$;
 
