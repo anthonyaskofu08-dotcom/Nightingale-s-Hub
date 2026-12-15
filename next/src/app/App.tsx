@@ -11,7 +11,7 @@ import type { Session } from '@supabase/supabase-js';
 import AuthScreens from '../modules/identity/AuthScreens';
 import { isSupabaseConfigured, requireSupabase } from '../services/supabase/client';
 import { getMyInstitutionStaffAccess, signOut } from '../services/identity/auth';
-import { getStaffAccessAllowedScreens } from '../data/institutionStaffAccess';
+import { getStaffAccessAllowedScreens, type StaffAccessProfile } from '../data/institutionStaffAccess';
 import InstitutionalRecords from '../modules/institution-admin/InstitutionalRecords';
 import { LinkInstitutionInvitation } from '../modules/identity/AuthScreens';
 import GlobalAdminScreens from '../modules/global-admin/GlobalAdminScreens';
@@ -31,7 +31,7 @@ export default function App() {
   const [portal, setPortal] = useState<Portal>('student');
   const [pathway, setPathway] = useState<StudentPathway>('independent');
   const [accessError, setAccessError] = useState('');
-  const [staffAccessProfiles, setStaffAccessProfiles] = useState<string[]>([]);
+  const [staffAccessProfiles, setStaffAccessProfiles] = useState<StaffAccessProfile[]>([]);
   const [passwordRecovery, setPasswordRecovery] = useState(false);
 
   useEffect(() => {
@@ -86,7 +86,7 @@ export default function App() {
       if (!active) return;
       const role = ['global_admin','institution_admin','institution_finance','institutional_student','tutor','lecturer','independent_lecturer','independent_student'].find((candidate) => roles.includes(candidate) && portalForRole[candidate]);
       if (role === 'global_admin' || role === 'institution_admin') {
-        setStaffAccessProfiles(role === 'institution_admin' && roles.includes('independent_lecturer') ? ['independent_lecturer'] : role === 'institution_admin' && roles.some((item) => item === 'lecturer' || item === 'tutor') ? ['institution_lecturer'] : []);
+        setStaffAccessProfiles((role === 'institution_admin' && roles.includes('independent_lecturer') ? ['independent_lecturer'] : role === 'institution_admin' && roles.some((item) => item === 'lecturer' || item === 'tutor') ? ['institution_lecturer'] : []) as StaffAccessProfile[]);
         setPortal(portalForRole[role]);
         setPathway(pathwayForRole[role] ?? 'independent');
       } else if (
@@ -163,7 +163,7 @@ const labels: Record<ScreenId, string> = {
   'content-management': 'Platform Content Management', users: 'Platform User Management', institutions: 'Institution Management', 'library-admin': 'Global Academic Library', 'knowledge-engine': 'Knowledge Engine', 'resource-review': 'Resource Approval Queue', moderation: 'Content Moderation', 'publications-admin': 'Nightingale Publications Administration', 'shorts-admin': 'Nightingale Shorts Administration', 'platform-analytics': 'Platform Analytics', 'audit-log': 'Audit Log', 'announcements-admin': 'Platform Announcements', support: 'Support and Exceptional Cases', settings: 'System Configuration', 'system-activity': 'Administrator Activity History',
 };
 
-function DemoApp({ authenticated = false, userId, displayName, onLogout, initialPortal, initialPathway, staffAccessProfiles = [] }: { authenticated?: boolean; userId?: string; displayName?: string; onLogout: () => void; initialPortal: Portal; initialPathway: StudentPathway; staffAccessProfiles?: string[] }) {
+function DemoApp({ authenticated = false, userId, displayName, onLogout, initialPortal, initialPathway, staffAccessProfiles = [] }: { authenticated?: boolean; userId?: string; displayName?: string; onLogout: () => void; initialPortal: Portal; initialPathway: StudentPathway; staffAccessProfiles?: StaffAccessProfile[] }) {
   const [portal, setPortal] = useState<Portal>(initialPortal);
   const [pathway, setPathway] = useState<StudentPathway>(initialPathway);
   const [screen, setScreen] = useState<ScreenId>('overview');
