@@ -76,7 +76,7 @@ drop policy if exists assignments_lecturer_update on public.assignments;
 create policy assignments_lecturer_update on public.assignments for update to authenticated
 using (lecturer_id = auth.uid() and (
   (unit_offering_id is not null and exists (select 1 from public.lecturer_unit_allocations la where la.lecturer_id = auth.uid() and la.unit_offering_id = assignments.unit_offering_id and la.status = 'active'))
-  or (unit_offering_id is null and exists (select 1 from public.tutor_authorizations ta where ta.tutor_user_id = auth.uid() and ta.institution_id = assignments.institution_id and ta.status = 'active' and (ta.programme_id is null or ta.programme_id = assignments.programme_id) and lower(trim(ta.subject_name)) = lower(trim(assignments.subject_name)))
+  or (unit_offering_id is null and exists (select 1 from public.tutor_authorizations ta where ta.tutor_user_id = auth.uid() and ta.institution_id = assignments.institution_id and ta.status = 'active' and (ta.programme_id is null or ta.programme_id = assignments.programme_id) and lower(trim(ta.subject_name)) = lower(trim(assignments.subject_name))))
 )) with check (lecturer_id = auth.uid() and (
   (unit_offering_id is not null and exists (select 1 from public.lecturer_unit_allocations la where la.lecturer_id = auth.uid() and la.unit_offering_id = assignments.unit_offering_id and la.status = 'active'))
   or (unit_offering_id is null and exists (select 1 from public.tutor_authorizations ta where ta.tutor_user_id = auth.uid() and ta.institution_id = assignments.institution_id and ta.status = 'active' and (ta.programme_id is null or ta.programme_id = assignments.programme_id) and lower(trim(ta.subject_name)) = lower(trim(assignments.subject_name)))))
