@@ -33,7 +33,7 @@ alter table public.assessments
   add column if not exists assessment_component_id uuid
     references public.institution_unit_assessment_components(id) on delete restrict;
 
-create index if not exists assessments_component_idx
+create unique index if not exists assessments_component_idx
   on public.assessments(assessment_component_id) where assessment_component_id is not null;
 
 create table if not exists public.student_unit_result_snapshots (
@@ -130,7 +130,7 @@ begin
       or component_type not in ('cat','practical','examination','other')
       or weighting_percentage is null or weighting_percentage<=0 or weighting_percentage>100
       or maximum_marks is null or maximum_marks<=0
-      or sort_order is null or sort_order<0 or is_required is null
+      or sort_order is null or sort_order<0 or is_required is distinct from true
   ) then raise exception 'One or more assessment components contain invalid values'; end if;
   if exists (
     select lower(trim(component_name)) from jsonb_to_recordset(p_components) as c(
@@ -170,8 +170,9 @@ create or replace function public.assign_assessment_component(
 language plpgsql security definer
 set search_path = pg_catalog, public, auth
 as $$
-declare a public.assessments%rowtype;
-declare c public.institution_unit_assessment_components%rowtype;
+declare
+  a public.assessments%rowtype;
+  c public.institution_unit_assessment_components%rowtype;
 begin
   select * into a from public.assessments where id=p_assessment_id for update;
   if not found or a.created_by<>auth.uid() or a.results_published_at is not null then
@@ -211,6 +212,7 @@ declare
   v_weighted numeric(10,4);
   v_rounded numeric(6,2);
   v_component_score numeric(10,4);
+  v_result_status text;
   v_details jsonb;
   v_count integer := 0;
 begin
@@ -230,7 +232,7 @@ begin
   if exists (
     select 1 from public.institution_unit_assessment_components c
     left join public.assessments a on a.assessment_component_id=c.id
-    where c.plan_id=v_plan.id and c.is_required
+    where c.plan_id=v_plan.id 
       and (a.id is null or a.results_published_at is null)
   ) then raise exception 'Publish every required assessment component before calculating the final unit result'; end if;
 
@@ -266,12 +268,12 @@ begin
       order by c.sort_order
     loop
       select coalesce(x.auto_score,0)+coalesce(x.manual_score,0),x.result_status
-        into v_component_score, v_student.result_status
+        into v_component_score, v_result_status
       from public.assessment_attempts x
       where x.assessment_id=v_component.assessment_id and x.student_id=v_student.student_id
         and x.result_published_at is not null;
       if not found then raise exception 'A student is missing a published mark for a required component'; end if;
-      if v_student.result_status='incomplete' or v_student.result_status='exempt' then
+      if v_result_status='incomplete' or v_student.result_status='exempt' then
         raise exception 'Resolve incomplete or exempt component results before final calculation';
       end if;
       v_weighted:=v_weighted+(case when v_student.result_status='absent' then 0 else
