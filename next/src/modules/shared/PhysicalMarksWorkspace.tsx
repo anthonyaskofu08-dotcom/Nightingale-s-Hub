@@ -38,7 +38,7 @@ export default function PhysicalMarksWorkspace(){
   useEffect(()=>{void reload();},[reload]);
   const loadRoster=useCallback(async(id:string)=>{
     setOfferingId(id);setAssessmentId('');setComponentId('');setError('');
-    try{const students=await listAllocatedStudents(id);const {data:plan,error:planError}=await requireSupabase().from('institution_unit_assessment_plans').select('id,institution_unit_assessment_components(id,component_name,component_type,weighting_percentage)').eq('unit_offering_id',id).eq('status','active').maybeSingle();if(planError)throw planError;setAssessmentComponents((plan?.institution_unit_assessment_components??[]) as AssessmentComponent[]);setRoster(students);setRows(blankRows(students));}
+    try{const students=await listAllocatedStudents(id);const {data:plan,error:planError}=await requireSupabase().from('institution_unit_assessment_plans').select('id,institution_unit_assessment_components(id,component_name,component_type,weighting_percentage,maximum_marks)').eq('unit_offering_id',id).eq('status','active').maybeSingle();if(planError)throw planError;setAssessmentComponents((plan?.institution_unit_assessment_components??[]) as AssessmentComponent[]);setRoster(students);setRows(blankRows(students));}
     catch(cause){setError(cause instanceof Error?cause.message:'Class roster could not be loaded.');}
   },[]);
   const openAssessment=async(item:PhysicalAssessment)=>{
