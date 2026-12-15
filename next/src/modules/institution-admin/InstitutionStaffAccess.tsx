@@ -41,6 +41,11 @@ const profiles: { value: InstitutionStaffAccess['access_profile']; label: string
     label: 'Finance Officer',
     description: 'Institution finance viewing, recording and reconciliation. Approval and posting remain separately controlled.',
   },
+  {
+    value: 'student_affairs_officer',
+    label: 'Student Affairs Officer',
+    description: 'Student directory visibility and institution-wide announcements and updates.',
+  },
 ];
 
 export default function InstitutionStaffAccess({ institutionId, notify }: Props) {
