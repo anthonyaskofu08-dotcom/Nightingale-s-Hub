@@ -83,6 +83,8 @@ $$;
 
 revoke all on function public.create_physical_assessment(uuid,text,text,numeric,numeric) from public,anon;
 grant execute on function public.create_physical_assessment(uuid,text,text,numeric,numeric) to authenticated;
+-- Lecturer-owned RLS rows only; these columns let a tutor reopen their own physical mark sheet.
+grant select (student_id,manual_score,result_status,feedback) on public.assessment_attempts to authenticated;
 
 create or replace function public.save_physical_assessment_marks(
   p_assessment_id uuid,
@@ -105,7 +107,10 @@ begin
     select 1 from public.lecturer_unit_allocations la
     where la.lecturer_id=v_actor and la.unit_offering_id=a.unit_offering_id
       and la.institution_id=a.institution_id and la.status='active'
-  ) then raise exception 'Your teaching allocation is no longer active'; end if;
+  ) or not (
+    public.is_active_academic_member(v_actor,a.institution_id,'tutor')
+    or public.is_active_academic_member(v_actor,a.institution_id,'lecturer')
+  ) then raise exception 'Your active teaching allocation is required'; end if;
   if p_marks is null or jsonb_typeof(p_marks)<>'array' then raise exception 'Marks must be supplied as a list'; end if;
 
   select count(*) into v_expected from public.assessment_attempts where assessment_id=a.id;
