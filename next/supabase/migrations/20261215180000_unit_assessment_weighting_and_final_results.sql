@@ -163,6 +163,14 @@ begin
     ) group by lower(trim(component_name)) having count(*)>1
   ) then raise exception 'Assessment component names must be unique within a plan'; end if;
 
+  if exists (
+    select 1 from public.institution_unit_assessment_plans p
+    join public.institution_unit_assessment_components c on c.plan_id=p.id
+    join public.assessments a on a.assessment_component_id=c.id
+    where p.unit_offering_id=p_unit_offering_id and p.status='active'
+      and a.results_published_at is null
+  ) then raise exception 'Complete or resolve all assessments under the current plan before replacing its weighting'; end if;
+
   select coalesce(max(version),0)+1 into v_version
   from public.institution_unit_assessment_plans where unit_offering_id=p_unit_offering_id;
   update public.institution_unit_assessment_plans set status='superseded'
@@ -214,6 +222,9 @@ begin
     where la.lecturer_id=auth.uid() and la.unit_offering_id=a.unit_offering_id
       and la.institution_id=a.institution_id and la.status='active'
   ) then raise exception 'Your active teaching allocation is required'; end if;
+  if a.assessment_type<>c.component_type or a.total_marks<>c.maximum_marks then
+    raise exception 'Assessment type and maximum marks must match the institution-approved component';
+  end if;
   update public.assessments set assessment_component_id=p_component_id where id=a.id;
 end;
 $$;
