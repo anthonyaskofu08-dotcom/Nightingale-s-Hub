@@ -110,6 +110,69 @@ $function$;
 revoke all on function private.has_institution_permission(uuid,text) from public,anon;
 grant execute on function private.has_institution_permission(uuid,text) to authenticated;
 
+create or replace function private.has_institution_permission_for_actor(
+  p_actor_id uuid,
+  p_institution_id uuid,
+  p_permission text
+)
+returns boolean
+language sql
+stable
+security definer
+set search_path = pg_catalog, public, auth, private
+as $function$
+  select
+    public.is_active_institution_admin_actor(p_actor_id,p_institution_id)
+    or exists (
+      select 1
+      from public.institution_staff_access a
+      join public.institution_memberships m
+        on m.user_id = a.user_id
+       and m.institution_id = a.institution_id
+       and m.status = 'active'
+      join public.institutions i
+        on i.id = a.institution_id
+       and i.status in ('approved','published')
+      where a.user_id = p_actor_id
+        and a.institution_id = p_institution_id
+        and a.status = 'active'
+        and case a.access_profile
+          when 'registrar' then p_permission = any(array[
+            'institution.read','students.read','students.manage','records.read','records.manage',
+            'invitations.manage','staff.read'
+          ])
+          when 'head_of_department' then p_permission = any(array[
+            'institution.read','academics.read','academics.manage','staff.read','staff.manage',
+            'assessments.read','timetable.read','timetable.manage'
+          ])
+          when 'examinations_officer' then p_permission = any(array[
+            'institution.read','assessments.read','assessments.manage','records.read','timetable.read'
+          ])
+          else false
+        end
+    );
+$function$;
+
+revoke all on function private.has_institution_permission_for_actor(uuid,uuid,text) from public,anon,authenticated;
+grant usage on schema private to service_role;
+grant execute on function private.has_institution_permission_for_actor(uuid,uuid,text) to service_role;
+
+create or replace function public.has_institution_permission_for_actor(
+  p_actor_id uuid,
+  p_institution_id uuid,
+  p_permission text
+)
+returns boolean
+language sql
+security invoker
+set search_path = pg_catalog, public, private
+as $function$
+  select private.has_institution_permission_for_actor(p_actor_id,p_institution_id,p_permission);
+$function$;
+
+revoke all on function public.has_institution_permission_for_actor(uuid,uuid,text) from public,anon,authenticated;
+grant execute on function public.has_institution_permission_for_actor(uuid,uuid,text) to service_role;
+
 create or replace function private.manage_institution_staff_access(
   p_action text,
   p_institution_id uuid,
@@ -443,3 +506,136 @@ create policy offerings_read_published
     or public.is_global_admin()
     or private.has_institution_permission(institution_id,'academics.read')
   );
+
+
+-- The service-role Edge Functions pass an actor only after verifying the user's JWT.
+-- Direct authenticated RPC callers must identify themselves; they cannot nominate another administrator.
+create or replace function public.manage_institution_programme(
+  p_actor_id uuid,
+  p_institution_id uuid,
+  p_action text,
+  p_programme_id uuid default null,
+  p_offering_id uuid default null
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth, private
+as $function$
+declare result_id uuid;
+begin
+  if coalesce(auth.jwt()->>'role','') <> 'service_role' and p_actor_id is distinct from auth.uid() then
+    raise exception 'forbidden';
+  end if;
+  if not private.has_institution_permission_for_actor(p_actor_id,p_institution_id,'academics.manage') then
+    raise exception 'forbidden';
+  end if;
+  if p_action='add' then
+    if not exists(select 1 from public.programmes where id=p_programme_id and active) then raise exception 'programme unavailable'; end if;
+    insert into public.institution_programme_offerings(institution_id,programme_id,status)
+    values(p_institution_id,p_programme_id,'active') returning id into result_id;
+  elsif p_action in ('activate','deactivate') then
+    update public.institution_programme_offerings
+       set status=case when p_action='activate' then 'active' else 'inactive' end
+     where id=p_offering_id and institution_id=p_institution_id
+     returning id into result_id;
+    if result_id is null then raise exception 'programme offering unavailable'; end if;
+  else
+    raise exception 'invalid programme action';
+  end if;
+  insert into public.audit_events(actor_id,institution_id,action,target_type,target_id)
+  values(p_actor_id,p_institution_id,'institution_programme_'||p_action,'institution_programme_offering',result_id::text);
+  return result_id;
+end;
+$function$;
+
+create or replace function public.create_institutional_invitation(
+  p_actor_id uuid,
+  p_institution_id uuid,
+  p_record_id uuid,
+  p_account_type text,
+  p_token_hash text,
+  p_expires_at timestamptz
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth, private
+as $function$
+declare rec record; invitation_id uuid;
+begin
+  if coalesce(auth.jwt()->>'role','') <> 'service_role' and p_actor_id is distinct from auth.uid() then
+    raise exception 'forbidden';
+  end if;
+  if not private.has_institution_permission_for_actor(p_actor_id,p_institution_id,'invitations.manage') then
+    raise exception 'forbidden';
+  end if;
+  select * into rec
+  from public.institutional_records
+  where id=p_record_id and institution_id=p_institution_id
+  for update;
+  if not found or rec.account_type<>p_account_type or rec.account_user_id is not null or rec.verification_status<>'verified' then
+    raise exception 'record unavailable';
+  end if;
+  update public.institutional_invitations
+     set revoked_at=now()
+   where record_id=rec.id and consumed_at is null and revoked_at is null and expires_at<=now();
+  insert into public.institutional_invitations(
+    institution_id,record_id,account_type,intended_identifier,token_hash,expires_at,created_by
+  )
+  values(p_institution_id,rec.id,p_account_type,rec.identifier,p_token_hash,p_expires_at,p_actor_id)
+  returning id into invitation_id;
+  insert into public.audit_events(actor_id,institution_id,action,target_type,target_id,metadata)
+  values(
+    p_actor_id,p_institution_id,'invitation_created','institutional_invitation',invitation_id::text,
+    jsonb_build_object('account_type',p_account_type,'identifier_suffix',right(rec.identifier,3),'expires_at',p_expires_at)
+  );
+  return invitation_id;
+end;
+$function$;
+
+create or replace function public.sync_tutor_authorizations(
+  p_actor_id uuid,
+  p_record_id uuid
+)
+returns integer
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth, private
+as $function$
+declare rec record; affected integer;
+begin
+  if coalesce(auth.jwt()->>'role','') <> 'service_role' and p_actor_id is distinct from auth.uid() then
+    raise exception 'forbidden';
+  end if;
+  select * into rec from public.institutional_records where id=p_record_id for update;
+  if not found or rec.account_type<>'tutor' or rec.account_user_id is null or rec.verification_status<>'verified' then
+    raise exception 'verified linked tutor record required';
+  end if;
+  if not private.has_institution_permission_for_actor(p_actor_id,rec.institution_id,'staff.manage') then
+    raise exception 'forbidden';
+  end if;
+  if not exists(
+    select 1 from public.role_assignments
+    where user_id=rec.account_user_id and institution_id=rec.institution_id
+      and role in ('tutor','lecturer') and status='active'
+  ) then raise exception 'tutor account is inactive'; end if;
+  if nullif(trim(coalesce(rec.current_data->>'subjects','')),'') is null then
+    raise exception 'no verified subjects';
+  end if;
+  update public.tutor_authorizations
+     set status='revoked',revoked_at=now()
+   where tutor_user_id=rec.account_user_id and institution_id=rec.institution_id and status='active';
+  insert into public.tutor_authorizations(institution_id,tutor_user_id,subject_name,granted_by)
+  select rec.institution_id,rec.account_user_id,trim(subject),p_actor_id
+  from unnest(string_to_array(rec.current_data->>'subjects',',')) as subjects(subject)
+  where trim(subject)<>'';
+  get diagnostics affected = row_count;
+  insert into public.audit_events(actor_id,institution_id,action,target_type,target_id,metadata)
+  values(
+    p_actor_id,rec.institution_id,'tutor_subject_authorizations_updated','institutional_record',rec.id::text,
+    jsonb_build_object('active_subject_count',affected)
+  );
+  return affected;
+end;
+$function$;
