@@ -47,6 +47,7 @@ export default function App() {
     if (!session?.user) { setStaffAccessProfiles([]); setRoleReady(true); return; }
     let active = true;
     setRoleReady(false);
+    setStaffAccessProfiles([]);
     const resolveAccess = async () => {
       let lecturerCompletionFailed = false;
       let lecturerSetupUnavailable = false;
