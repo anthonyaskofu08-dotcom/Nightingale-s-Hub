@@ -8,7 +8,7 @@ import ClassAttendancePanel from './ClassAttendancePanel';
 
 type Offering = { id: string; institution_id: string; unit_offering_id: string; academic_units: { code: string; name: string }; institution_academic_terms: { academic_year: string; semester: string } };
 type Session = { id: string; institution_id: string; unit_offering_id: string; title: string; starts_at: string; ends_at: string; location: string; meeting_url: string; notes: string; status: 'scheduled'|'cancelled'; institution_unit_offerings: { academic_units: { code: string; name: string }; institution_academic_terms: { academic_year: string; semester: string } } };
-type IndependentClass = { id: string; owner_id: string; title: string; description: string; starts_at: string; ends_at: string; meeting_url: string; invite_emails: string[]; status: 'scheduled'|'cancelled' };
+type IndependentClass = { id: string; owner_id: string; title: string; description: string; starts_at: string; ends_at: string; invite_emails: string[]; status: 'scheduled'|'cancelled' };
 
 const missingSchema = (error: { code?: string } | null | undefined) =>
   Boolean(error && ['PGRST202','PGRST205','42P01','42883'].includes(error.code ?? ''));
@@ -83,7 +83,7 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
           }
           setIsIndependentLecturer(independent);
           const { data: classes, error: classesError } = await client.from('independent_lecturer_classes')
-            .select('id,owner_id,title,description,starts_at,ends_at,meeting_url,invite_emails,status')
+            .select('id,owner_id,title,description,starts_at,ends_at,invite_emails,status')
             .gte('ends_at', new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
             .order('starts_at',{ascending:true});
           if (classesError && !missingSchema(classesError)) throw classesError;
