@@ -356,7 +356,7 @@ begin
     select 1 from public.institution_unit_assessment_components c
     left join public.assessments a on a.assessment_component_id=c.id
     where c.plan_id=v_plan.id 
-      and (a.id is null or a.results_published_at is null)
+      and (a.id is null or a.results_published_at is null or a.total_marks<>c.maximum_marks)
   ) then raise exception 'Publish every required assessment component before calculating the final unit result'; end if;
 
   if exists (
