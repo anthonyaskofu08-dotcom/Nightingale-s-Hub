@@ -122,9 +122,9 @@ export default function ResearchConversation({ project, onProjectCreated }: { pr
     if (loadedProjectId.current === project.id) return () => { active = false; };
     loadedProjectId.current = project.id;
     setLoading(true); setError('');
-    void requireSupabase().from('student_research_messages')
+    void Promise.resolve(requireSupabase().from('student_research_messages')
       .select('id,role,content,sources,created_at')
-      .eq('project_id', project.id).order('created_at', { ascending: true })
+      .eq('project_id', project.id).order('created_at', { ascending: true }))
       .then(({ data, error: loadError }) => {
         if (!active) return;
         if (loadError) throw loadError;
