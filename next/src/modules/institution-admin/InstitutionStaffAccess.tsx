@@ -32,6 +32,7 @@ export default function InstitutionStaffAccess({ institutionId, notify }: Props)
   const [account, setAccount] = useState<AssignableStaffAccount | null>(null);
   const [profile, setProfile] = useState<InstitutionStaffAccess['access_profile']>('registrar');
   const [roleTitle, setRoleTitle] = useState('');
+  const [jobTitle, setJobTitle] = useState('');
   const [department, setDepartment] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -101,7 +102,7 @@ export default function InstitutionStaffAccess({ institutionId, notify }: Props)
         institutionId,
         userId: account.user_id,
         department,
-        jobTitle: roleTitle,
+        jobTitle,
       });
       notify(`Staff number ${number} allocated.`);
       await reload();
@@ -126,7 +127,7 @@ export default function InstitutionStaffAccess({ institutionId, notify }: Props)
         institutionId,
         userId: account.user_id,
         department,
-        jobTitle: roleTitle,
+        jobTitle,
       });
       await manageInstitutionStaffAccess({
         action: 'grant',
@@ -138,6 +139,7 @@ export default function InstitutionStaffAccess({ institutionId, notify }: Props)
       setAccount(null);
       setEmail('');
       setRoleTitle('');
+      setJobTitle('');
       setDepartment('');
       notify(`${profile.replaceAll('_', ' ')} assigned to staff member ${allocatedNumber}.`);
       try { await reload(); } catch { setError('The responsibility was assigned, but the directory could not be refreshed. Reload this page to see the update.'); }
@@ -211,7 +213,7 @@ export default function InstitutionStaffAccess({ institutionId, notify }: Props)
           </label>
           <label className="field-label">
             Job title (optional)
-            <input value={roleTitle} onChange={(event) => setRoleTitle(event.target.value)} maxLength={80} placeholder="e.g. Clinical Instructor"/>
+            <input value={jobTitle} onChange={(event) => setJobTitle(event.target.value)} maxLength={80} placeholder="e.g. Clinical Instructor"/>
           </label>
         </div>
         <div className="button-row">
@@ -230,6 +232,10 @@ export default function InstitutionStaffAccess({ institutionId, notify }: Props)
             </select>
           </label>
           {selectedProfile && <p className="muted small-text">{selectedProfile.description}</p>}
+          <label className="field-label">
+            Responsibility title (optional)
+            <input value={roleTitle} onChange={(event) => setRoleTitle(event.target.value)} maxLength={80} placeholder={selectedProfile?.label ?? 'Delegated responsibility'}/>
+          </label>
           {error && <div className="identity-error" role="alert">{error}</div>}
           <Button variant="primary" type="submit" disabled={busy || !institutionId || !account}>
             {busy ? 'Saving responsibility…' : 'Assign responsibility'}
@@ -261,6 +267,8 @@ export default function InstitutionStaffAccess({ institutionId, notify }: Props)
               </div>
               <Button disabled={busy} onClick={() => {
                 setEmail(staff.email);
+                setDepartment(staff.department);
+                setJobTitle(staff.job_title);
                 setAccount({user_id:staff.user_id,email:staff.email,display_name:staff.display_name,account_role:'institution_staff'});
               }}>Assign responsibility</Button>
             </div>
