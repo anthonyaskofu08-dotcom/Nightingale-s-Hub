@@ -64,22 +64,6 @@ Deno.serve(async (request) => {
         .some((email: string) => String(email).trim().toLowerCase() === userEmail);
       if (!isOwner && !invited) return respond({ error: "You are not invited to this independent class." }, 403);
 
-      const { data: activeRoles, error: rolesError } = await admin
-        .from("role_assignments")
-        .select("role,institution_id")
-        .eq("user_id", userId)
-        .eq("status", "active");
-      if (rolesError) return respond({ error: "Your classroom permissions could not be checked." }, 503);
-      const isAuthorisedOwner = isOwner && (activeRoles ?? []).some((row) =>
-        row.role === "independent_lecturer" && row.institution_id === null
-      );
-      const isAuthorisedLearner = !isOwner && (activeRoles ?? []).some((row) =>
-        row.role === "independent_student" || row.role === "institutional_student"
-      );
-      if (!isAuthorisedOwner && !isAuthorisedLearner) {
-        return respond({ error: "An active lecturer or student account is required to join this class." }, 403);
-      }
-
       if (action === "leave") {
         const { data: attendance, error: attendanceError } = await admin
           .from("independent_class_attendance")
@@ -100,6 +84,22 @@ Deno.serve(async (request) => {
           if (closeError) return respond({ error: "Class attendance could not be closed." }, 503);
         }
         return respond({ success: true });
+      }
+
+      const { data: activeRoles, error: rolesError } = await admin
+        .from("role_assignments")
+        .select("role,institution_id")
+        .eq("user_id", userId)
+        .eq("status", "active");
+      if (rolesError) return respond({ error: "Your classroom permissions could not be checked." }, 503);
+      const isAuthorisedOwner = isOwner && (activeRoles ?? []).some((row) =>
+        row.role === "independent_lecturer" && row.institution_id === null
+      );
+      const isAuthorisedLearner = !isOwner && (activeRoles ?? []).some((row) =>
+        row.role === "independent_student" || row.role === "institutional_student"
+      );
+      if (!isAuthorisedOwner && !isAuthorisedLearner) {
+        return respond({ error: "An active lecturer or student account is required to join this class." }, 403);
       }
 
       if (independentClass.status !== "scheduled") {
