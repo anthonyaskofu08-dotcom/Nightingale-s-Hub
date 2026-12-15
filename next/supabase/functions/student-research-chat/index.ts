@@ -79,6 +79,33 @@ Deno.serve(async (request) => {
     if (projectError || !project) return respond({ error: "Research project not found or access denied." }, 404);
 
     const admin = serviceClient();
+    const { data: activeRoles, error: roleError } = await admin
+      .from("role_assignments")
+      .select("role")
+      .eq("user_id", auth.user.id)
+      .eq("status", "active");
+    if (roleError) return respond({ error: "Research access could not be verified." }, 503);
+    const roleNames = new Set((activeRoles ?? []).map((row) => String(row.role)));
+    const requiresPaidLibrary = !roleNames.has("global_admin") && (
+      roleNames.has("lecturer") || roleNames.has("tutor") || roleNames.has("independent_lecturer")
+    );
+    let canUseCentralLibrary = !requiresPaidLibrary;
+    if (requiresPaidLibrary) {
+      const { data: subscriptions, error: subscriptionError } = await admin
+        .from("student_platform_subscriptions")
+        .select("starts_at,ends_at")
+        .eq("student_id", auth.user.id)
+        .eq("status", "active");
+      if (subscriptionError && subscriptionError.code !== "42P01") {
+        return respond({ error: "Library subscription access could not be checked." }, 503);
+      }
+      const now = Date.now();
+      canUseCentralLibrary = (subscriptions ?? []).some((item) =>
+        (!item.starts_at || new Date(item.starts_at).getTime() <= now) &&
+        (!item.ends_at || new Date(item.ends_at).getTime() > now)
+      );
+    }
+
     const { data: history, error: historyError } = await admin.from("student_research_messages")
       .select("role,content")
       .eq("project_id", projectId)
@@ -93,10 +120,12 @@ Deno.serve(async (request) => {
     const apiKey = Deno.env.get("OPENAI_API_KEY");
     if (!apiKey) return respond({ error: "The AI research service is not configured." }, 503);
 
-    const libraryQuery = await admin.from("knowledge_library_resources")
-      .select("title,summary,content_markdown,resource_type,subject,programme_level")
-      .eq("publication_status", "published")
-      .limit(60);
+    const libraryQuery = canUseCentralLibrary
+      ? await admin.from("knowledge_library_resources")
+        .select("title,summary,content_markdown,resource_type,subject,programme_level")
+        .eq("publication_status", "published")
+        .limit(60)
+      : { data: [] };
     const terms = message.toLowerCase().split(/[^a-z0-9]+/).filter((term) => term.length > 3);
     const libraryMatches = (libraryQuery.data ?? []).map((item: Record<string, unknown>) => {
       const haystack = [item.title, item.summary, item.content_markdown, item.subject, item.resource_type]
