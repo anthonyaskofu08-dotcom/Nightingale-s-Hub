@@ -10,7 +10,8 @@ type AttemptQuestion = ExamQuestion & { question_id: string; position: number; r
 type Attempt = { attempt_id: string; started_at: string; deadline_at: string; questions: AttemptQuestion[] };
 type AttemptRow = { id:string; assessment_id:string; attempt_number:number; started_at:string; deadline_at:string; submitted_at:string|null; status:string };
 type Result = { attempt_id:string; assessment_id:string; title:string; unit_name:string; assessment_type:string; started_at:string; submitted_at:string|null; status:string; score:number|null; total_marks:number; passed:boolean|null; feedback:string|null; published_at:string|null; result_status:string|null; grade_percentage:number|null; grade_label:string|null; grade_classification:string|null; grade_outcome:string|null; grading_scheme_id:string|null; grading_scheme_version:number|null };
-type AnswerReview = { question_id:string; prompt:string; response:unknown; correct_answer:unknown; explanation:string|null; auto_marks:number|null; manual_marks:number|null };\ntype AssessmentComponent = {id:string;component_name:string;component_type:'cat'|'examination';weighting_percentage:number;maximum_marks:number};
+type AnswerReview = { question_id:string; prompt:string; response:unknown; correct_answer:unknown; explanation:string|null; auto_marks:number|null; manual_marks:number|null };
+type AssessmentComponent = {id:string;component_name:string;component_type:'cat'|'examination';weighting_percentage:number;maximum_marks:number};
 
 const inputStyle: React.CSSProperties = { width:'100%', margin:'6px 0 12px', padding:'10px', border:'1px solid var(--border)', borderRadius:8 };
 const jsonChoices = (raw: string) => raw.split('\n').map((line) => line.trim()).filter(Boolean).map((text, index) => ({ id: String.fromCharCode(65 + index), text }));
@@ -91,7 +92,9 @@ export default function ExaminationWorkspace({ role }: { role: 'student'|'lectur
   const selectedTeachingUnit=teachingUnits.find((item)=>item.unit_offering_id===unitOfferingId)?.institution_unit_offerings;
   const enrolledUnitLabel=studentUnits.map((row)=>`${row.institution_unit_offerings.academic_units.code} · ${row.institution_unit_offerings.academic_units.name} (${row.institution_unit_offerings.institution_academic_terms.academic_year}, ${row.institution_unit_offerings.institution_academic_terms.semester})`).join(' | ');
   const selected=assessments.find((item)=>item.id===(role==='student'?assessmentId:selectedAssessment));
-  const current=attempt?.questions[questionIndex];\n\n  useEffect(()=>{
+  const current=attempt?.questions[questionIndex];
+
+  useEffect(()=>{
     if(role!=='lecturer'||!unitOfferingId){setAssessmentComponents([]);setAssessmentComponentId('');return;}
     let active=true;
     void (async()=>{try{const {data,error:queryError}=await requireSupabase().from('institution_unit_assessment_plans').select('id,institution_unit_assessment_components(id,component_name,component_type,weighting_percentage,maximum_marks)').eq('unit_offering_id',unitOfferingId).eq('status','active').maybeSingle();if(queryError)throw queryError;if(active)setAssessmentComponents((data?.institution_unit_assessment_components??[]) as AssessmentComponent[]);}catch(cause){if(active){setAssessmentComponents([]);setError(cause instanceof Error?cause.message:'The unit assessment plan could not be loaded.');}}})();
