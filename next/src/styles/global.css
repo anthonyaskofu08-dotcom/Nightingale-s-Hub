@@ -43,7 +43,7 @@ input[type=checkbox]{width:18px!important;min-height:18px!important;accent-color
 }
 @media(max-width:620px){
   .topbar{grid-template-columns:auto minmax(0,1fr);gap:8px 10px}
-  .topbar-controls{grid-column:1 / -1;grid-row:2;flex-wrap:wrap;justify-content:flex-end;margin:0;overflow-x:auto}
+  .topbar-controls{grid-column:1 / -1;grid-row:2;flex-wrap:wrap;justify-content:flex-end;margin:0;overflow:visible}
   .topbar-controls select{flex:1;min-width:120px}
   .authenticated-chip{margin-right:auto;white-space:nowrap}
   .grid.three{grid-template-columns:1fr}
@@ -135,7 +135,9 @@ input[type=checkbox]{width:18px!important;min-height:18px!important;accent-color
   top: calc(100% + 10px);
   right: 0;
   z-index: 30;
-  width: min(290px, calc(100vw - 28px));
+  width: min(320px, calc(100vw - 24px));
+  max-height: min(78dvh, 640px);
+  overflow-y: auto;
   border: 1px solid var(--border);
   border-radius: 13px;
   padding: 17px;
