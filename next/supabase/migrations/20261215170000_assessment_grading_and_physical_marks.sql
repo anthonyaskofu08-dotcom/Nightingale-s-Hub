@@ -138,6 +138,7 @@ begin
   set manual_score=case when m.result_status='present' then m.marks when m.result_status='absent' then 0 else null end,
       result_status=m.result_status,
       feedback=left(coalesce(m.feedback,''),4000),
+      submitted_at=case when m.result_status='incomplete' then null else coalesce(x.submitted_at,now()) end,
       status=case when m.result_status='incomplete' then 'needs_marking' else 'marked' end
   from jsonb_to_recordset(p_marks) as m(
     student_id uuid, marks numeric, result_status text, feedback text
@@ -210,6 +211,36 @@ $$;
 
 revoke all on function public.list_hod_pending_assessments(uuid) from public,anon;
 grant execute on function public.list_hod_pending_assessments(uuid) to authenticated;
+
+
+create or replace function public.get_hod_assessment_marks(p_assessment_id uuid)
+returns table(admission_number text,student_name text,marks numeric,maximum_marks numeric,result_status text,feedback text)
+language plpgsql security definer
+set search_path = pg_catalog, public, auth
+as $
+declare a public.assessments%rowtype;
+begin
+  select * into a from public.assessments where id=p_assessment_id;
+  if not found or not exists (
+    select 1 from public.institution_staff_access h
+    join public.institution_memberships m on m.user_id=h.user_id and m.institution_id=h.institution_id and m.status='active'
+    where h.user_id=auth.uid() and h.institution_id=a.institution_id
+      and h.access_profile='head_of_department' and h.status='active'
+      and (h.programme_id is null or h.programme_id=a.programme_id)
+  ) then raise exception 'Head of department access is required'; end if;
+  return query
+  select ir.identifier,
+    coalesce(nullif(trim(ir.current_data->>'full_name'),''),nullif(trim(concat_ws(' ',ir.current_data->>'first_name',ir.current_data->>'middle_name',ir.current_data->>'last_name')),''),ir.identifier),
+    case when x.result_status='present' then x.manual_score when x.result_status='absent' then 0 else null end,
+    a.total_marks,x.result_status,x.feedback
+  from public.assessment_attempts x
+  left join public.institutional_records ir on ir.account_user_id=x.student_id and ir.institution_id=a.institution_id and ir.account_type='student'
+  where x.assessment_id=a.id
+  order by ir.identifier;
+end;
+$;
+revoke all on function public.get_hod_assessment_marks(uuid) from public,anon;
+grant execute on function public.get_hod_assessment_marks(uuid) to authenticated;
 
 -- Only the assigned HOD (not the tutor who entered marks) can publish results.
 create or replace function public.publish_assessment_results(p_assessment_id uuid)
