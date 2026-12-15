@@ -127,6 +127,25 @@ export default function InstitutionStaffAccess({ institutionId, notify }: Props)
   };
 
   const selectedProfile = availableProfiles.find((item) => item.access_profile === profile);
+  const staffGroups = Object.values(accessRows.reduce<Record<string, {
+    user_id: string;
+    staff_number: string | null;
+    email: string | null;
+    display_name: string | null;
+    responsibilities: InstitutionStaffAccess[];
+  }>>((groups, row) => {
+    const group = groups[row.user_id] ?? {
+      user_id: row.user_id,
+      staff_number: row.staff_number ?? null,
+      email: row.email ?? null,
+      display_name: row.display_name ?? null,
+      responsibilities: [],
+    };
+    group.responsibilities.push(row);
+    groups[row.user_id] = group;
+    return groups;
+  }, {}));
+
 
   return (
     <Card>
@@ -183,13 +202,18 @@ export default function InstitutionStaffAccess({ institutionId, notify }: Props)
         <h3>Current delegated responsibilities</h3>
         {accessRows.length === 0 ? (
           <p className="muted">No additional school responsibilities have been delegated.</p>
-        ) : accessRows.map((row) => (
-          <div className="list-row" key={row.id}>
+        ) : staffGroups.map((staff) => (
+          <div className="list-row" key={staff.user_id}>
             <div>
-              <b>{row.display_name ?? 'School staff member'}</b>
-              <small>{row.staff_number ? `Staff no. ${row.staff_number} · ` : ''}{row.email} · {row.role_title}</small>
+              <b>{staff.display_name ?? 'School staff member'}</b>
+              <small>{staff.staff_number ? `Staff no. ${staff.staff_number} · ` : ''}{staff.email}</small>
+              {staff.responsibilities.map((row) => (
+                <div className="button-row" key={row.id}>
+                  <small>{row.role_title}</small>
+                  <Button disabled={busy} onClick={() => void revoke(row)}>Remove responsibility</Button>
+                </div>
+              ))}
             </div>
-            <Button disabled={busy} onClick={() => void revoke(row)}>Remove access</Button>
           </div>
         ))}
       </div>
