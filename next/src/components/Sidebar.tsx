@@ -153,7 +153,7 @@ export function Sidebar({
     : fallback.initials;
 
   const role = authenticated && portal === 'admin' && staffAccessProfiles.length > 0
-    ? staffAccessProfiles.map((profile) => staffAccessProfileLabels[profile as keyof typeof staffAccessProfileLabels]).filter(Boolean).join(' · ')
+    ? `${restrictedProfiles.length === 0 ? 'Institution administrator · ' : ''}${staffAccessProfiles.map((profile) => staffAccessProfileLabels[profile as keyof typeof staffAccessProfileLabels]).filter(Boolean).join(' · ')}`
     : authenticated
       ? {
           student: 'Student',
