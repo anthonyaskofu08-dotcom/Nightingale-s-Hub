@@ -1,4 +1,4 @@
-import { configuredAppOrigin, hashToken, preflight, publicError, randomToken, requireAdmin, respond, provisioningRecord } from '../_shared/core.ts';
+import { configuredAppOrigin, hashToken, preflight, publicError, randomToken, requireInstitutionPermission, respond, provisioningRecord } from '../_shared/core.ts';
 
 Deno.serve(async (request) => {
   const option = preflight(request); if (option) return option;
@@ -6,7 +6,7 @@ Deno.serve(async (request) => {
     const body = await request.json(); const accountType = body.accountType === 'tutor' ? 'tutor' : body.accountType === 'student' ? 'student' : null;
     const identifier = String(body.identifier ?? '').trim();
     if (!accountType || !identifier) return respond({ error: 'Enter an account type and identifier.' }, 400);
-    const { admin, actorId, institutionId } = await requireAdmin(request, body.institutionId);
+    const { admin, actorId, institutionId } = await requireInstitutionPermission(request, body.institutionId, 'invitations.manage');
     const origin = configuredAppOrigin();
     if (!origin) return respond({ error: 'Invitation links are temporarily unavailable.' }, 503);
     const { data: record } = await provisioningRecord(admin, institutionId, accountType, identifier);
