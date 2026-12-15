@@ -95,6 +95,8 @@ export default function PhysicalMarksWorkspace(){
     setBusy(true);setError('');setNotice('');
     try{
       if(!assessmentId)throw new Error('Create or open a physical assessment first.');
+      const maximumMarks=Number(selectedAssessment?.total_marks??maximum);
+      if(rows.some((row)=>row.result_status==='present'&&(!row.marks.trim()||!Number.isFinite(Number(row.marks))||Number(row.marks)<0||Number(row.marks)>maximumMarks)))throw new Error('Correct every invalid mark or change the learner status to Incomplete, Absent or Exempt before submitting.');
       const payload=rows.map((row)=>({student_id:row.student_user_id,marks:row.result_status==='present'?Number(row.marks):null,result_status:row.result_status,feedback:row.feedback}));
       const {error:callError}=await requireSupabase().rpc('save_physical_assessment_marks',{p_assessment_id:assessmentId,p_marks:payload});if(callError)throw callError;
       setNotice(incompleteCount?'Marks saved. Complete the outstanding rows before the HOD can publish results.':'Marks submitted successfully. The assessment is now available in the HOD results queue.');
