@@ -47,7 +47,7 @@ describe('institution staff access profiles', () => {
     expect(allowed.has('records')).toBe(false);
   });
 
-  it('keeps a lecturer's teaching destinations available when another school duty is assigned', () => {
+  it("keeps a lecturer’s teaching destinations available when another school duty is assigned", () => {
     const allowed = getStaffAccessAllowedScreens(['head_of_department', 'independent_lecturer']);
     expect(allowed.has('subjects')).toBe(true);
     expect(allowed.has('catalogue')).toBe(true);
@@ -65,7 +65,7 @@ describe('institution staff access profiles', () => {
   });
 
   it('does not grant platform administration to any delegated school profile', () => {
-    for (const profile of ['registrar', 'head_of_department', 'examinations_officer', 'finance_officer', 'student_affairs_officer']) {
+    for (const profile of ['registrar', 'head_of_department', 'examinations_officer', 'student_affairs_officer', 'matron', 'timetable_coordinator']) {
       const allowed = getStaffAccessAllowedScreens([profile]);
       expect(allowed.has('users')).toBe(false);
       expect(allowed.has('institutions')).toBe(false);
