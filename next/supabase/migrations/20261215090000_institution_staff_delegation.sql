@@ -1669,7 +1669,8 @@ create table if not exists public.institution_hostel_blocks (
   created_by uuid not null references auth.users(id),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  unique(institution_id,block_name)
+  unique(institution_id,block_name),
+  unique(id,institution_id)
 );
 
 create table if not exists public.institution_hostels (
@@ -1757,7 +1758,7 @@ create policy hostels_read on public.institution_hostels for select to authentic
   using(public.is_global_admin() or private.has_institution_permission(institution_id,'hostels.read'));
 create policy hostels_insert on public.institution_hostels for insert to authenticated
   with check(created_by=(select auth.uid()) and (public.is_global_admin() or private.has_institution_permission(institution_id,'hostels.manage'))
-    and exists(select 1 from public.institution_hostel_blocks b where b.id=block_id and b.institution_id=institution_id));
+    and exists(select 1 from public.institution_hostel_blocks b where b.id=institution_hostels.block_id and b.institution_id=institution_hostels.institution_id));
 create policy hostels_update on public.institution_hostels for update to authenticated
   using(public.is_global_admin() or private.has_institution_permission(institution_id,'hostels.manage'))
   with check(public.is_global_admin() or private.has_institution_permission(institution_id,'hostels.manage'));
