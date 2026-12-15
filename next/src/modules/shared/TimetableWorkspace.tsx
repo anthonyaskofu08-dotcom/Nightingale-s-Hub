@@ -247,7 +247,7 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
             <label className="field-label">Starts<input name="startsAt" type="datetime-local" required/></label>
             <label className="field-label">Ends<input name="endsAt" type="datetime-local" required/></label>
           </div>
-          <label className="field-label">Google Meet link<input name="meetingUrl" type="url" required pattern="https://meet\.google\.com/.*" placeholder="https://meet.google.com/xxx-xxxx-xxx"/></label>
+          <label className="field-label">Google Meet link<input name="meetingUrl" type="url" required pattern="https://meet[.]google[.]com/.*" placeholder="https://meet.google.com/xxx-xxxx-xxx"/></label>
           <label className="field-label">Invite learners (email addresses)<textarea name="inviteEmails" rows={3} placeholder="learner@example.com, one address per line"/></label>
           <small className="muted">After saving, open the Google Calendar invitation for this class. Calendar opens with the guest list and Meet link; save the event there to send invitations.</small>
           <div className="top-gap"><Button type="submit" variant="primary" disabled={busy}>{busy ? 'Creating class…' : 'Create class'}</Button></div>
