@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Button, Card, EmptyState, Eyebrow } from '../../components/ui/Primitives';
+import InstitutionAssessmentPlanSettings from './InstitutionAssessmentPlanSettings';
 import {
   loadInstitutionGradingSettings,
   saveInstitutionGradingScheme,
@@ -179,6 +180,7 @@ export default function InstitutionGradingSettings({ institutionId }: { institut
 
   return <section className="institution-grading-settings">
     <Eyebrow>INSTITUTION ACADEMIC SETTINGS</Eyebrow>
+    <InstitutionAssessmentPlanSettings institutionId={institutionId} />
     <div className="section-heading">
       <div>
         <h2>Grading system</h2>
