@@ -80,7 +80,7 @@ export default function App() {
       if (!active) return;
       const role = ['global_admin','institution_admin','institution_finance','institutional_student','tutor','lecturer','independent_lecturer','independent_student'].find((candidate) => roles.includes(candidate) && portalForRole[candidate]);
       if (role === 'global_admin' || role === 'institution_admin') {
-        setStaffAccessProfiles([]);
+        setStaffAccessProfiles(role === 'institution_admin' && roles.some((item) => item === 'lecturer' || item === 'tutor') ? ['institution_lecturer'] : []);
         setPortal(portalForRole[role]);
         setPathway(pathwayForRole[role] ?? 'independent');
       } else if (
@@ -93,7 +93,7 @@ export default function App() {
       } else if (delegatedProfiles.length > 0) {
         setStaffAccessProfiles([
           ...delegatedProfiles,
-          ...(roles.includes('independent_lecturer') ? ['independent_lecturer'] : []),
+          ...(roles.includes('independent_lecturer') ? ['independent_lecturer'] : roles.some((item) => item === 'lecturer' || item === 'tutor') ? ['institution_lecturer'] : []),
         ]);
         setPortal('admin');
         setPathway('independent');
