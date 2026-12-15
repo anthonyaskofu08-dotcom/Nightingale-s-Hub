@@ -220,7 +220,7 @@ begin
     if exists (
       select 1 from public.role_assignments r
       where r.user_id = p_user_id and r.status = 'active'
-        and r.role in ('global_admin','institution_admin','institution_finance','independent_student','institutional_student')
+        and (r.role in ('global_admin','independent_student') or (r.institution_id=p_institution_id and r.role in ('institution_admin','institution_finance','institutional_student')))
     ) then
       raise exception 'Student, finance and platform administrator accounts cannot be assigned a delegated school staff role';
     end if;
@@ -1287,6 +1287,7 @@ as $function$
 declare
   current_user_id uuid := auth.uid();
   user_record record;
+  inserted_role integer := 0;
 begin
   if current_user_id is null then raise exception 'authentication required'; end if;
 
@@ -1314,9 +1315,12 @@ begin
   insert into public.role_assignments(user_id,role,institution_id,status)
   values(current_user_id,'independent_staff',null,'active')
   on conflict do nothing;
+  get diagnostics inserted_role = row_count;
 
-  insert into public.audit_events(actor_id,action,target_type,target_id)
-  values(current_user_id,'independent_staff_account_completed','user',current_user_id::text);
+  if inserted_role > 0 then
+    insert into public.audit_events(actor_id,action,target_type,target_id)
+    values(current_user_id,'independent_staff_account_completed','user',current_user_id::text);
+  end if;
 end;
 $function$;
 
