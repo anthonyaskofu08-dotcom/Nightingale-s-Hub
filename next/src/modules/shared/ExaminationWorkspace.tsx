@@ -39,7 +39,9 @@ export default function ExaminationWorkspace({ role }: { role: 'student'|'lectur
 
   const [teachingUnits,setTeachingUnits] = useState<MyTeachingUnit[]>([]);
   const [studentUnits,setStudentUnits] = useState<MyStudentUnit[]>([]);
-  const [unitOfferingId,setUnitOfferingId] = useState('');\n  const [assessmentComponents,setAssessmentComponents] = useState<AssessmentComponent[]>([]);\n  const [assessmentComponentId,setAssessmentComponentId] = useState('');
+  const [unitOfferingId,setUnitOfferingId] = useState('');
+  const [assessmentComponents,setAssessmentComponents] = useState<AssessmentComponent[]>([]);
+  const [assessmentComponentId,setAssessmentComponentId] = useState('');
   const [title,setTitle] = useState('');
   const [kind,setKind] = useState<'quiz'|'cat'|'examination'>('cat');
   const [instructions,setInstructions] = useState('');
