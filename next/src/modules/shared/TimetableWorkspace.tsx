@@ -85,8 +85,8 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
           setIsIndependentLecturer(independent);
           const { data: classes, error: classesError } = await client.from('independent_lecturer_classes')
             .select('id,owner_id,title,description,starts_at,ends_at,invite_emails,status')
-            .gte('ends_at', new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString())
-            .order('starts_at',{ascending:true});
+            .gte('ends_at', new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString())
+            .order('starts_at',{ascending:false});
           if (classesError && !missingSchema(classesError)) throw classesError;
           setIndependentClasses((classes ?? []) as IndependentClass[]);
           if (classesError) setSchemaNotice('Independent class scheduling is waiting for its database setup.');
@@ -253,13 +253,13 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
                   <small>{new Date(item.starts_at).toLocaleString()} – {new Date(item.ends_at).toLocaleTimeString()} · {item.status}</small>
                   {item.description && <p>{item.description}</p>}
                   <small>{item.invite_emails.length} invited learner(s)</small>
-                  {item.status === 'scheduled' && <div className="button-row top-gap">
-                    <Button variant="primary" disabled={busy || !canJoinIndependentClass(item)} onClick={() => setActiveIndependentClass(item)}>
+                  <div className="button-row top-gap">
+                    {item.status === 'scheduled' && <Button variant="primary" disabled={busy || !canJoinIndependentClass(item)} onClick={() => setActiveIndependentClass(item)}>
                       {canJoinIndependentClass(item) ? 'Join live classroom' : 'Classroom opens 30 minutes before class'}
-                    </Button>
+                    </Button>}
                     {isOwner && isIndependentLecturer && <Button variant="secondary" onClick={() => setAttendanceIndependentClass(item)}>Attendance</Button>}
-                    {isOwner && isIndependentLecturer && <Button variant="secondary" disabled={busy} onClick={() => void cancelIndependentClass(item)}>Cancel class</Button>}
-                  </div>}
+                    {isOwner && isIndependentLecturer && item.status === 'scheduled' && <Button variant="secondary" disabled={busy} onClick={() => void cancelIndependentClass(item)}>Cancel class</Button>}
+                  </div>
                 </div>
               </article>;
             })}
