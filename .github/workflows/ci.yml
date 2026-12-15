@@ -52,3 +52,4 @@ jobs:
           deno check supabase/functions/create-live-classroom-token/index.ts
           deno check supabase/functions/process-knowledge-material/index.ts
           deno check supabase/functions/generate-student-learning-response/index.ts
+          deno check supabase/functions/student-research-chat/index.ts
