@@ -594,7 +594,13 @@ export default function ModuleWorkspace({
   }
 
   if (screen === 'catalogue' || screen === 'saved') {
-    return <StudentLibraryWorkspace screen={screen} />;
+    return (
+      <StudentLibraryWorkspace
+        screen={screen}
+        requireSubscription={portal === 'lecturer'}
+        onSubscribe={() => onNavigate('subscription')}
+      />
+    );
   }
 
   if (screen === 'materials') {
