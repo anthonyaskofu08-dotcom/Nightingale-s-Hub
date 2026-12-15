@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { isSupabaseConfigured, requireSupabase } from '../../services/supabase/client';
-import { loginIndependent, loginInstitutional, redeemInstitutionalInvitation, registerIndependentStudent, requestPasswordRecovery, updateRecoveredPassword, signOut } from '../../services/identity/auth';
+import { loginIndependent, loginInstitutional, redeemInstitutionalInvitation, registerIndependentStudent, registerIndependentLecturer, requestPasswordRecovery, updateRecoveredPassword, signOut } from '../../services/identity/auth';
 import { linkIndependentAccount, registerInstitutionApplicant } from '../../services/identity/auth';
 import { Button } from '../../components/ui/Primitives';
 
@@ -189,7 +189,6 @@ function IndependentLecturerRegistration(p: {
     <p className="muted">Register directly without a school code, Tutor ID, or institutional invitation.</p>
     <form onSubmit={(event) => p.submit(event, async () => {
       const form = new FormData(event.currentTarget);
-      const { registerIndependentLecturer } = await import('../../services/identity/auth');
       return registerIndependentLecturer({
         name: String(form.get('name')),
         email: String(form.get('email')),
