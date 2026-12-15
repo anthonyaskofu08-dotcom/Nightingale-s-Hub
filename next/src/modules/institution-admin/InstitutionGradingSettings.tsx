@@ -42,7 +42,11 @@ export default function InstitutionGradingSettings({ institutionId }: { institut
     if (!institutionId) { setData(null); setLoading(false); return; }
     setLoading(true);
     setError('');
-    try { setData(await loadInstitutionGradingSettings(institutionId)); }
+    try {
+      const loaded = await loadInstitutionGradingSettings(institutionId);
+      setData(loaded);
+      if (loaded.schemes.length === 0) setFormOpen(true);
+    }
     catch (cause) { setError(cause instanceof Error ? cause.message : 'Grading settings could not be loaded.'); }
     finally { setLoading(false); }
   }, [institutionId]);
@@ -89,7 +93,7 @@ export default function InstitutionGradingSettings({ institutionId }: { institut
     setProgrammeId(scheme.programme_id ?? '');
     setLearningLevelId(scheme.learning_level_id ?? '');
     setRoundingMode(scheme.rounding_mode);
-    setEffectiveFrom(today());
+    setEffectiveFrom(scheme.effective_from > today() ? scheme.effective_from : today());
     setBands([...scheme.institution_grading_bands]
       .sort((a, b) => a.sort_order - b.sort_order)
       .map((band) => ({
@@ -227,7 +231,7 @@ export default function InstitutionGradingSettings({ institutionId }: { institut
           <label className="field-label">Effective from<input type="date" value={effectiveFrom} onChange={(event) => setEffectiveFrom(event.target.value)} required /></label>
         </div>
         <div className="section-heading"><h4>Grade bands</h4><Button type="button" onClick={() => setBands((current) => [...current, blankBand()])} disabled={busy}>Add grade band</Button></div>
-        {bands.map((band, index) => <div className="card" key={index}>
+        {bands.map((band, index) => <div className="panel" key={index}>
           <div className="grid two">
             <label className="field-label">Grade label<input value={band.grade} onChange={(event) => updateBand(index, 'grade', event.target.value)} required maxLength={20} placeholder="e.g. A" /></label>
             <label className="field-label">Classification<input value={band.classification} onChange={(event) => updateBand(index, 'classification', event.target.value)} maxLength={60} placeholder="e.g. Distinction" /></label>
