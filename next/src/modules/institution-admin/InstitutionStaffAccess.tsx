@@ -67,7 +67,7 @@ export default function InstitutionStaffAccess({ institutionId, staff, notify }:
     const academic = await getInstitutionProgrammeData(institutionId);
     setProgrammes(academic.offerings
       .filter((item) => item.status === 'active')
-      .map((item) => ({ id: item.programme_id, name: item.programmes?.name ?? 'Programme' })));
+      .map((item) => ({ id: item.programme_id, name: item.programmes[0]?.name ?? 'Programme' })));
   };
 
   useEffect(() => {
