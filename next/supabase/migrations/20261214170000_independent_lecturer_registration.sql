@@ -50,7 +50,7 @@ begin
     select 1 from public.role_assignments
     where user_id = current_user_id
       and status = 'active'
-      and role not in ('independent_lecturer')
+      and role not in ('independent_lecturer','institution_staff','institution_finance')
   ) then
     raise exception 'account already has another active role';
   end if;
