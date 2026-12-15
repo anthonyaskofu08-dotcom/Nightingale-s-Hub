@@ -217,8 +217,7 @@ create or replace function public.create_physical_assessment_for_component(
 ) returns uuid
 language plpgsql security definer
 set search_path = pg_catalog, public, auth
-as $
-declare
+as $$declare
   o public.institution_unit_offerings%rowtype;
   c public.institution_unit_assessment_components%rowtype;
   v_assessment_id uuid;
@@ -280,7 +279,7 @@ begin
   ));
   return v_assessment_id;
 end;
-$;
+$$;
 revoke all on function public.create_physical_assessment_for_component(uuid,text,text,numeric,uuid) from public,anon;
 grant execute on function public.create_physical_assessment_for_component(uuid,text,text,numeric,uuid) to authenticated;
 
