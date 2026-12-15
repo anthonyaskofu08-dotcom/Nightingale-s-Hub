@@ -3,7 +3,7 @@ import { Button, Card, EmptyState } from '../../components/ui/Primitives';
 import { requireSupabase } from '../../services/supabase/client';
 
 type Row={attendance_id:string;user_id:string;display_name:string;participant_role:string;joined_at:string;left_at:string|null;duration_seconds:number};
-export default function ClassAttendancePanel({sessionId,title}:{sessionId:string;title:string}){
+export default function ClassAttendancePanel({sessionId,independentClassId,title}:{sessionId?:string;independentClassId?:string;title:string}){
   const [rows,setRows]=useState<Row[]>([]);
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState('');
@@ -11,12 +11,20 @@ export default function ClassAttendancePanel({sessionId,title}:{sessionId:string
     setLoading(true);setError('');
     try{
       const client=requireSupabase();
-      const {data,error:e}=await client.rpc('get_class_session_attendance',{p_session_id:sessionId});
-      if(e)throw e;
-      setRows((data??[]) as Row[]);
+      if (independentClassId) {
+        const {data,error:e}=await client.rpc('get_independent_class_attendance',{p_class_id:independentClassId});
+        if(e)throw e;
+        setRows((data??[]) as Row[]);
+      } else if (sessionId) {
+        const {data,error:e}=await client.rpc('get_class_session_attendance',{p_session_id:sessionId});
+        if(e)throw e;
+        setRows((data??[]) as Row[]);
+      } else {
+        throw new Error('A class is required to load attendance.');
+      }
     }catch(cause){setError(cause instanceof Error?cause.message:'Attendance records could not be loaded.');}
     finally{setLoading(false);}
-  },[sessionId]);
+  },[sessionId,independentClassId]);
   useEffect(()=>{void load();},[load]);
   const exportCsv=()=>{
     const rowsOut=[['Participant','Role','Joined','Left','Duration (minutes)'],...rows.map(row=>[
