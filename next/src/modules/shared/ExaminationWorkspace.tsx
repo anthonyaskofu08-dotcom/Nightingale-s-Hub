@@ -89,7 +89,12 @@ export default function ExaminationWorkspace({ role }: { role: 'student'|'lectur
   const selectedTeachingUnit=teachingUnits.find((item)=>item.unit_offering_id===unitOfferingId)?.institution_unit_offerings;
   const enrolledUnitLabel=studentUnits.map((row)=>`${row.institution_unit_offerings.academic_units.code} · ${row.institution_unit_offerings.academic_units.name} (${row.institution_unit_offerings.institution_academic_terms.academic_year}, ${row.institution_unit_offerings.institution_academic_terms.semester})`).join(' | ');
   const selected=assessments.find((item)=>item.id===(role==='student'?assessmentId:selectedAssessment));
-  const current=attempt?.questions[questionIndex];\n\n  useEffect(()=>{\n    if(role!=='lecturer'||!unitOfferingId){setAssessmentComponents([]);setAssessmentComponentId('');return;}\n    let active=true;\n    void (async()=>{try{const {data,error:queryError}=await requireSupabase().from('institution_unit_assessment_plans').select('id,institution_unit_assessment_components(id,component_name,component_type,weighting_percentage,maximum_marks)').eq('unit_offering_id',unitOfferingId).eq('status','active').maybeSingle();if(queryError)throw queryError;if(active)setAssessmentComponents((data?.institution_unit_assessment_components??[]) as AssessmentComponent[]);}catch(cause){if(active){setAssessmentComponents([]);setError(cause instanceof Error?cause.message:'The unit assessment plan could not be loaded.');}}})();\n    return()=>{active=false;};\n  },[role,unitOfferingId]);
+  const current=attempt?.questions[questionIndex];\n\n  useEffect(()=>{
+    if(role!=='lecturer'||!unitOfferingId){setAssessmentComponents([]);setAssessmentComponentId('');return;}
+    let active=true;
+    void (async()=>{try{const {data,error:queryError}=await requireSupabase().from('institution_unit_assessment_plans').select('id,institution_unit_assessment_components(id,component_name,component_type,weighting_percentage,maximum_marks)').eq('unit_offering_id',unitOfferingId).eq('status','active').maybeSingle();if(queryError)throw queryError;if(active)setAssessmentComponents((data?.institution_unit_assessment_components??[]) as AssessmentComponent[]);}catch(cause){if(active){setAssessmentComponents([]);setError(cause instanceof Error?cause.message:'The unit assessment plan could not be loaded.');}}})();
+    return()=>{active=false;};
+  },[role,unitOfferingId]);
 
   async function startAttempt(item: Assessment) {
     setBusy(true);setError('');setNotice('');
