@@ -35,6 +35,7 @@ create table if not exists public.institution_staff_access (
   access_profile text not null check (access_profile in (
     'registrar',
     'head_of_department',
+    'finance_officer',
     'examinations_officer'
   )),
   role_title text not null,
@@ -104,6 +105,9 @@ as $function$
           when 'examinations_officer' then required_permission = any(array[
             'institution.read','assessments.read','assessments.manage','records.read','timetable.read'
           ])
+          when 'finance_officer' then required_permission = any(array[
+            'finance.view','finance.record','finance.approve','finance.post','finance.reverse','finance.reconcile'
+          ])
           else false
         end
     );
@@ -149,6 +153,9 @@ as $function$
           ])
           when 'examinations_officer' then p_permission = any(array[
             'institution.read','assessments.read','assessments.manage','records.read','timetable.read'
+          ])
+          when 'finance_officer' then p_permission = any(array[
+            'finance.view','finance.record','finance.approve','finance.post','finance.reverse','finance.reconcile'
           ])
           else false
         end
@@ -209,7 +216,7 @@ begin
     raise exception 'Programme-specific delegation is not enabled yet';
   end if;
 
-  if p_access_profile not in ('registrar','head_of_department','examinations_officer') then
+  if p_access_profile not in ('registrar','head_of_department','examinations_officer','finance_officer') then
     raise exception 'Choose a supported institutional responsibility';
   end if;
 
@@ -264,6 +271,13 @@ begin
       on conflict do nothing;
     end if;
 
+    if p_access_profile='finance_officer' then
+      if to_regprocedure('public.grant_institution_finance_access(uuid,uuid,text[])') is null then
+        raise exception 'The institution finance backend must be deployed before assigning a Finance Officer';
+      end if;
+      perform public.grant_institution_finance_access(p_institution_id,p_user_id,array['view','record','reconcile']);
+    end if;
+
     if p_programme_id is not null and not exists (
       select 1
       from public.institution_programme_offerings o
@@ -280,6 +294,7 @@ begin
         when 'registrar' then 'Academic Registrar'
         when 'head_of_department' then 'Head of Department'
         when 'examinations_officer' then 'Examinations Officer'
+        when 'finance_officer' then 'Finance Officer'
       end
     );
 
@@ -319,6 +334,11 @@ begin
 
   if affected_id is null then
     raise exception 'No active delegated responsibility was found';
+  end if;
+
+  if p_access_profile='finance_officer'
+    and to_regprocedure('public.revoke_institution_finance_access(uuid,uuid,text[])') is not null then
+    perform public.revoke_institution_finance_access(p_institution_id,p_user_id,array['view','record','reconcile']);
   end if;
 
   if not exists (
