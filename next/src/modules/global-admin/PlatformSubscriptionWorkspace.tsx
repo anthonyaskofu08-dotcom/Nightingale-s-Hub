@@ -172,7 +172,6 @@ export default function PlatformSubscriptionWorkspace() {
   }
 
   async function reviewPayment(payment: Payment, action: 'verify_payment' | 'reject_payment') {
-    const label = action === 'verify_payment' ? 'verify' : 'reject';
     if (action === 'reject_payment' && !window.confirm('Reject this payment reference?')) return;
     setBusy(payment.id);
     setError('');
