@@ -1415,3 +1415,55 @@ $function$;
 
 revoke all on function public.list_institution_staff_access(uuid) from public,anon;
 grant execute on function public.list_institution_staff_access(uuid) to authenticated;
+
+
+do $delegated_finance_grant$
+begin
+  if to_regprocedure('public.grant_institution_finance_access(uuid,uuid,text[])') is not null then
+    execute $function$
+      create or replace function public.grant_institution_finance_access(
+        p_institution_id uuid,p_user_id uuid,p_permissions text[]
+      )
+      returns void language plpgsql security definer set search_path=pg_catalog,public as $body$
+      declare permission_name text;
+      begin
+        if auth.uid() is null or not public.is_active_institution_admin(p_institution_id) then
+          raise exception 'Institution administrator access required';
+        end if;
+        if p_user_id=auth.uid() then raise exception 'Administrators cannot grant finance access to themselves'; end if;
+        if not exists(
+          select 1 from public.institution_memberships m
+          where m.institution_id=p_institution_id and m.user_id=p_user_id and m.status='active'
+        ) then raise exception 'Finance user must be an active institution member'; end if;
+        if not exists(
+          select 1 from public.role_assignments r
+          where r.institution_id=p_institution_id and r.user_id=p_user_id
+            and r.role in ('institution_admin','institution_staff','tutor','lecturer')
+            and r.status='active'
+        ) then raise exception 'Only authorised institutional staff can receive finance access'; end if;
+        if coalesce(cardinality(p_permissions),0)=0 or cardinality(p_permissions)>9 then
+          raise exception 'Choose valid finance permissions';
+        end if;
+        if exists(
+          select 1 from unnest(p_permissions) p
+          where p not in ('view','record','edit_draft','approve','post','reverse','reconcile','export','manage_access')
+        ) then raise exception 'Invalid finance permission'; end if;
+        insert into public.role_assignments(user_id,role,institution_id,status,granted_by)
+        values(p_user_id,'institution_finance',p_institution_id,'active',auth.uid())
+        on conflict do update set status='active',granted_by=auth.uid();
+        foreach permission_name in array p_permissions loop
+          insert into public.institution_finance_permissions(institution_id,user_id,permission,granted_by,revoked_at)
+          values(p_institution_id,p_user_id,permission_name,auth.uid(),null)
+          on conflict(institution_id,user_id,permission)
+          do update set granted_by=auth.uid(),granted_at=now(),revoked_at=null;
+        end loop;
+        insert into public.audit_events(actor_id,institution_id,action,target_type,target_id,metadata)
+        values(auth.uid(),p_institution_id,'finance.access_granted','user',p_user_id::text,jsonb_build_object('permissions',to_jsonb(p_permissions)));
+      end;
+      $body$;
+    $function$;
+    execute 'revoke all on function public.grant_institution_finance_access(uuid,uuid,text[]) from public,anon';
+    execute 'grant execute on function public.grant_institution_finance_access(uuid,uuid,text[]) to authenticated';
+  end if;
+end;
+$delegated_finance_grant$;
