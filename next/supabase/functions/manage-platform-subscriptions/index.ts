@@ -11,14 +11,13 @@ const SUBSCRIBER_ROLES = new Set([
   'independent_lecturer',
 ]);
 
-function expiryFor(period: string, startsAt: Date, suppliedEnd: unknown): string | null {
+function expiryFor(period: string, startsAt: Date, durationDays: number | null): string | null {
   if (period === 'one_time') return null;
   if (period === 'term') {
-    const end = typeof suppliedEnd === 'string' ? new Date(suppliedEnd) : new Date(Number.NaN);
-    if (!Number.isFinite(end.getTime()) || end <= startsAt) {
-      throw new Error('A valid end date is required for a term subscription.');
+    if (!durationDays || !Number.isInteger(durationDays) || durationDays < 1 || durationDays > 730) {
+      throw new Error('The term duration has not been configured by Global Admin.');
     }
-    return end.toISOString();
+    return new Date(startsAt.getTime() + durationDays * 24 * 60 * 60 * 1000).toISOString();
   }
   const end = new Date(startsAt);
   if (period === 'monthly') end.setUTCMonth(end.getUTCMonth() + 1);
@@ -65,7 +64,7 @@ Deno.serve(async (request) => {
         if (!UUID.test(planId)) return respond({ error: 'Choose a valid subscription plan.' }, 400);
         const { data: plan, error: planError } = await admin
           .from('platform_subscription_plans')
-          .select('id,code,name,billing_period,amount,currency,active')
+          .select('id,code,name,billing_period,duration_days,amount,currency,active')
           .eq('id', planId)
           .eq('active', true)
           .maybeSingle();
@@ -89,12 +88,16 @@ Deno.serve(async (request) => {
 
         const startsAt = new Date();
         const isFree = Number(plan.amount) === 0;
+        const durationDays = plan.duration_days == null ? null : Number(plan.duration_days);
+        if (plan.billing_period === 'term' && (!durationDays || !Number.isInteger(durationDays) || durationDays < 1 || durationDays > 730)) {
+          return respond({ error: 'This term plan is not fully configured by Global Admin.' }, 409);
+        }
         let endsAt: string | null = null;
-        if (plan.billing_period === 'term' || isFree) {
+        if (isFree) {
           try {
-            endsAt = expiryFor(plan.billing_period, startsAt, body.ends_at);
+            endsAt = expiryFor(plan.billing_period, startsAt, durationDays);
           } catch (error) {
-            return respond({ error: error instanceof Error ? error.message : 'A valid subscription end date is required.' }, 400);
+            return respond({ error: error instanceof Error ? error.message : 'The subscription period is invalid.' }, 400);
           }
         }
         const reference = 'NGH-' + crypto.randomUUID().replaceAll('-', '').slice(0, 12).toUpperCase();
@@ -105,6 +108,7 @@ Deno.serve(async (request) => {
             plan_id: plan.id,
             plan_name: plan.name,
             billing_period: plan.billing_period,
+            duration_days: plan.billing_period === 'term' ? durationDays : null,
             amount_due: plan.amount,
             currency: plan.currency,
             status: isFree ? 'active' : 'pending',
@@ -166,15 +170,16 @@ Deno.serve(async (request) => {
       const billingPeriod = String(body.billing_period ?? '');
       const amount = Number(body.amount);
       const currency = String(body.currency ?? 'KES').trim().toUpperCase();
+      const durationDays = billingPeriod === 'term' ? Number(body.duration_days) : null;
       const active = body.active !== false;
       if (!code || code.length < 2 || name.length < 2 || name.length > 120 || description.length > 2000 ||
           !BILLING_PERIODS.has(billingPeriod) || !Number.isFinite(amount) || amount < 0 ||
-          !/^[A-Z]{3}$/.test(currency) || (planId && !UUID.test(planId))) {
+          !/^[A-Z]{3}$/.test(currency) || (billingPeriod === 'term' && (!durationDays || !Number.isInteger(durationDays) || durationDays < 1 || durationDays > 730)) || (planId && !UUID.test(planId))) {
         return respond({ error: 'Check the plan name, code, billing period, amount and currency.' }, 400);
       }
-      const values = { code, name, description, billing_period: billingPeriod, amount, currency, active, updated_by: auth.user.id };
+      const values = { code, name, description, billing_period: billingPeriod, duration_days: durationDays, amount, currency, active, updated_by: auth.user.id };
       const result = planId
-        ? await admin.from('platform_subscription_plans').update(values).eq('id', planId).select('id,code,name,description,billing_period,amount,currency,active').maybeSingle()
+        ? await admin.from('platform_subscription_plans').update(values).eq('id', planId).select('id,code,name,description,billing_period,duration_days,amount,currency,active').maybeSingle()
         : await admin.from('platform_subscription_plans').insert({ ...values, created_by: auth.user.id }).select('id,code,name,description,billing_period,amount,currency,active').single();
       if (result.error || !result.data) {
         if (result.error?.code === '23505') return respond({ error: 'A plan with that code already exists.' }, 409);
