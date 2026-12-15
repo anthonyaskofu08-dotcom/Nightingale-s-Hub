@@ -4,6 +4,7 @@ import { createResearchProject, deleteResearchProject, listResearchProjects, upd
 import { requireSupabase } from '../../services/supabase/client';
 import { assignmentRepository, type AssignmentSubmission } from '../../services/repositories/assignmentRepository';
 import { buildResearchDocx } from '../../services/docx/researchExport';
+import ResearchConversation from './ResearchConversation';
 
 type AssignmentBrief = { id:string; title:string; instructions:string; subject_name:string; due_at:string|null; status:string; allow_late_submissions:boolean };
 const safeTags = new Set(['P','H1','H2','H3','STRONG','B','EM','I','U','UL','OL','LI','BLOCKQUOTE','BR','HR']);
@@ -141,6 +142,7 @@ export default function StudentResearchWorkspace() {
           <label className="field-label">Question<textarea rows={4} value={project.assignment_prompt} onChange={(event) => patch({ assignment_prompt: event.target.value })} /></label>
           <label className="field-label">Research tasks and outline<textarea rows={5} value={project.outline} onChange={(event) => patch({ outline: event.target.value })} placeholder="Record key concepts, search terms, evidence to find, and planned sections." /></label>
         </Card>
+        <ResearchConversation project={project} />
         <Card><div className="section-heading"><div><Eyebrow>ACADEMIC WRITING</Eyebrow><h2>Draft editor</h2></div><span>{words} words</span></div>
           <div className="button-row" role="toolbar" aria-label="Text formatting">
             <Button onMouseDown={(event) => event.preventDefault()} onClick={() => command('bold')}>Bold</Button><Button onMouseDown={(event) => event.preventDefault()} onClick={() => command('italic')}>Italic</Button><Button onMouseDown={(event) => event.preventDefault()} onClick={() => command('formatBlock','h2')}>Heading</Button><Button onMouseDown={(event) => event.preventDefault()} onClick={() => command('insertUnorderedList')}>Bullets</Button><Button onMouseDown={(event) => event.preventDefault()} onClick={() => command('insertOrderedList')}>Numbered list</Button><Button onMouseDown={(event) => event.preventDefault()} onClick={() => command('undo')}>Undo</Button><Button onMouseDown={(event) => event.preventDefault()} onClick={() => command('redo')}>Redo</Button>
