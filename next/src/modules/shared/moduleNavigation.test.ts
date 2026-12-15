@@ -34,6 +34,7 @@ describe('portal navigation', () => {
       'resources',
       'assignment-support',
       'shorts',
+      'subscription',
       'profile',
     ]);
     expect(navigation.lecturer.items.some(([screen]) => screen === 'resources')).toBe(true);
@@ -70,7 +71,6 @@ describe('portal navigation', () => {
       'materials',
       'timetable',
       'subscription',
-      'profile',
     ]);
 
     expect(hasModuleWorkspace('materials')).toBe(true);
