@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { FormEvent } from 'react';
 import { Button, Card, EmptyState, Eyebrow } from '../../components/ui/Primitives';
 import {
   loadInstitutionGradingSettings,
@@ -47,6 +48,18 @@ export default function InstitutionGradingSettings({ institutionId }: { institut
   }, [institutionId]);
 
   useEffect(() => { void reload(); }, [reload]);
+
+  const effectiveSchemeIds = useMemo(() => {
+    const effective = new Map<string, string>();
+    const rows = [...(data?.schemes ?? [])]
+      .filter((scheme) => scheme.effective_from <= today())
+      .sort((a, b) => b.effective_from.localeCompare(a.effective_from) || b.version - a.version);
+    for (const scheme of rows) {
+      const key = scopeKey(scheme);
+      if (!effective.has(key)) effective.set(key, scheme.id);
+    }
+    return new Set(effective.values());
+  }, [data]);
 
   const latestSchemes = useMemo(() => {
     const latest = new Map<string, InstitutionGradingScheme>();
@@ -128,7 +141,7 @@ export default function InstitutionGradingSettings({ institutionId }: { institut
     }));
   };
 
-  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setBusy(true);
     setError('');
@@ -233,7 +246,7 @@ export default function InstitutionGradingSettings({ institutionId }: { institut
     {data?.schemes && data.schemes.length > latestSchemes.length && <Card>
       <h3>Previous versions</h3>
       {data.schemes.filter((scheme) => !latestSchemes.some((latest) => latest.id === scheme.id)).map((scheme) =>
-        <div className="list-row" key={scheme.id}><div><b>{scheme.scheme_name} · Version {scheme.version}</b><small>Effective from {scheme.effective_from} · Saved {new Date(scheme.created_at).toLocaleDateString()}</small></div><span className="status-chip">Historical version</span></div>
+        <div className="list-row" key={scheme.id}><div><b>{scheme.scheme_name} · Version {scheme.version}</b><small>Effective from {scheme.effective_from} · Saved {new Date(scheme.created_at).toLocaleDateString()}</small></div><span className="status-chip">{effectiveSchemeIds.has(scheme.id) ? "Effective" : "Historical version"}</span></div>
       )}
     </Card>}
   </section>;
