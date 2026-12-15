@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Button, Card } from '../../components/ui/Primitives';
 import {
-  getInstitutionProgrammeData,
   getInstitutionStaffAccess,
   manageInstitutionStaffAccess,
   type InstitutionStaffAccess,
@@ -43,11 +42,9 @@ const profiles: { value: InstitutionStaffAccess['access_profile']; label: string
 
 export default function InstitutionStaffAccess({ institutionId, staff, notify }: Props) {
   const [accessRows, setAccessRows] = useState<InstitutionStaffAccess[]>([]);
-  const [programmes, setProgrammes] = useState<{ id: string; name: string }[]>([]);
   const [selectedUser, setSelectedUser] = useState('');
   const [profile, setProfile] = useState<InstitutionStaffAccess['access_profile']>('registrar');
   const [roleTitle, setRoleTitle] = useState('');
-  const [programmeId, setProgrammeId] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -59,26 +56,17 @@ export default function InstitutionStaffAccess({ institutionId, staff, notify }:
     () => new Map(eligibleStaff.map((item) => [item.account_user_id as string, item])),
     [eligibleStaff],
   );
-  const programmeNames = useMemo(() => new Map(programmes.map((item) => [item.id, item.name])), [programmes]);
 
   const reload = async () => {
-    const rows = await getInstitutionStaffAccess(institutionId);
-    setAccessRows(rows);
-    const academic = await getInstitutionProgrammeData(institutionId);
-    setProgrammes(academic.offerings
-      .filter((item) => item.status === 'active')
-      .map((item) => ({ id: item.programme_id, name: item.programmes[0]?.name ?? 'Programme' })));
+    setAccessRows(await getInstitutionStaffAccess(institutionId));
   };
 
   useEffect(() => {
     let active = true;
-    void Promise.all([getInstitutionStaffAccess(institutionId), getInstitutionProgrammeData(institutionId)])
-      .then(([rows, academic]) => {
+    void getInstitutionStaffAccess(institutionId)
+      .then((rows) => {
         if (!active) return;
         setAccessRows(rows);
-        setProgrammes(academic.offerings
-          .filter((item) => item.status === 'active')
-          .map((item) => ({ id: item.programme_id, name: item.programmes[0]?.name ?? 'Programme' })));
       })
       .catch((cause: unknown) => {
         if (active) {
@@ -106,11 +94,9 @@ export default function InstitutionStaffAccess({ institutionId, staff, notify }:
         userId: selectedUser,
         accessProfile: profile,
         roleTitle: roleTitle.trim() || undefined,
-        programmeId: programmeId || null,
       });
       await reload();
       setRoleTitle('');
-      setProgrammeId('');
       notify('Institution responsibility assigned and recorded.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The responsibility could not be assigned.');
@@ -178,14 +164,6 @@ export default function InstitutionStaffAccess({ institutionId, staff, notify }:
           <input value={roleTitle} onChange={(event) => setRoleTitle(event.target.value)} maxLength={80} placeholder={selectedProfile?.label ?? 'Staff responsibility'}/>
         </label>
 
-        <label className="field-label">
-          Programme scope (optional)
-          <select value={programmeId} onChange={(event) => setProgrammeId(event.target.value)}>
-            <option value="">All programmes within the granted responsibility</option>
-            {programmes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select>
-        </label>
-
         {eligibleStaff.length === 0 && (
           <p className="muted">There are no verified, linked lecturer or tutor accounts available to receive delegated responsibilities. Add and verify the staff record, then complete their account setup first.</p>
         )}
@@ -206,7 +184,7 @@ export default function InstitutionStaffAccess({ institutionId, staff, notify }:
             <div className="list-row" key={row.id}>
               <div>
                 <b>{String(person?.current_data.full_name ?? 'Linked staff account')}</b>
-                <small>{row.role_title}{programmeNames.has(row.programme_id ?? '') ? ` · ${programmeNames.get(row.programme_id as string)}` : ''}</small>
+                <small>{row.role_title}</small>
               </div>
               <Button disabled={busy} onClick={() => void revoke(row)}>Remove access</Button>
             </div>
