@@ -195,6 +195,82 @@ $$;
 revoke all on function public.save_unit_assessment_plan(uuid,uuid,jsonb) from public,anon;
 grant execute on function public.save_unit_assessment_plan(uuid,uuid,jsonb) to authenticated;
 
+create or replace function public.create_physical_assessment_for_component(
+  p_unit_offering_id uuid,
+  p_title text,
+  p_assessment_type text,
+  p_maximum_marks numeric,
+  p_component_id uuid
+) returns uuid
+language plpgsql security definer
+set search_path = pg_catalog, public, auth
+as $
+declare
+  o public.institution_unit_offerings%rowtype;
+  c public.institution_unit_assessment_components%rowtype;
+  v_assessment_id uuid;
+  v_actor uuid := auth.uid();
+  v_students integer;
+begin
+  if v_actor is null then raise exception 'Sign in is required'; end if;
+  select * into o from public.institution_unit_offerings where id=p_unit_offering_id and status='active';
+  if not found or not exists (
+    select 1 from public.lecturer_unit_allocations la
+    where la.lecturer_id=v_actor and la.unit_offering_id=o.id
+      and la.institution_id=o.institution_id and la.status='active'
+  ) then raise exception 'You are not allocated to this unit and class'; end if;
+  if not (
+    public.is_active_academic_member(v_actor,o.institution_id,'tutor')
+    or public.is_active_academic_member(v_actor,o.institution_id,'lecturer')
+  ) then raise exception 'Active teaching access is required'; end if;
+  select * into c from public.institution_unit_assessment_components
+  where id=p_component_id and exists (
+    select 1 from public.institution_unit_assessment_plans p
+    where p.id=plan_id and p.unit_offering_id=o.id and p.institution_id=o.institution_id and p.status='active'
+  );
+  if not found then raise exception 'Choose a component from the active institution plan'; end if;
+  if length(trim(coalesce(p_title,''))) not between 2 and 200 then raise exception 'Enter an assessment title'; end if;
+  if p_assessment_type not in ('cat','examination') or p_assessment_type<>c.component_type then
+    raise exception 'Assessment type must match the selected plan component';
+  end if;
+  if p_maximum_marks is null or p_maximum_marks<=0 or p_maximum_marks>10000 or p_maximum_marks<>c.maximum_marks then
+    raise exception 'Maximum marks must match the selected plan component';
+  end if;
+
+  select count(*) into v_students from public.student_unit_enrolments
+  where unit_offering_id=o.id and institution_id=o.institution_id and status='enrolled';
+  if v_students=0 then raise exception 'There are no enrolled students in this class'; end if;
+
+  insert into public.assessments(
+    institution_id,programme_id,learning_level_id,created_by,unit_offering_id,unit_name,
+    study_year,semester,academic_year,title,assessment_type,duration_minutes,max_attempts,
+    total_marks,delivery_mode,weighting_percentage,assessment_component_id,status
+  ) values (
+    o.institution_id,o.programme_id,o.learning_level_id,v_actor,o.id,
+    (select name from public.academic_units where id=o.academic_unit_id),
+    o.year_of_study::text,
+    (select semester from public.institution_academic_terms where id=o.academic_term_id),
+    (select academic_year from public.institution_academic_terms where id=o.academic_term_id),
+    trim(p_title),p_assessment_type,60,1,p_maximum_marks,'physical',null,p_component_id,'closed'
+  ) returning id into v_assessment_id;
+
+  insert into public.assessment_attempts(
+    assessment_id,student_id,attempt_number,started_at,deadline_at,status,auto_score
+  )
+  select v_assessment_id,se.student_id,1,now(),now(),'needs_marking',0
+  from public.student_unit_enrolments se
+  where se.unit_offering_id=o.id and se.institution_id=o.institution_id and se.status='enrolled';
+
+  insert into public.assessment_audit_events(assessment_id,actor_id,event_type,details)
+  values(v_assessment_id,v_actor,'physical_assessment_created',jsonb_build_object(
+    'unit_offering_id',o.id,'students',v_students,'maximum_marks',p_maximum_marks,'component_id',p_component_id
+  ));
+  return v_assessment_id;
+end;
+$;
+revoke all on function public.create_physical_assessment_for_component(uuid,text,text,numeric,uuid) from public,anon;
+grant execute on function public.create_physical_assessment_for_component(uuid,text,text,numeric,uuid) to authenticated;
+
 create or replace function public.assign_assessment_component(
   p_assessment_id uuid,
   p_component_id uuid
