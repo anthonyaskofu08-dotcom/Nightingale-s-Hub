@@ -515,3 +515,5 @@ as $$
 $$;
 revoke all on function public.get_my_unit_results() from public,anon;
 grant execute on function public.get_my_unit_results() to authenticated;
+
+-- Production migration version aligned with Supabase migration history.
