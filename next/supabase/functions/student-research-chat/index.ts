@@ -100,7 +100,7 @@ Deno.serve(async (request) => {
         .select("starts_at,ends_at")
         .eq("student_id", auth.user.id)
         .eq("status", "active");
-      if (subscriptionError && subscriptionError.code !== "42P01") {
+      if (subscriptionError && !["42P01", "PGRST205"].includes(subscriptionError.code)) {
         return respond({ error: "Library subscription access could not be checked." }, 503);
       }
       const now = Date.now();
