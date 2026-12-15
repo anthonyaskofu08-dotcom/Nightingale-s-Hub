@@ -66,14 +66,15 @@ Deno.serve(async (request) => {
 
       const { data: activeRoles, error: rolesError } = await admin
         .from("role_assignments")
-        .select("role")
+        .select("role,institution_id")
         .eq("user_id", userId)
         .eq("status", "active");
       if (rolesError) return respond({ error: "Your classroom permissions could not be checked." }, 503);
-      const roleNames = new Set((activeRoles ?? []).map((row) => String(row.role)));
-      const isAuthorisedOwner = isOwner && roleNames.has("independent_lecturer");
-      const isAuthorisedLearner = !isOwner && (
-        roleNames.has("independent_student") || roleNames.has("institutional_student")
+      const isAuthorisedOwner = isOwner && (activeRoles ?? []).some((row) =>
+        row.role === "independent_lecturer" && row.institution_id === null
+      );
+      const isAuthorisedLearner = !isOwner && (activeRoles ?? []).some((row) =>
+        row.role === "independent_student" || row.role === "institutional_student"
       );
       if (!isAuthorisedOwner && !isAuthorisedLearner) {
         return respond({ error: "An active lecturer or student account is required to join this class." }, 403);
@@ -145,7 +146,6 @@ Deno.serve(async (request) => {
         .select("display_name")
         .eq("id", userId)
         .maybeSingle();
-      if (profileError) return respond({ error: "Your classroom profile could not be loaded." }, 503);
       const displayName = String(profile?.display_name || auth.user.user_metadata?.display_name || auth.user.email || "Nightingale participant").slice(0, 100);
       const room = "nightingale-independent-" + independentClass.id;
       const participantRole = isAuthorisedOwner ? "lecturer" : "student";
