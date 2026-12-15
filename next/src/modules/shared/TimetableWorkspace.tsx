@@ -163,6 +163,7 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
       if (!Number.isFinite(startsAt.getTime()) || !Number.isFinite(endsAt.getTime()) || endsAt <= startsAt) {
         throw new Error('The class end time must be after its start time.');
       }
+      if (startsAt <= new Date()) throw new Error('Choose a start time in the future.');
       const meetingUrl = String(values.get('meetingUrl') ?? '').trim();
       if (!/^https:\/\/meet\.google\.com\//i.test(meetingUrl)) {
         throw new Error('Enter a Google Meet link beginning with https://meet.google.com/.');
