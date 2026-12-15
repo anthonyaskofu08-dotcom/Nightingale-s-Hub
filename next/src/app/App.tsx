@@ -79,10 +79,17 @@ export default function App() {
       const delegatedProfiles = [...new Set(delegatedAccess.map((item) => item.access_profile))];
       if (!active) return;
       const role = ['global_admin','institution_admin','institution_finance','institutional_student','tutor','lecturer','independent_lecturer','independent_student'].find((candidate) => roles.includes(candidate) && portalForRole[candidate]);
-      if (role === 'global_admin' || role === 'institution_admin' || role === 'institution_finance') {
+      if (role === 'global_admin' || role === 'institution_admin') {
         setStaffAccessProfiles([]);
         setPortal(portalForRole[role]);
         setPathway(pathwayForRole[role] ?? 'independent');
+      } else if (
+        role === 'institution_finance'
+        && (delegatedProfiles.length === 0 || delegatedProfiles.every((profile) => profile === 'finance_officer'))
+      ) {
+        setStaffAccessProfiles([]);
+        setPortal('finance');
+        setPathway('independent');
       } else if (delegatedProfiles.length > 0) {
         setStaffAccessProfiles(delegatedProfiles);
         setPortal('admin');
