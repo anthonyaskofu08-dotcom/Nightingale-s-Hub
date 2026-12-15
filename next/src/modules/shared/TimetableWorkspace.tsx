@@ -24,6 +24,7 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
   const [sessions, setSessions] = useState<Session[]>([]);
   const [independentClasses, setIndependentClasses] = useState<IndependentClass[]>([]);
   const [isIndependentLecturer, setIsIndependentLecturer] = useState(false);
+  const [currentUserId, setCurrentUserId] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [activeSession, setActiveSession] = useState<Session | null>(null);
@@ -71,6 +72,7 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
         const { data: auth, error: authError } = await client.auth.getUser();
         if (authError) throw authError;
         if (auth.user) {
+          setCurrentUserId(auth.user.id);
           let independent = false;
           if (role === 'lecturer' || role === 'admin') {
             const { data: independentRole, error: roleError } = await client.from('role_assignments')
@@ -243,7 +245,7 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
           {loading ? <p role="status">Loading independent classes…</p> : independentClasses.length === 0
             ? <EmptyState title={isIndependentLecturer ? 'No independent classes yet' : 'No invited classes'}>{isIndependentLecturer ? 'Create a class above and invite learners.' : 'Classes you are invited to will appear here.'}</EmptyState>
             : independentClasses.map((item) => {
-              const isOwner = item.owner_id === (requireSupabase() ? undefined : undefined);
+              const isOwner = item.owner_id === currentUserId;
               return <article className="list-row" key={item.id}>
                 <div>
                   <strong>{item.title}</strong>
@@ -254,7 +256,7 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
                     <Button variant="primary" disabled={busy || !canJoinIndependentClass(item)} onClick={() => setActiveIndependentClass(item)}>
                       {canJoinIndependentClass(item) ? 'Join live classroom' : 'Classroom opens 30 minutes before class'}
                     </Button>
-                    {isIndependentLecturer && <Button variant="secondary" disabled={busy} onClick={() => void cancelIndependentClass(item)}>Cancel class</Button>}
+                    {isOwner && isIndependentLecturer && <Button variant="secondary" disabled={busy} onClick={() => void cancelIndependentClass(item)}>Cancel class</Button>}
                   </div>}
                 </div>
               </article>;
