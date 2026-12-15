@@ -1655,3 +1655,258 @@ $function$;
 
 revoke all on function public.list_available_institution_staff_profiles(uuid) from public,anon;
 grant execute on function public.list_available_institution_staff_profiles(uuid) to authenticated;
+
+
+
+-- Hostel operations: blocks contain hostels; capacity is configurable per hostel.
+create table if not exists public.institution_hostel_blocks (
+  id uuid primary key default gen_random_uuid(),
+  institution_id uuid not null references public.institutions(id) on delete cascade,
+  block_name text not null check(length(trim(block_name)) between 2 and 100),
+  location text not null default '' check(length(location)<=200),
+  description text not null default '' check(length(description)<=2000),
+  status text not null default 'active' check(status in ('active','maintenance','closed')),
+  created_by uuid not null references auth.users(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique(institution_id,block_name)
+);
+
+create table if not exists public.institution_hostels (
+  id uuid primary key default gen_random_uuid(),
+  institution_id uuid not null references public.institutions(id) on delete cascade,
+  block_id uuid not null references public.institution_hostel_blocks(id) on delete cascade,
+  hostel_name text not null check(length(trim(hostel_name)) between 1 and 100),
+  capacity integer not null default 4 check(capacity between 1 and 100),
+  location text not null default '' check(length(location)<=200),
+  status text not null default 'active' check(status in ('active','maintenance','closed')),
+  created_by uuid not null references auth.users(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique(block_id,hostel_name),
+  unique(id,institution_id),
+  foreign key(block_id,institution_id)
+    references public.institution_hostel_blocks(id,institution_id)
+);
+
+create table if not exists public.institution_hostel_allocations (
+  id uuid primary key default gen_random_uuid(),
+  institution_id uuid not null references public.institutions(id) on delete cascade,
+  hostel_id uuid not null references public.institution_hostels(id) on delete cascade,
+  student_id uuid not null references auth.users(id) on delete cascade,
+  allocated_by uuid not null references auth.users(id),
+  allocated_at timestamptz not null default now(),
+  start_date date not null default current_date,
+  end_date date,
+  status text not null default 'active' check(status in ('active','ended')),
+  notes text not null default '' check(length(notes)<=1000),
+  created_at timestamptz not null default now(),
+  check(end_date is null or end_date>=start_date),
+  foreign key(hostel_id,institution_id)
+    references public.institution_hostels(id,institution_id)
+);
+create unique index if not exists hostel_one_active_allocation_per_student
+  on public.institution_hostel_allocations(institution_id,student_id)
+  where status='active';
+create index if not exists hostel_allocations_hostel_active_idx
+  on public.institution_hostel_allocations(hostel_id,status);
+
+create table if not exists public.institution_hostel_condition_logs (
+  id uuid primary key default gen_random_uuid(),
+  institution_id uuid not null references public.institutions(id) on delete cascade,
+  hostel_id uuid not null references public.institution_hostels(id) on delete cascade,
+  logged_by uuid not null references auth.users(id),
+  condition_rating text not null check(condition_rating in ('good','fair','poor','unsafe')),
+  issue_type text not null default 'general' check(issue_type in ('general','cleanliness','water','electricity','sanitation','furniture','safety','maintenance','other')),
+  details text not null check(length(trim(details)) between 5 and 4000),
+  action_required text not null default '' check(length(action_required)<=2000),
+  status text not null default 'open' check(status in ('open','in_progress','resolved')),
+  inspected_at timestamptz not null default now(),
+  resolved_by uuid references auth.users(id),
+  resolved_at timestamptz,
+  created_at timestamptz not null default now(),
+  foreign key(hostel_id,institution_id)
+    references public.institution_hostels(id,institution_id),
+  check((status='resolved' and resolved_at is not null) or status<>'resolved')
+);
+
+create index if not exists hostel_condition_logs_recent_idx
+  on public.institution_hostel_condition_logs(institution_id,inspected_at desc);
+
+alter table public.institution_hostel_blocks enable row level security;
+alter table public.institution_hostels enable row level security;
+alter table public.institution_hostel_allocations enable row level security;
+alter table public.institution_hostel_condition_logs enable row level security;
+revoke all on public.institution_hostel_blocks,public.institution_hostels,
+  public.institution_hostel_allocations,public.institution_hostel_condition_logs
+  from public,anon,authenticated;
+grant select,insert,update,delete on public.institution_hostel_blocks,public.institution_hostels to authenticated;
+grant select,insert,update on public.institution_hostel_allocations,public.institution_hostel_condition_logs to authenticated;
+
+create policy hostel_blocks_read on public.institution_hostel_blocks for select to authenticated
+  using(public.is_global_admin() or private.has_institution_permission(institution_id,'hostels.read'));
+create policy hostel_blocks_insert on public.institution_hostel_blocks for insert to authenticated
+  with check(created_by=(select auth.uid()) and (public.is_global_admin() or private.has_institution_permission(institution_id,'hostels.manage')));
+create policy hostel_blocks_update on public.institution_hostel_blocks for update to authenticated
+  using(public.is_global_admin() or private.has_institution_permission(institution_id,'hostels.manage'))
+  with check(public.is_global_admin() or private.has_institution_permission(institution_id,'hostels.manage'));
+create policy hostel_blocks_delete on public.institution_hostel_blocks for delete to authenticated
+  using(public.is_global_admin() or private.has_institution_permission(institution_id,'hostels.manage'));
+
+create policy hostels_read on public.institution_hostels for select to authenticated
+  using(public.is_global_admin() or private.has_institution_permission(institution_id,'hostels.read'));
+create policy hostels_insert on public.institution_hostels for insert to authenticated
+  with check(created_by=(select auth.uid()) and (public.is_global_admin() or private.has_institution_permission(institution_id,'hostels.manage'))
+    and exists(select 1 from public.institution_hostel_blocks b where b.id=block_id and b.institution_id=institution_id));
+create policy hostels_update on public.institution_hostels for update to authenticated
+  using(public.is_global_admin() or private.has_institution_permission(institution_id,'hostels.manage'))
+  with check(public.is_global_admin() or private.has_institution_permission(institution_id,'hostels.manage'));
+create policy hostels_delete on public.institution_hostels for delete to authenticated
+  using(public.is_global_admin() or private.has_institution_permission(institution_id,'hostels.manage'));
+
+create policy hostel_allocations_read on public.institution_hostel_allocations for select to authenticated
+  using(student_id=(select auth.uid()) or public.is_global_admin() or private.has_institution_permission(institution_id,'hostels.read'));
+create policy hostel_allocations_insert on public.institution_hostel_allocations for insert to authenticated
+  with check(allocated_by=(select auth.uid()) and status='active'
+    and (public.is_global_admin() or private.has_institution_permission(institution_id,'hostels.manage')));
+create policy hostel_allocations_update on public.institution_hostel_allocations for update to authenticated
+  using(public.is_global_admin() or private.has_institution_permission(institution_id,'hostels.manage'))
+  with check(public.is_global_admin() or private.has_institution_permission(institution_id,'hostels.manage'));
+
+create policy hostel_condition_logs_read on public.institution_hostel_condition_logs for select to authenticated
+  using(public.is_global_admin() or private.has_institution_permission(institution_id,'hostels.read'));
+create policy hostel_condition_logs_insert on public.institution_hostel_condition_logs for insert to authenticated
+  with check(logged_by=(select auth.uid()) and (public.is_global_admin() or private.has_institution_permission(institution_id,'hostels.manage')));
+create policy hostel_condition_logs_update on public.institution_hostel_condition_logs for update to authenticated
+  using(public.is_global_admin() or private.has_institution_permission(institution_id,'hostels.manage'))
+  with check(public.is_global_admin() or private.has_institution_permission(institution_id,'hostels.manage'));
+
+create or replace function public.guard_hostel_allocation_capacity()
+returns trigger language plpgsql security definer
+set search_path=pg_catalog,public,auth
+as $function$
+declare hostel_capacity integer; occupied integer;
+begin
+  if new.status<>'active' then return new; end if;
+  select h.capacity into hostel_capacity
+  from public.institution_hostels h
+  where h.id=new.hostel_id and h.institution_id=new.institution_id
+  for update;
+  if hostel_capacity is null then raise exception 'Choose a hostel in this institution'; end if;
+  if not exists(
+    select 1 from public.institutional_records ir
+    join public.role_assignments ra on ra.user_id=ir.account_user_id
+      and ra.institution_id=ir.institution_id and ra.role='institutional_student' and ra.status='active'
+    join public.institution_memberships im on im.user_id=ir.account_user_id
+      and im.institution_id=ir.institution_id and im.status='active'
+    where ir.institution_id=new.institution_id and ir.account_user_id=new.student_id
+      and ir.account_type='student' and ir.verification_status='verified'
+  ) then raise exception 'Only a verified active student at this institution can be allocated'; end if;
+  select count(*) into occupied from public.institution_hostel_allocations a
+  where a.hostel_id=new.hostel_id and a.status='active' and a.id is distinct from new.id;
+  if occupied>=hostel_capacity then raise exception 'This hostel is full. Increase its capacity or choose another hostel.'; end if;
+  return new;
+end;
+$function$;
+revoke all on function public.guard_hostel_allocation_capacity() from public,anon,authenticated;
+drop trigger if exists guard_hostel_allocation_capacity on public.institution_hostel_allocations;
+create trigger guard_hostel_allocation_capacity
+before insert or update of hostel_id,institution_id,student_id,status
+on public.institution_hostel_allocations
+for each row execute function public.guard_hostel_allocation_capacity();
+
+create or replace function public.list_hostel_eligible_students(p_institution_id uuid)
+returns table(student_id uuid,admission_number text,display_name text)
+language plpgsql stable security definer
+set search_path=pg_catalog,public,auth,private
+as $function$
+begin
+  if auth.uid() is null or not (
+    public.is_global_admin() or private.has_institution_permission(p_institution_id,'hostels.manage')
+  ) then raise exception 'Hostel management access required'; end if;
+  return query
+    select ir.account_user_id,ir.identifier,
+      coalesce(nullif(trim(ir.current_data->>'full_name'),''),nullif(trim(concat_ws(' ',
+        ir.current_data->>'first_name',ir.current_data->>'middle_name',ir.current_data->>'last_name'
+      )),''),ir.identifier)
+    from public.institutional_records ir
+    join public.role_assignments ra on ra.user_id=ir.account_user_id
+      and ra.institution_id=ir.institution_id and ra.role='institutional_student' and ra.status='active'
+    join public.institution_memberships im on im.user_id=ir.account_user_id
+      and im.institution_id=ir.institution_id and im.status='active'
+    where ir.institution_id=p_institution_id and ir.account_type='student'
+      and ir.verification_status='verified' and ir.account_user_id is not null
+    order by 3;
+end;
+$function$;
+revoke all on function public.list_hostel_eligible_students(uuid) from public,anon;
+grant execute on function public.list_hostel_eligible_students(uuid) to authenticated;
+
+create or replace function public.audit_hostel_change()
+returns trigger language plpgsql security definer
+set search_path=pg_catalog,public,auth
+as $function$
+declare row_data jsonb;
+begin
+  row_data:=case when tg_op='DELETE' then to_jsonb(old) else to_jsonb(new) end;
+  insert into public.audit_events(actor_id,institution_id,action,target_type,target_id,metadata)
+  values(auth.uid(),(row_data->>'institution_id')::uuid,
+    'hostel.'||lower(tg_op),tg_table_name,row_data->>'id',
+    jsonb_build_object('record',row_data));
+  if tg_op='DELETE' then return old; end if;
+  return new;
+end;
+$function$;
+revoke all on function public.audit_hostel_change() from public,anon,authenticated;
+drop trigger if exists audit_hostel_blocks on public.institution_hostel_blocks;
+create trigger audit_hostel_blocks after insert or update or delete on public.institution_hostel_blocks
+for each row execute function public.audit_hostel_change();
+drop trigger if exists audit_hostels on public.institution_hostels;
+create trigger audit_hostels after insert or update or delete on public.institution_hostels
+for each row execute function public.audit_hostel_change();
+drop trigger if exists audit_hostel_allocations on public.institution_hostel_allocations;
+create trigger audit_hostel_allocations after insert or update or delete on public.institution_hostel_allocations
+for each row execute function public.audit_hostel_change();
+drop trigger if exists audit_hostel_condition_logs on public.institution_hostel_condition_logs;
+create trigger audit_hostel_condition_logs after insert or update or delete on public.institution_hostel_condition_logs
+for each row execute function public.audit_hostel_change();
+
+-- Independent lecturers own their own classes. Guest invitations are prepared for Google Calendar.
+create table if not exists public.independent_lecturer_classes (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null references auth.users(id) on delete cascade,
+  title text not null check(length(trim(title)) between 2 and 160),
+  description text not null default '' check(length(description)<=4000),
+  starts_at timestamptz not null,
+  ends_at timestamptz not null,
+  meeting_url text not null check(meeting_url ~ '^https://meet\\.google\\.com/'),
+  invite_emails text[] not null default '{}',
+  status text not null default 'scheduled' check(status in ('scheduled','cancelled')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check(ends_at>starts_at),
+  check(cardinality(invite_emails)<=100)
+);
+create index if not exists independent_lecturer_classes_owner_time_idx
+  on public.independent_lecturer_classes(owner_id,starts_at desc);
+alter table public.independent_lecturer_classes enable row level security;
+revoke all on public.independent_lecturer_classes from public,anon,authenticated;
+grant select,insert,update,delete on public.independent_lecturer_classes to authenticated;
+create policy independent_lecturer_classes_read on public.independent_lecturer_classes for select to authenticated
+  using(owner_id=(select auth.uid()));
+create policy independent_lecturer_classes_insert on public.independent_lecturer_classes for insert to authenticated
+  with check(owner_id=(select auth.uid()) and exists(
+    select 1 from public.role_assignments r
+    where r.user_id=(select auth.uid()) and r.role='independent_lecturer'
+      and r.institution_id is null and r.status='active'
+  ));
+create policy independent_lecturer_classes_update on public.independent_lecturer_classes for update to authenticated
+  using(owner_id=(select auth.uid()))
+  with check(owner_id=(select auth.uid()) and exists(
+    select 1 from public.role_assignments r
+    where r.user_id=(select auth.uid()) and r.role='independent_lecturer'
+      and r.institution_id is null and r.status='active'
+  ));
+create policy independent_lecturer_classes_delete on public.independent_lecturer_classes for delete to authenticated
+  using(owner_id=(select auth.uid()));
+
