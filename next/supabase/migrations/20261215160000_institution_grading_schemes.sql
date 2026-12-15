@@ -105,7 +105,7 @@ begin
   if length(trim(coalesce(p_scheme_name,''))) not between 2 and 100 then
     raise exception 'Enter a grading scheme name between 2 and 100 characters';
   end if;
-  if p_rounding_mode not in ('whole_number','one_decimal','two_decimals') then
+  if p_rounding_mode is null or p_rounding_mode not in ('whole_number','one_decimal','two_decimals') then
     raise exception 'Choose a supported rounding rule';
   end if;
   if p_effective_from is null then
@@ -157,10 +157,11 @@ begin
       sort_order integer
     )
     where minimum_percentage < 0 or maximum_percentage > 100
+      or minimum_percentage is null or maximum_percentage is null
       or maximum_percentage < minimum_percentage
       or length(trim(coalesce(grade_label,''))) not between 1 and 20
       or length(coalesce(classification,'')) > 60
-      or outcome not in ('pass','fail')
+      or outcome is null or outcome not in ('pass','fail')
       or sort_order is null or sort_order < 0
   ) then
     raise exception 'One or more grade bands contain invalid values';
@@ -188,14 +189,13 @@ begin
   end if;
 
   perform pg_advisory_xact_lock(hashtextextended(
-    p_institution_id::text || '|' || lower(trim(p_scheme_name)) || '|' ||
+    p_institution_id::text || '|' ||
     coalesce(p_programme_id::text,'*') || '|' || coalesce(p_learning_level_id::text,'*'), 0
   ));
 
   select id, version into v_previous_id, v_version
   from public.institution_grading_schemes
   where institution_id = p_institution_id
-    and lower(trim(scheme_name)) = lower(trim(p_scheme_name))
     and programme_id is not distinct from p_programme_id
     and learning_level_id is not distinct from p_learning_level_id
   order by version desc
