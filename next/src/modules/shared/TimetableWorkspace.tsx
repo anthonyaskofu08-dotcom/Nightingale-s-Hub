@@ -273,7 +273,7 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
             <label className="field-label">Session title<input name="title" required minLength={2} maxLength={160}/></label>
             <div className="grid two"><label className="field-label">Starts<input name="startsAt" type="datetime-local" required/></label><label className="field-label">Ends<input name="endsAt" type="datetime-local" required/></label></div>
             <label className="field-label">Room or location<input name="location" maxLength={200}/></label>
-            <label className="field-label">Online classroom link (optional)<input name="meetingUrl" type="url" pattern="https://.*" maxLength={1000} placeholder="https://"/><small className="muted">Use an HTTPS meeting link from your institution’s approved provider.</small></label>
+            <label className="field-label">Alternative meeting link (optional)<input name="meetingUrl" type="url" pattern="https://.*" maxLength={1000} placeholder="https://"/><small className="muted">The Join live classroom button opens Nightingale’s in-app classroom. This link is only a fallback.</small></label>
             <label className="field-label">Class notes<textarea name="notes" rows={3} maxLength={4000}/></label>
             <Button type="submit" variant="primary" disabled={busy}>Schedule session</Button>
           </form>}
@@ -290,7 +290,7 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
               <small>{new Date(row.starts_at).toLocaleString()} – {new Date(row.ends_at).toLocaleTimeString()} · {row.location || 'Online / location not set'} · {row.status}</small>
               {row.notes && <p>{row.notes}</p>}
               {row.status==='scheduled' && <Button disabled={busy} onClick={() => setActiveSession(row)}>Join live classroom</Button>}
-              {row.status==='scheduled' && row.meeting_url && <p><a href={row.meeting_url} target="_blank" rel="noreferrer">Open external meeting link</a></p>}
+              {row.status==='scheduled' && row.meeting_url && <p><a href={row.meeting_url} target="_blank" rel="noreferrer">Open alternative meeting link</a></p>}
             </div>
             <div className="button-row">
               {canManage && <Button variant="secondary" onClick={() => setAttendanceSession(row)}>Attendance</Button>}
