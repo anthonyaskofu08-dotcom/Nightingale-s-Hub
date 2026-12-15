@@ -121,3 +121,23 @@ The live `institutions` table has no `school_code` column. The live `role_assign
 ## Current deployment decision
 
 **Not ready to upload.** The table-level comparison is now complete. Exact object-level equivalence is still a required gate; the deployment package must not be represented as fully validated until those checks pass. No live database or Edge Function changes have been made.
+
+
+## Additional exact live observations and blockers
+
+- All 48 public tables currently have RLS enabled; FORCE RLS is off on all of them.
+- The 6 live public triggers are two assignment-submission triggers, three Shorts triggers and one student-material enqueue trigger. Compare their complete definitions before altering any of these tables.
+- Existing bucket policy definitions were inspected. Preserve the current private bucket and ownership/approved-content controls.
+- The Supabase security advisor reports two exposed SECURITY DEFINER trigger callbacks (`audit_nightingale_short_admin_change()` and `enqueue_student_material()`). Their direct RPC execution should be revoked in a forward-only security patch after confirming no client calls them; trigger callbacks must continue working.
+- Twelve no-policy RLS tables were confirmed to have only `service_role` table grants (no `anon` or `authenticated` grants), so they are currently internal/service-only. Do not add client policies to them without a real feature requirement.
+- Eight authenticated-callable SECURITY DEFINER routines require individual actor-scope review; do not blanket revoke the intended authenticated business RPCs.
+- Supabase Auth leaked-password protection is disabled and needs a separate dashboard setting change before production launch.
+- Supabase performance advisors report 47 unindexed foreign keys, 8 multiple-permissive-policy combinations and 40 unused indexes. Treat these as review items, not automatic schema edits.
+
+## What is and is not ready
+
+**Ready:** table-footprint ledger, live schema inventory, RLS/grant/storage snapshot, trigger inventory, security/performance advisor snapshot, and the source-vs-live `institutional-login` version comparison.
+
+**Not ready for upload:** exact 476-column parity across all altered existing tables; all 273 constraint and 134 index definitions compared against every migration; full policy and function-body equivalence sign-off; complete security review of authenticated-callable SECURITY DEFINER routines; and the resulting ordered forward-only SQL migration set with validation on a disposable database.
+
+The branch is intentionally still a draft. No SQL has been applied, no migration history has been modified, and no Edge Function has been deployed.
