@@ -925,7 +925,7 @@ begin
     execute 'drop policy if exists assessments_delegated_update on public.assessments';
     execute 'create policy assessments_delegated_update on public.assessments for update to authenticated using (public.is_global_admin() or private.has_institution_permission(institution_id,''assessments.manage'')) with check (public.is_global_admin() or private.has_institution_permission(institution_id,''assessments.manage''))';
     execute 'drop policy if exists assessments_delegated_delete on public.assessments';
-    execute 'create policy assessments_delegated_delete on public.assessments for delete to authenticated using (public.is_global_admin() or private.has_institution_permission(institution_id,''assessments.manage''))';
+    execute 'create policy assessments_delegated_delete on public.assessments for delete to authenticated using (status = ''draft'' and (public.is_global_admin() or private.has_institution_permission(institution_id,''assessments.manage'')))';
   end if;
 
   if to_regclass('public.assessment_questions') is not null then
@@ -934,9 +934,9 @@ begin
     execute 'drop policy if exists assessment_questions_delegated_insert on public.assessment_questions';
     execute 'create policy assessment_questions_delegated_insert on public.assessment_questions for insert to authenticated with check (author_id = (select auth.uid()) and (public.is_global_admin() or private.has_institution_permission(institution_id,''assessments.manage'')))';
     execute 'drop policy if exists assessment_questions_delegated_update on public.assessment_questions';
-    execute 'create policy assessment_questions_delegated_update on public.assessment_questions for update to authenticated using (public.is_global_admin() or private.has_institution_permission(institution_id,''assessments.manage'')) with check (public.is_global_admin() or private.has_institution_permission(institution_id,''assessments.manage''))';
+    execute 'create policy assessment_questions_delegated_update on public.assessment_questions for update to authenticated using ((public.is_global_admin() or private.has_institution_permission(institution_id,''assessments.manage'')) and not exists (select 1 from public.assessment_items i join public.assessments a on a.id=i.assessment_id where i.question_id=assessment_questions.id and a.status in (''published'',''scheduled''))) with check ((public.is_global_admin() or private.has_institution_permission(institution_id,''assessments.manage'')) and not exists (select 1 from public.assessment_items i join public.assessments a on a.id=i.assessment_id where i.question_id=assessment_questions.id and a.status in (''published'',''scheduled'')))';
     execute 'drop policy if exists assessment_questions_delegated_delete on public.assessment_questions';
-    execute 'create policy assessment_questions_delegated_delete on public.assessment_questions for delete to authenticated using (public.is_global_admin() or private.has_institution_permission(institution_id,''assessments.manage''))';
+    execute 'create policy assessment_questions_delegated_delete on public.assessment_questions for delete to authenticated using ((public.is_global_admin() or private.has_institution_permission(institution_id,''assessments.manage'')) and not exists (select 1 from public.assessment_items i join public.assessments a on a.id=i.assessment_id where i.question_id=assessment_questions.id and a.status in (''published'',''scheduled'')))';
   end if;
 
   if to_regclass('public.assessment_items') is not null then
@@ -1110,13 +1110,19 @@ begin
           select 1 from public.assessment_items i join public.assessments a on a.id=i.assessment_id
           where i.question_id=q.id and a.status in ('published','scheduled')
         ) then raise exception 'Question belongs to a published assessment'; end if;
-        if not found or (
-          q.author_id<>auth.uid()
-          and not private.has_institution_permission(q.institution_id,'assessments.manage')
+        if not found or not (
+          (
+            q.author_id=auth.uid()
+            and exists(
+              select 1 from public.tutor_authorizations t
+              where t.tutor_user_id=auth.uid()
+                and t.institution_id=q.institution_id
+                and t.status='active'
+                and lower(trim(t.subject_name))=lower(trim(q.unit_name))
+            )
+          )
+          or private.has_institution_permission(q.institution_id,'assessments.manage')
         ) then raise exception 'Question access denied'; end if;
-        if q.author_id<>auth.uid() and not private.has_institution_permission(q.institution_id,'assessments.manage') then
-          raise exception 'Question access denied';
-        end if;
         insert into public.assessment_question_keys(question_id,correct_answer,explanation,updated_by)
         values(p_question_id,p_correct_answer,left(p_explanation,12000),auth.uid())
         on conflict(question_id) do update
