@@ -55,6 +55,8 @@ describe('portal navigation', () => {
       'invitations',
       'timetable',
       'finance',
+      'announcements',
+      'notifications',
     ]);
   });
 
