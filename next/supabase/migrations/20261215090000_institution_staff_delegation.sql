@@ -1433,7 +1433,7 @@ begin
 
   if exists(
     select 1 from public.role_assignments
-    where user_id=current_user_id and status='active' and role not in ('independent_staff','institution_staff','institution_finance')
+    where user_id=current_user_id and status='active' and role not in ('independent_staff')
   ) then raise exception 'account already has another active role'; end if;
 
   if exists(
@@ -1935,3 +1935,17 @@ create policy independent_lecturer_classes_update on public.independent_lecturer
 create policy independent_lecturer_classes_delete on public.independent_lecturer_classes for delete to authenticated
   using(owner_id=(select auth.uid()));
 
+
+
+-- These SECURITY DEFINER routines are trigger callbacks, not public RPC endpoints.
+-- Triggers continue to invoke them without exposing direct execution to API roles.
+do $trigger_function_acl$
+begin
+  if to_regprocedure('public.audit_nightingale_short_admin_change()') is not null then
+    execute 'revoke all on function public.audit_nightingale_short_admin_change() from public,anon,authenticated';
+  end if;
+  if to_regprocedure('public.enqueue_student_material()') is not null then
+    execute 'revoke all on function public.enqueue_student_material() from public,anon,authenticated';
+  end if;
+end;
+$trigger_function_acl$;
