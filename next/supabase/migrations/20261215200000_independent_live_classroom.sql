@@ -3,6 +3,12 @@
 
 begin;
 
+alter table public.independent_lecturer_classes
+  drop constraint if exists independent_lecturer_classes_meeting_url_check;
+alter table public.independent_lecturer_classes
+  add constraint independent_lecturer_classes_meeting_url_check
+  check (meeting_url = '' or meeting_url ~ '^https://meet[.]google[.]com/');
+
 create or replace function private.can_access_independent_class(target_class uuid)
 returns boolean
 language sql
