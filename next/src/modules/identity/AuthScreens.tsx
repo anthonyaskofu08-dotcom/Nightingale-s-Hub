@@ -90,6 +90,9 @@ export default function AuthScreens({ onSession, onDemo, recoveryValid }: Props)
   else if (route === '/register/lecturer') {
     body = <IndependentLecturerRegistration busy={busy} error={error} message={message} back={() => go('/register')} submit={submit} />;
   }
+  else if (route === '/register/staff') {
+    body = <IndependentStaffRegistration busy={busy} error={error} message={message} back={() => go('/register')} submit={submit} />;
+  }
   else if (route === '/login/institution') {
     body = <InstitutionLogin institutions={institutions} busy={busy} error={error} message={message} back={() => go('/')} submit={submit}/>;
   }
