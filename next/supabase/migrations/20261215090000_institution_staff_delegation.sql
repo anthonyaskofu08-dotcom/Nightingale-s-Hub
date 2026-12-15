@@ -5,10 +5,10 @@
 -- Every institution receives a short, stable school code for staff sign-in.
 alter table public.institutions add column if not exists school_code text;
 update public.institutions
-set school_code = 'NH-' || upper(substr(replace(id::text,'-',''),1,8))
+set school_code = 'NH-' || upper(substr(replace(id::text,'-',''),1,10))
 where school_code is null or trim(school_code) = '';
 alter table public.institutions
-  alter column school_code set default ('NH-' || upper(substr(replace(gen_random_uuid()::text,'-',''),1,8)));
+  alter column school_code set default ('NH-' || upper(substr(replace(gen_random_uuid()::text,'-',''),1,10)));
 alter table public.institutions alter column school_code set not null;
 create unique index if not exists institutions_school_code_unique
   on public.institutions(upper(trim(school_code)));
@@ -207,7 +207,7 @@ as $function$
             'institution.read','assessments.read','assessments.manage','records.read','timetable.read'
           ])
           when 'finance_officer' then p_permission = any(array[
-            'finance.view','finance.record','finance.approve','finance.post','finance.reverse','finance.reconcile'
+            'finance.view','finance.record','finance.reconcile'
           ])
           when 'student_affairs_officer' then p_permission = any(array[
             'institution.read','students.read','announcements.read','announcements.manage','notifications.read'
