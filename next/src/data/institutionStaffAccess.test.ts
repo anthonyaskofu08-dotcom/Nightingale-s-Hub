@@ -19,6 +19,7 @@ describe('institution staff access profiles', () => {
     expect(allowed.has('lecturers')).toBe(true);
     expect(allowed.has('timetable')).toBe(true);
     expect(allowed.has('assessment-prep')).toBe(true);
+    expect(allowed.has('assignment-support')).toBe(true);
     expect(allowed.has('finance')).toBe(false);
     expect(allowed.has('users')).toBe(false);
     expect(allowed.has('institutions')).toBe(false);
