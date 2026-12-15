@@ -417,7 +417,8 @@ begin
     else
       update public.institution_staff_directory d
       set full_name=coalesce(nullif(trim(pr.display_name),''),nullif(trim(u.raw_user_meta_data->>'display_name'),''),u.email),
-          job_title=clean_title,status='active',updated_at=now()
+          job_title=case when d.job_title is null or trim(d.job_title)='' or d.job_title='School staff member' then clean_title else d.job_title end,
+          status='active',updated_at=now()
       from auth.users u left join public.profiles pr on pr.id=u.id
       where d.institution_id=p_institution_id and d.user_id=p_user_id and u.id=p_user_id;
     end if;
