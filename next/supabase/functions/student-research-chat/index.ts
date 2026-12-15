@@ -34,11 +34,10 @@ Deno.serve(async (request) => {
 
     const projectId = typeof body.project_id === "string" ? body.project_id : "";
     const message = typeof body.message === "string" ? body.message.trim() : "";
-    if (!PROJECT_ID.test(projectId) || message.length < 2 || message.length > MAX_MESSAGE) {
-      return respond({ error: "Choose a research project and enter a message between 2 and 5,000 characters." }, 400);
-    }
-
     const rawAttachments = Array.isArray(body.attachments) ? body.attachments : [];
+    if (!PROJECT_ID.test(projectId) || message.length > MAX_MESSAGE || (message.length < 2 && rawAttachments.length === 0)) {
+      return respond({ error: "Enter a question or attach at least one file. Messages may contain up to 5,000 characters." }, 400);
+    }
     if (rawAttachments.length > MAX_ATTACHMENTS) return respond({ error: "Attach no more than four files at a time." }, 400);
     let totalAttachmentBytes = 0;
     const attachments: Array<{ name: string; mimeType: string; dataUrl: string }> = [];
