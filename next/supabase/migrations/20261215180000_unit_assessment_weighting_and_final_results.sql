@@ -75,6 +75,30 @@ create policy institution_unit_assessment_components_admin_read
     where p.id=plan_id and (public.is_active_institution_admin(p.institution_id) or public.is_global_admin())
   ));
 
+drop policy if exists institution_unit_assessment_plans_teaching_read on public.institution_unit_assessment_plans;
+create policy institution_unit_assessment_plans_teaching_read
+  on public.institution_unit_assessment_plans for select to authenticated
+  using (exists (
+    select 1 from public.lecturer_unit_allocations la
+    where la.unit_offering_id=institution_unit_assessment_plans.unit_offering_id
+      and la.institution_id=institution_unit_assessment_plans.institution_id
+      and la.lecturer_id=auth.uid() and la.status='active'
+      and (public.is_active_academic_member(auth.uid(),la.institution_id,'tutor')
+        or public.is_active_academic_member(auth.uid(),la.institution_id,'lecturer'))
+  ));
+
+drop policy if exists institution_unit_assessment_components_teaching_read on public.institution_unit_assessment_components;
+create policy institution_unit_assessment_components_teaching_read
+  on public.institution_unit_assessment_components for select to authenticated
+  using (exists (
+    select 1 from public.institution_unit_assessment_plans p
+    join public.lecturer_unit_allocations la on la.unit_offering_id=p.unit_offering_id
+      and la.institution_id=p.institution_id and la.lecturer_id=auth.uid() and la.status='active'
+    where p.id=institution_unit_assessment_components.plan_id
+      and (public.is_active_academic_member(auth.uid(),p.institution_id,'tutor')
+        or public.is_active_academic_member(auth.uid(),p.institution_id,'lecturer'))
+  ));
+
 drop policy if exists student_unit_results_owner_read on public.student_unit_result_snapshots;
 create policy student_unit_results_owner_read
   on public.student_unit_result_snapshots for select to authenticated
@@ -311,6 +335,36 @@ end;
 $$;
 revoke all on function public.calculate_unit_results(uuid) from public,anon;
 grant execute on function public.calculate_unit_results(uuid) to authenticated;
+
+create or replace function public.list_hod_unit_assessment_offerings(p_institution_id uuid)
+returns table(unit_offering_id uuid,unit_name text,programme_name text,year_of_study integer,semester text,class_name text)
+language plpgsql security definer
+set search_path = pg_catalog, public, auth
+as $
+begin
+  if auth.uid() is null or not exists (
+    select 1 from public.institution_staff_access h
+    join public.institution_memberships m on m.user_id=h.user_id and m.institution_id=h.institution_id and m.status='active'
+    where h.user_id=auth.uid() and h.institution_id=p_institution_id
+      and h.access_profile='head_of_department' and h.status='active'
+  ) then raise exception 'Head of department access is required'; end if;
+  return query
+  select o.id,au.name,p.name,o.year_of_study,t.semester,o.class_name
+  from public.institution_unit_offerings o
+  join public.institution_unit_assessment_plans ap on ap.unit_offering_id=o.id and ap.status='active'
+  join public.academic_units au on au.id=o.academic_unit_id
+  join public.programmes p on p.id=o.programme_id
+  left join public.institution_academic_terms t on t.id=o.academic_term_id
+  where o.institution_id=p_institution_id and o.status='active'
+    and exists(select 1 from public.institution_staff_access h
+      where h.user_id=auth.uid() and h.institution_id=o.institution_id
+        and h.access_profile='head_of_department' and h.status='active'
+        and (h.programme_id is null or h.programme_id=o.programme_id))
+  order by p.name,au.name,o.year_of_study;
+end;
+$;
+revoke all on function public.list_hod_unit_assessment_offerings(uuid) from public,anon;
+grant execute on function public.list_hod_unit_assessment_offerings(uuid) to authenticated;
 
 create or replace function public.get_my_unit_results()
 returns table(
