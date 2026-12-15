@@ -179,7 +179,8 @@ export default function InstitutionGradingSettings({ institutionId }: { institut
   const levelOptions = (data?.levels ?? []).filter((level) => level.programme_id === programmeId);
 
   return <section className="institution-grading-settings">
-    <Eyebrow>INSTITUTION ACADEMIC SETTINGS</Eyebrow>\n    <InstitutionAssessmentPlanSettings institutionId={institutionId} />
+    <Eyebrow>INSTITUTION ACADEMIC SETTINGS</Eyebrow>
+    <InstitutionAssessmentPlanSettings institutionId={institutionId} />
     <div className="section-heading">
       <div>
         <h2>Grading system</h2>
