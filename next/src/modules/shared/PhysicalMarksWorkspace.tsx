@@ -66,7 +66,7 @@ export default function PhysicalMarksWorkspace(){
   const importFile=async(event:ChangeEvent<HTMLInputElement>)=>{
     const file=event.target.files?.[0];if(!file)return;setError('');setNotice('');
     try{
-      const raw=file.name.toLowerCase().endsWith('.csv')?parseCsv(await file.text()):await readXlsxFile(file);
+      const raw:unknown[][]=file.name.toLowerCase().endsWith('.csv')?parseCsv(await file.text()):await readXlsxFile(file) as unknown as unknown[][];
       if(raw.length<2)throw new Error('The file must contain a header row and at least one student row.');
       const headers=raw[0];const admissionCol=findHeader(headers,['admissionnumber','admissionno','admission','studentnumber','registrationnumber']);
       const marksCol=findHeader(headers,['marks','mark','score','scoreachieved']);
