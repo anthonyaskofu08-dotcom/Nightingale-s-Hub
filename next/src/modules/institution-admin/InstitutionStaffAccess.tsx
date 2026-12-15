@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Button, Card } from '../../components/ui/Primitives';
+import { requireSupabase } from '../../services/supabase/client';
 import {
   allocateInstitutionStaffNumber,
   getAvailableInstitutionStaffProfiles,
@@ -32,6 +33,8 @@ export default function InstitutionStaffAccess({ institutionId, notify }: Props)
   const [account, setAccount] = useState<AssignableStaffAccount | null>(null);
   const [profile, setProfile] = useState<InstitutionStaffAccess['access_profile']>('registrar');
   const [roleTitle, setRoleTitle] = useState('');
+  const [programmeOptions, setProgrammeOptions] = useState<{id:string;name:string}[]>([]);
+  const [selectedProgrammeId, setSelectedProgrammeId] = useState('');
   const [jobTitle, setJobTitle] = useState('');
   const [department, setDepartment] = useState('');
   const [busy, setBusy] = useState(false);
@@ -52,12 +55,17 @@ export default function InstitutionStaffAccess({ institutionId, notify }: Props)
       getInstitutionStaffAccess(institutionId),
       getInstitutionStaffDirectory(institutionId),
       getAvailableInstitutionStaffProfiles(institutionId),
+      requireSupabase().from('institution_programme_offerings').select('programme_id,programmes(name)').eq('institution_id',institutionId).eq('status','active'),
     ])
-      .then(([roles, directory, options]) => {
+      .then(([roles, directory, options, programmeResult]) => {
         if (!active) return;
         setAccessRows(roles);
         setDirectoryRows(directory);
         setAvailableProfiles(options);
+        if(programmeResult.error)throw programmeResult.error;
+        const programmeNames=new Map<string,string>();
+        for(const row of programmeResult.data??[]){const name=Array.isArray(row.programmes)?row.programmes[0]?.name:(row.programmes as {name?:string}|null)?.name;if(name)programmeNames.set(row.programme_id,name);}
+        setProgrammeOptions([...programmeNames].map(([id,name])=>({id,name})));
         if (!options.some((item) => item.access_profile === profile) && options[0]) {
           setProfile(options[0].access_profile);
         }
@@ -119,6 +127,7 @@ export default function InstitutionStaffAccess({ institutionId, notify }: Props)
       setError('Find and confirm the staff account before assigning a responsibility.');
       return;
     }
+    if(profile==='head_of_department'&&!selectedProgrammeId){setError('Choose the programme this Head of Department will oversee.');return;}
     setBusy(true);
     setError('');
     let allocatedNumber = '';
@@ -136,9 +145,14 @@ export default function InstitutionStaffAccess({ institutionId, notify }: Props)
         accessProfile: profile,
         roleTitle: roleTitle.trim() || undefined,
       });
+      if(profile==='head_of_department'){
+        const {error:scopeError}=await requireSupabase().rpc('set_institution_hod_programme_scope',{p_institution_id:institutionId,p_user_id:account.user_id,p_programme_id:selectedProgrammeId});
+        if(scopeError)throw scopeError;
+      }
       setAccount(null);
       setEmail('');
       setRoleTitle('');
+      setSelectedProgrammeId('');
       setJobTitle('');
       setDepartment('');
       notify(`${profile.replaceAll('_', ' ')} assigned to staff member ${allocatedNumber}.`);
@@ -232,6 +246,7 @@ export default function InstitutionStaffAccess({ institutionId, notify }: Props)
             </select>
           </label>
           {selectedProfile && <p className="muted small-text">{selectedProfile.description}</p>}
+          {profile==='head_of_department'&&<label className="field-label">Programme overseen<select value={selectedProgrammeId} onChange={(event)=>setSelectedProgrammeId(event.target.value)} required><option value="">Choose programme</option>{programmeOptions.map((item)=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
           <label className="field-label">
             Responsibility title (optional)
             <input value={roleTitle} onChange={(event) => setRoleTitle(event.target.value)} maxLength={80} placeholder={selectedProfile?.label ?? 'Delegated responsibility'}/>
@@ -260,7 +275,7 @@ export default function InstitutionStaffAccess({ institutionId, notify }: Props)
                 <small>{staff.responsibilities.length ? staff.responsibilities.join(' · ') : 'No delegated responsibility assigned yet'}</small>
                 {responsibilities.map((row) => (
                   <div className="button-row" key={row.id}>
-                    <small>{row.role_title}</small>
+                    <small>{row.role_title}{row.access_profile==='head_of_department'?` · ${programmeOptions.find((item)=>item.id===row.programme_id)?.name??'Programme scope unavailable'}`:''}</small>
                     <Button disabled={busy} onClick={() => void revoke(row)}>Remove responsibility</Button>
                   </div>
                 ))}
