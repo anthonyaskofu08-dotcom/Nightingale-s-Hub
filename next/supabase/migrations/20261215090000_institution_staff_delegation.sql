@@ -827,3 +827,142 @@ begin
   return true;
 end;
 $function$;
+
+
+-- Enable delegated academic, timetable and examination responsibilities when
+-- those later-stage modules are present. This is conditional because the live
+-- project is currently behind the repository migration set.
+do $delegated_module_policies$
+begin
+  if to_regclass('public.institution_academic_terms') is not null then
+    execute 'drop policy if exists institution_terms_insert_admin on public.institution_academic_terms';
+    execute 'create policy institution_terms_insert_admin on public.institution_academic_terms for insert to authenticated with check ((public.is_global_admin() or private.has_institution_permission(institution_id,''academics.manage'')) and created_by = (select auth.uid()))';
+    execute 'drop policy if exists institution_terms_update_admin on public.institution_academic_terms';
+    execute 'create policy institution_terms_update_admin on public.institution_academic_terms for update to authenticated using (public.is_global_admin() or private.has_institution_permission(institution_id,''academics.manage'')) with check (public.is_global_admin() or private.has_institution_permission(institution_id,''academics.manage''))';
+    execute 'drop policy if exists institution_terms_delete_admin on public.institution_academic_terms';
+    execute 'create policy institution_terms_delete_admin on public.institution_academic_terms for delete to authenticated using (public.is_global_admin() or private.has_institution_permission(institution_id,''academics.manage''))';
+  end if;
+
+  if to_regclass('public.institution_unit_offerings') is not null then
+    execute 'drop policy if exists unit_offerings_insert_admin on public.institution_unit_offerings';
+    execute 'create policy unit_offerings_insert_admin on public.institution_unit_offerings for insert to authenticated with check ((public.is_global_admin() or private.has_institution_permission(institution_id,''academics.manage'')) and created_by = (select auth.uid()) and exists (select 1 from public.institution_academic_terms t where t.id = institution_unit_offerings.academic_term_id and t.institution_id = institution_unit_offerings.institution_id) and exists (select 1 from public.academic_units u where u.id = institution_unit_offerings.academic_unit_id and u.active and u.programme_id = institution_unit_offerings.programme_id and u.learning_level_id = institution_unit_offerings.learning_level_id))';
+    execute 'drop policy if exists unit_offerings_update_admin on public.institution_unit_offerings';
+    execute 'create policy unit_offerings_update_admin on public.institution_unit_offerings for update to authenticated using (public.is_global_admin() or private.has_institution_permission(institution_id,''academics.manage'')) with check ((public.is_global_admin() or private.has_institution_permission(institution_id,''academics.manage'')) and exists (select 1 from public.institution_academic_terms t where t.id = institution_unit_offerings.academic_term_id and t.institution_id = institution_unit_offerings.institution_id) and exists (select 1 from public.academic_units u where u.id = institution_unit_offerings.academic_unit_id and u.active and u.programme_id = institution_unit_offerings.programme_id and u.learning_level_id = institution_unit_offerings.learning_level_id))';
+    execute 'drop policy if exists unit_offerings_delete_admin on public.institution_unit_offerings';
+    execute 'create policy unit_offerings_delete_admin on public.institution_unit_offerings for delete to authenticated using (public.is_global_admin() or private.has_institution_permission(institution_id,''academics.manage''))';
+  end if;
+
+  if to_regclass('public.student_unit_enrolments') is not null then
+    execute 'drop policy if exists student_unit_enrolments_read_scoped on public.student_unit_enrolments';
+    execute 'create policy student_unit_enrolments_read_scoped on public.student_unit_enrolments for select to authenticated using (student_id = (select auth.uid()) or public.is_global_admin() or private.has_institution_permission(institution_id,''students.read'') or exists (select 1 from public.lecturer_unit_allocations la where la.lecturer_id = (select auth.uid()) and la.unit_offering_id = student_unit_enrolments.unit_offering_id and la.status = ''active''))';
+    execute 'drop policy if exists student_unit_enrolments_manage_admin on public.student_unit_enrolments';
+    execute 'create policy student_unit_enrolments_manage_admin on public.student_unit_enrolments for all to authenticated using (public.is_global_admin() or private.has_institution_permission(institution_id,''students.manage'')) with check ((public.is_global_admin() or private.has_institution_permission(institution_id,''students.manage'')) and exists (select 1 from public.institution_unit_offerings o where o.id = unit_offering_id and o.institution_id = student_unit_enrolments.institution_id and o.status = ''active'') and public.is_active_academic_member(student_unit_enrolments.student_id,student_unit_enrolments.institution_id,''institutional_student'') and exists (select 1 from public.student_enrolments se join public.institution_unit_offerings o on o.id = student_unit_enrolments.unit_offering_id where se.user_id = student_unit_enrolments.student_id and se.institution_id = student_unit_enrolments.institution_id and se.programme_id = o.programme_id and se.learning_level_id = o.learning_level_id and se.status = ''active'' and (se.year_of_study is null or se.year_of_study = o.year_of_study::text)))';
+  end if;
+
+  if to_regclass('public.lecturer_unit_allocations') is not null then
+    execute 'drop policy if exists lecturer_allocations_read_scoped on public.lecturer_unit_allocations';
+    execute 'create policy lecturer_allocations_read_scoped on public.lecturer_unit_allocations for select to authenticated using ((lecturer_id = (select auth.uid()) and (public.is_active_academic_member(lecturer_id,institution_id,''tutor'') or public.is_active_academic_member(lecturer_id,institution_id,''lecturer''))) or public.is_global_admin() or private.has_institution_permission(institution_id,''staff.read''))';
+    execute 'drop policy if exists lecturer_allocations_insert_admin on public.lecturer_unit_allocations';
+    execute 'create policy lecturer_allocations_insert_admin on public.lecturer_unit_allocations for insert to authenticated with check ((public.is_global_admin() or private.has_institution_permission(institution_id,''staff.manage'')) and allocated_by = (select auth.uid()) and exists (select 1 from public.institution_unit_offerings o where o.id = lecturer_unit_allocations.unit_offering_id and o.institution_id = lecturer_unit_allocations.institution_id) and (public.is_active_academic_member(lecturer_unit_allocations.lecturer_id,lecturer_unit_allocations.institution_id,''tutor'') or public.is_active_academic_member(lecturer_unit_allocations.lecturer_id,lecturer_unit_allocations.institution_id,''lecturer'')))';
+    execute 'drop policy if exists lecturer_allocations_update_admin on public.lecturer_unit_allocations';
+    execute 'create policy lecturer_allocations_update_admin on public.lecturer_unit_allocations for update to authenticated using (public.is_global_admin() or private.has_institution_permission(institution_id,''staff.manage'')) with check ((public.is_global_admin() or private.has_institution_permission(institution_id,''staff.manage'')) and exists (select 1 from public.institution_unit_offerings o where o.id = lecturer_unit_allocations.unit_offering_id and o.institution_id = lecturer_unit_allocations.institution_id) and (public.is_active_academic_member(lecturer_unit_allocations.lecturer_id,lecturer_unit_allocations.institution_id,''tutor'') or public.is_active_academic_member(lecturer_unit_allocations.lecturer_id,lecturer_unit_allocations.institution_id,''lecturer'')))';
+    execute 'drop policy if exists lecturer_allocations_delete_admin on public.lecturer_unit_allocations';
+    execute 'create policy lecturer_allocations_delete_admin on public.lecturer_unit_allocations for delete to authenticated using (public.is_global_admin() or private.has_institution_permission(institution_id,''staff.manage''))';
+  end if;
+
+  if to_regprocedure('public.can_manage_class_session(uuid,uuid)') is not null then
+    execute $function$
+      create or replace function public.can_manage_class_session(target_offering uuid,target_institution uuid)
+      returns boolean language sql stable security definer set search_path=pg_catalog,public,private as $body$
+        select public.is_global_admin()
+          or private.has_institution_permission(target_institution,'timetable.manage')
+          or exists(
+            select 1 from public.lecturer_unit_allocations la
+            where la.unit_offering_id=target_offering and la.lecturer_id=auth.uid() and la.status='active'
+              and (public.is_active_academic_member(auth.uid(),target_institution,'tutor') or public.is_active_academic_member(auth.uid(),target_institution,'lecturer'))
+          );
+      $body$;
+    $function$;
+    execute 'revoke all on function public.can_manage_class_session(uuid,uuid) from public,anon';
+    execute 'grant execute on function public.can_manage_class_session(uuid,uuid) to authenticated';
+  end if;
+
+  if to_regprocedure('public.can_access_live_class_session(uuid)') is not null then
+    execute $function$
+      create or replace function public.can_access_live_class_session(target_session uuid)
+      returns boolean language sql stable security definer set search_path=pg_catalog,public,private as $body$
+        select auth.uid() is not null and exists (
+          select 1 from public.institution_class_sessions s
+          where s.id=target_session and s.status='scheduled'
+            and (
+              public.is_global_admin()
+              or private.has_institution_permission(s.institution_id,'timetable.read')
+              or exists (
+                select 1 from public.lecturer_unit_allocations la
+                join public.institution_memberships im on im.institution_id=s.institution_id and im.user_id=la.lecturer_id and im.status='active'
+                join public.role_assignments ra on ra.user_id=la.lecturer_id and ra.institution_id=s.institution_id and ra.role in ('lecturer','tutor') and ra.status='active'
+                where la.unit_offering_id=s.unit_offering_id and la.lecturer_id=auth.uid() and la.status='active'
+              )
+              or exists (
+                select 1 from public.student_unit_enrolments se
+                join public.institution_memberships im on im.institution_id=s.institution_id and im.user_id=se.student_id and im.status='active'
+                join public.role_assignments ra on ra.user_id=se.student_id and ra.institution_id=s.institution_id and ra.role='institutional_student' and ra.status='active'
+                where se.unit_offering_id=s.unit_offering_id and se.student_id=auth.uid() and se.status='enrolled'
+              )
+            )
+        );
+      $body$;
+    $function$;
+    execute 'revoke all on function public.can_access_live_class_session(uuid) from public,anon';
+    execute 'grant execute on function public.can_access_live_class_session(uuid) to authenticated';
+  end if;
+
+  if to_regclass('public.assessments') is not null then
+    execute 'drop policy if exists assessments_delegated_read on public.assessments';
+    execute 'create policy assessments_delegated_read on public.assessments for select to authenticated using (public.is_global_admin() or private.has_institution_permission(institution_id,''assessments.read''))';
+    execute 'drop policy if exists assessments_delegated_insert on public.assessments';
+    execute 'create policy assessments_delegated_insert on public.assessments for insert to authenticated with check (created_by = (select auth.uid()) and private.has_institution_permission(institution_id,''assessments.manage''))';
+    execute 'drop policy if exists assessments_delegated_update on public.assessments';
+    execute 'create policy assessments_delegated_update on public.assessments for update to authenticated using (private.has_institution_permission(institution_id,''assessments.manage'')) with check (private.has_institution_permission(institution_id,''assessments.manage''))';
+    execute 'drop policy if exists assessments_delegated_delete on public.assessments';
+    execute 'create policy assessments_delegated_delete on public.assessments for delete to authenticated using (private.has_institution_permission(institution_id,''assessments.manage''))';
+  end if;
+
+  if to_regclass('public.assessment_questions') is not null then
+    execute 'drop policy if exists assessment_questions_delegated_read on public.assessment_questions';
+    execute 'create policy assessment_questions_delegated_read on public.assessment_questions for select to authenticated using (public.is_global_admin() or private.has_institution_permission(institution_id,''assessments.read''))';
+    execute 'drop policy if exists assessment_questions_delegated_insert on public.assessment_questions';
+    execute 'create policy assessment_questions_delegated_insert on public.assessment_questions for insert to authenticated with check (author_id = (select auth.uid()) and private.has_institution_permission(institution_id,''assessments.manage''))';
+    execute 'drop policy if exists assessment_questions_delegated_update on public.assessment_questions';
+    execute 'create policy assessment_questions_delegated_update on public.assessment_questions for update to authenticated using (private.has_institution_permission(institution_id,''assessments.manage'')) with check (private.has_institution_permission(institution_id,''assessments.manage''))';
+    execute 'drop policy if exists assessment_questions_delegated_delete on public.assessment_questions';
+    execute 'create policy assessment_questions_delegated_delete on public.assessment_questions for delete to authenticated using (private.has_institution_permission(institution_id,''assessments.manage''))';
+  end if;
+
+  if to_regclass('public.assessment_items') is not null then
+    execute 'drop policy if exists assessment_items_delegated_read on public.assessment_items';
+    execute 'create policy assessment_items_delegated_read on public.assessment_items for select to authenticated using (exists (select 1 from public.assessments a where a.id=assessment_id and private.has_institution_permission(a.institution_id,''assessments.read'')))';
+    execute 'drop policy if exists assessment_items_delegated_insert on public.assessment_items';
+    execute 'create policy assessment_items_delegated_insert on public.assessment_items for insert to authenticated with check (exists (select 1 from public.assessments a where a.id=assessment_id and a.status=''draft'' and private.has_institution_permission(a.institution_id,''assessments.manage'')))';
+    execute 'drop policy if exists assessment_items_delegated_delete on public.assessment_items';
+    execute 'create policy assessment_items_delegated_delete on public.assessment_items for delete to authenticated using (exists (select 1 from public.assessments a where a.id=assessment_id and a.status=''draft'' and private.has_institution_permission(a.institution_id,''assessments.manage'')))';
+  end if;
+
+  if to_regclass('public.assessment_attempts') is not null then
+    execute 'drop policy if exists assessment_attempts_delegated_read on public.assessment_attempts';
+    execute 'create policy assessment_attempts_delegated_read on public.assessment_attempts for select to authenticated using (exists (select 1 from public.assessments a where a.id=assessment_id and private.has_institution_permission(a.institution_id,''assessments.read'')))';
+  end if;
+  if to_regclass('public.assessment_attempt_items') is not null then
+    execute 'drop policy if exists assessment_attempt_items_delegated_read on public.assessment_attempt_items';
+    execute 'create policy assessment_attempt_items_delegated_read on public.assessment_attempt_items for select to authenticated using (exists (select 1 from public.assessment_attempts x join public.assessments a on a.id=x.assessment_id where x.id=attempt_id and private.has_institution_permission(a.institution_id,''assessments.read'')))';
+  end if;
+  if to_regclass('public.assessment_attempt_responses') is not null then
+    execute 'drop policy if exists assessment_responses_delegated_read on public.assessment_attempt_responses';
+    execute 'create policy assessment_responses_delegated_read on public.assessment_attempt_responses for select to authenticated using (exists (select 1 from public.assessment_attempts x join public.assessments a on a.id=x.assessment_id where x.id=attempt_id and private.has_institution_permission(a.institution_id,''assessments.read'')))';
+  end if;
+  if to_regclass('public.assessment_audit_events') is not null then
+    execute 'drop policy if exists assessment_audit_delegated_read on public.assessment_audit_events';
+    execute 'create policy assessment_audit_delegated_read on public.assessment_audit_events for select to authenticated using (exists (select 1 from public.assessments a where a.id=assessment_id and private.has_institution_permission(a.institution_id,''assessments.read'')))';
+  end if;
+end;
+$delegated_module_policies$;
