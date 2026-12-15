@@ -152,7 +152,7 @@ export default function App() {
   if (location.pathname === '/reset-password') return <AuthScreens recoveryValid={passwordRecovery} onSession={(nextSession) => setSession(nextSession)} onDemo={() => setDemo(true)}/>;
   if (session && location.pathname === '/invitation') return <LinkInstitutionInvitation session={session} onLinked={() => location.replace('/')}/>;
   if (session && !roleReady && !accessError) return <main className="identity-page"><p>Loading your secure account permissions...</p></main>;
-  if (session && !accessError) return <DemoApp key={`${portal}-${pathway}`} authenticated userId={session.user.id} displayName={String(session.user.user_metadata?.display_name ?? session.user.email ?? 'My account')} onLogout={() => { void signOut(); }} initialPortal={portal} initialPathway={pathway} staffAccessProfiles={staffAccessProfiles}/>;
+  if (session && !accessError) return <DemoApp key={`${portal}-${pathway}`} authenticated userId={session.user.id} displayName={String(session.user.user_metadata?.display_name ?? session.user.email ?? 'My account')} onLogout={() => { void signOut().catch((error: unknown) => { console.error("[Nightingale] Sign out failed:", error); window.alert("We could not complete sign out. Please check your connection and try again."); }); }} initialPortal={portal} initialPathway={pathway} staffAccessProfiles={staffAccessProfiles}/>;
   if (demo) return <DemoApp onLogout={() => setDemo(false)} initialPortal="student" initialPathway="independent"/>;
   if (!ready) return <main className="identity-page"><p>Loading secure account session...</p></main>;
   if (session && accessError) return <main className="identity-page"><div className="identity-card"><h1>{session.user.user_metadata?.registration_path === 'institution_applicant' ? 'Application pending review' : 'Account access'}</h1><p>{session.user.user_metadata?.registration_path === 'institution_applicant' ? 'Your email-confirmed institution application is submitted for review. No institution administrator access is active until verification and approval.' : accessError}</p><button className="button" onClick={() => void signOut()}>Log out</button></div></main>;
@@ -207,7 +207,11 @@ function DemoApp({ authenticated = false, userId, displayName, onLogout, initial
           profile.year_of_study ? `Year ${profile.year_of_study}` : null,
           profile.institution_name,
         ].filter(Boolean).join(' · ');
-        if (active) setAcademicDetails(details || 'Academic details unavailable');
+        if (active) setAcademicDetails([
+          ...details.split(' · ').filter(Boolean),
+          profile.fee_account_reference ? `Fee account ${profile.fee_account_reference}` : 'Fee account not assigned',
+          'Current semester not recorded',
+        ].join(' · ') || 'Academic details unavailable');
         return;
       }
 
@@ -247,7 +251,7 @@ function DemoApp({ authenticated = false, userId, displayName, onLogout, initial
         institutionResult.data?.name,
       ].filter(Boolean).join(' · ');
 
-      if (active) setAcademicDetails(details || 'Academic details unavailable');
+      if (active) setAcademicDetails(`${details || 'Academic details unavailable'} · Current semester not recorded`);
     };
 
     void loadAcademicDetails().catch(() => {
