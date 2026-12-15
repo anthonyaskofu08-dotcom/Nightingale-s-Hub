@@ -936,7 +936,7 @@ begin
     execute 'drop policy if exists assessment_questions_delegated_update on public.assessment_questions';
     execute 'create policy assessment_questions_delegated_update on public.assessment_questions for update to authenticated using (public.is_global_admin() or private.has_institution_permission(institution_id,''assessments.manage'')) with check (public.is_global_admin() or private.has_institution_permission(institution_id,''assessments.manage''))';
     execute 'drop policy if exists assessment_questions_delegated_delete on public.assessment_questions';
-    execute 'create policy assessment_questions_delegated_delete on public.assessment_questions for delete to authenticated using (private.has_institution_permission(institution_id,''assessments.manage''))';
+    execute 'create policy assessment_questions_delegated_delete on public.assessment_questions for delete to authenticated using (public.is_global_admin() or private.has_institution_permission(institution_id,''assessments.manage''))';
   end if;
 
   if to_regclass('public.assessment_items') is not null then
@@ -954,7 +954,7 @@ begin
   end if;
   if to_regclass('public.assessment_attempt_items') is not null then
     execute 'drop policy if exists assessment_attempt_items_delegated_read on public.assessment_attempt_items';
-    execute 'create policy assessment_attempt_items_delegated_read on public.assessment_attempt_items for select to authenticated using (exists (select 1 from public.assessment_attempts x join public.assessments a on a.id=x.assessment_id where x.id=attempt_id and private.has_institution_permission(a.institution_id,''assessments.read'')))';
+    execute 'create policy assessment_attempt_items_delegated_read on public.assessment_attempt_items for select to authenticated using (exists (select 1 from public.assessment_attempts x join public.assessments a on a.id=x.assessment_id where x.id=attempt_id and (public.is_global_admin() or private.has_institution_permission(a.institution_id,''assessments.read''))))';
   end if;
   if to_regclass('public.assessment_attempt_responses') is not null then
     execute 'drop policy if exists assessment_responses_delegated_read on public.assessment_attempt_responses';
@@ -962,7 +962,7 @@ begin
   end if;
   if to_regclass('public.assessment_audit_events') is not null then
     execute 'drop policy if exists assessment_audit_delegated_read on public.assessment_audit_events';
-    execute 'create policy assessment_audit_delegated_read on public.assessment_audit_events for select to authenticated using (exists (select 1 from public.assessments a where a.id=assessment_id and private.has_institution_permission(a.institution_id,''assessments.read'')))';
+    execute 'create policy assessment_audit_delegated_read on public.assessment_audit_events for select to authenticated using (exists (select 1 from public.assessments a where a.id=assessment_id and (public.is_global_admin() or private.has_institution_permission(a.institution_id,''assessments.read''))))';
   end if;
 end;
 $delegated_module_policies$;
