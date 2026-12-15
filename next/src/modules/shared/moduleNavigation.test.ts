@@ -48,6 +48,7 @@ describe('portal navigation', () => {
       'programmes',
       'academics',
       'assessment-prep',
+      'assignment-support',
       'students',
       'lecturers',
       'records',
