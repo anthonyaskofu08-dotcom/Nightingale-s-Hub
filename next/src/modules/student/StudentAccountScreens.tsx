@@ -20,6 +20,7 @@ type StudentProfileSummary = {
   programme_name: string | null;
   academic_level: string | null;
   year_of_study: string | null;
+  current_semester?: string | null;
   institution_name: string | null;
   fee_account_reference: string | null;
   total_fees: number;
@@ -427,6 +428,7 @@ export default function StudentAccountScreens({
                   <div><small className="muted">Programme / course</small><strong>{studentProfile.programme_name || 'Not recorded'}</strong></div>
                   <div><small className="muted">Academic level</small><strong>{studentProfile.academic_level || 'Not recorded'}</strong></div>
                   <div><small className="muted">Year of study</small><strong>{studentProfile.year_of_study || 'Not recorded'}</strong></div>
+                  <div><small className="muted">Current semester</small><strong>{studentProfile.current_semester || 'Not recorded in academic record'}</strong></div>
                   {pathway === 'institutional' && <div><small className="muted">Institution</small><strong>{studentProfile.institution_name || 'Not recorded'}</strong></div>}
                 </div>
               ) : <EmptyState title="Academic record unavailable">Your programme, admission number and year of study will appear here when your verified registration record is available.</EmptyState>}
