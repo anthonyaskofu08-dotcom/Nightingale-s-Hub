@@ -1,4 +1,4 @@
-import { normalizeIdentifier, preflight, publicError, requireAdmin, respond } from '../_shared/core.ts';
+import { normalizeIdentifier, preflight, publicError, requireInstitutionPermission, respond } from '../_shared/core.ts';
 
 Deno.serve(async (request) => {
   const option = preflight(request); if (option) return option;
@@ -8,7 +8,8 @@ Deno.serve(async (request) => {
     const identifier = String(body.identifier ?? '').trim();
     const fullName = String(body.fullName ?? '').trim();
     if (!accountType || !identifier || !fullName || identifier.length > 100 || fullName.length > 200) return respond({ error: 'Enter a valid account type, identifier and name.' }, 400);
-    const { admin, actorId, institutionId } = await requireAdmin(request, body.institutionId);
+    const permission = accountType === 'student' ? 'students.manage' : 'staff.manage';
+    const { admin, actorId, institutionId } = await requireInstitutionPermission(request, body.institutionId, permission);
     const normalized = normalizeIdentifier(identifier);
     if (!normalized) return respond({ error: 'Enter a valid identifier.' }, 400);
     let programmeId: string | null = null; let levelId: string | null = null;
