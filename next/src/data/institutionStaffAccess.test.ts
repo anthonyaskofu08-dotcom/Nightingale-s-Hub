@@ -16,6 +16,8 @@ describe('institution staff access profiles', () => {
     const allowed = getStaffAccessAllowedScreens(['head_of_department']);
     expect(allowed.has('programmes')).toBe(true);
     expect(allowed.has('lecturers')).toBe(true);
+    expect(allowed.has('records')).toBe(true);
+    expect(allowed.has('invitations')).toBe(true);
     expect(allowed.has('assignment-support')).toBe(true);
     expect(allowed.has('academics')).toBe(false);
     expect(allowed.has('timetable')).toBe(false);
