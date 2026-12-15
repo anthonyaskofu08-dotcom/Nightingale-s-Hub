@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import type { FormEvent } from 'react';
 import { Button, Card } from '../../components/ui/Primitives';
 import {
   getInstitutionProgrammeData,
@@ -85,7 +86,7 @@ export default function InstitutionStaffAccess({ institutionId, staff, notify }:
     return () => { active = false; };
   }, [institutionId]);
 
-  const grant = async (event: React.FormEvent<HTMLFormElement>) => {
+  const grant = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!selectedUser) {
       setError('Choose a verified staff member first.');
