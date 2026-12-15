@@ -43,6 +43,14 @@ describe('institution staff access profiles', () => {
     expect(allowed.has('records')).toBe(false);
   });
 
+  it('limits the matron to hostel operations', () => {
+    const allowed = getStaffAccessAllowedScreens(['matron']);
+    expect([...allowed]).toEqual(['overview', 'hostels']);
+    expect(allowed.has('students')).toBe(false);
+    expect(allowed.has('records')).toBe(false);
+    expect(allowed.has('finance')).toBe(false);
+  });
+
   it('does not grant platform administration to any delegated school profile', () => {
     for (const profile of ['registrar', 'head_of_department', 'examinations_officer', 'finance_officer', 'student_affairs_officer']) {
       const allowed = getStaffAccessAllowedScreens([profile]);
