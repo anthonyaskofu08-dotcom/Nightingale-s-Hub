@@ -113,9 +113,11 @@ Deno.serve(async (request) => {
       }
     }
 
+    const userCreatedAt = new Date();
+    const assistantCreatedAt = new Date(userCreatedAt.getTime() + 1);
     const { error: saveError } = await admin.from("student_research_messages").insert([
-      { project_id: projectId, owner_id: auth.user.id, role: "user", content: message },
-      { project_id: projectId, owner_id: auth.user.id, role: "assistant", content: answer, sources },
+      { project_id: projectId, owner_id: auth.user.id, role: "user", content: message, created_at: userCreatedAt.toISOString() },
+      { project_id: projectId, owner_id: auth.user.id, role: "assistant", content: answer, sources, created_at: assistantCreatedAt.toISOString() },
     ]);
     if (saveError) {
       console.error("Research conversation save failed", saveError.message);
