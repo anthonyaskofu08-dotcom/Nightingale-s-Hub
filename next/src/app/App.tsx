@@ -91,7 +91,10 @@ export default function App() {
         setPortal('finance');
         setPathway('independent');
       } else if (delegatedProfiles.length > 0) {
-        setStaffAccessProfiles(delegatedProfiles);
+        setStaffAccessProfiles([
+          ...delegatedProfiles,
+          ...(roles.includes('independent_lecturer') ? ['independent_lecturer'] : []),
+        ]);
         setPortal('admin');
         setPathway('independent');
       } else if (role) {
