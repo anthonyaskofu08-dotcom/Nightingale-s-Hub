@@ -97,7 +97,7 @@ as $function$
           ])
           when 'head_of_department' then required_permission = any(array[
             'institution.read','academics.read','academics.manage','staff.read','staff.manage',
-            'assessments.read','timetable.read','timetable.manage','invitations.manage'
+            'assessments.read','timetable.read','timetable.manage','invitations.manage','invitations.manage'
           ])
           when 'examinations_officer' then required_permission = any(array[
             'institution.read','assessments.read','assessments.manage','records.read','timetable.read'
@@ -139,7 +139,7 @@ as $function$
         and case a.access_profile
           when 'registrar' then p_permission = any(array[
             'institution.read','students.read','students.manage','records.read','records.manage',
-            'invitations.manage','staff.read'
+            'invitations.manage'
           ])
           when 'head_of_department' then p_permission = any(array[
             'institution.read','academics.read','academics.manage','staff.read','staff.manage',
