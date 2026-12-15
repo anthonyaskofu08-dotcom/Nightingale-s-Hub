@@ -690,6 +690,9 @@ export default function ShortsWorkspace({ role }: Props) {
             <Button variant="secondary" onClick={() => setShowSearch((current) => !current)}>
               {showSearch ? 'Hide search' : 'Search videos'}
             </Button>
+            <Button variant="secondary" disabled={loading || busy} onClick={() => void reload()}>
+              Refresh videos
+            </Button>
           </div>
         </div>
 
@@ -812,14 +815,6 @@ export default function ShortsWorkspace({ role }: Props) {
           <div className="button-row">
             <Button variant="secondary" onClick={resetFilters}>
               Clear filters
-            </Button>
-  
-            <Button
-              variant="secondary"
-              disabled={loading || busy}
-              onClick={() => void reload()}
-            >
-              Refresh videos
             </Button>
           </div>
         )}
