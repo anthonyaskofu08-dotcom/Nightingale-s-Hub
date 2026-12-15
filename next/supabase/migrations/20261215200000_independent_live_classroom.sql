@@ -146,4 +146,57 @@ create policy independent_class_attendance_read
     )
   );
 
+create or replace function public.get_independent_class_attendance(p_class_id uuid)
+returns table (
+  attendance_id uuid,
+  user_id uuid,
+  display_name text,
+  participant_role text,
+  joined_at timestamptz,
+  left_at timestamptz,
+  duration_seconds integer
+)
+language plpgsql
+security definer
+set search_path = pg_catalog, public, auth
+as $
+begin
+  if not exists (
+    select 1
+    from public.independent_lecturer_classes c
+    where c.id = p_class_id
+      and c.owner_id = auth.uid()
+      and exists (
+        select 1
+        from public.role_assignments r
+        where r.user_id = auth.uid()
+          and r.role = 'independent_lecturer'
+          and r.institution_id is null
+          and r.status = 'active'
+      )
+  ) then
+    raise exception 'independent class owner access required';
+  end if;
+
+  return query
+  select
+    a.id,
+    a.user_id,
+    coalesce(nullif(trim(p.display_name), ''), 'Participant'),
+    a.participant_role,
+    a.joined_at,
+    a.left_at,
+    a.duration_seconds
+  from public.independent_class_attendance a
+  left join public.profiles p on p.id = a.user_id
+  where a.class_id = p_class_id
+  order by a.joined_at desc;
+end;
+$;
+
+revoke all on function public.get_independent_class_attendance(uuid)
+  from public, anon, authenticated;
+grant execute on function public.get_independent_class_attendance(uuid)
+  to authenticated;
+
 commit;
