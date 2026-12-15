@@ -154,7 +154,7 @@ Deno.serve(async (request) => {
         .select('id,subscription_id,amount,currency,payment_method,payment_reference,status,receipt_number,paid_at,created_at')
         .single();
       if (paymentError || !payment) {
-        if (paymentError?.code === '23505') return respond({ error: 'That payment reference has already been submitted.' }, 409);
+        if (paymentError?.code === '23505') return respond({ error: 'A payment reference for this subscription is already awaiting review, or that reference was already used.' }, 409);
         throw new Error('The payment reference could not be submitted.');
       }
       return respond({ success: true, payment, message: 'Payment reference submitted. Access will activate after verification.' });
