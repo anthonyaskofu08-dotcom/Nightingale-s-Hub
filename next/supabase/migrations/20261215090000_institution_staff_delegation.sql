@@ -1526,7 +1526,7 @@ begin
     and to_regclass('public.assignments') is not null then
     return query select
       'head_of_department'::text,'Head of Department'::text,
-      'Programme offerings, teaching staff coordination and assignments.'::text;
+      'Programme offerings, lecturer and tutor records, staff invitations and assignments.'::text;
   end if;
 
   if to_regclass('public.assessments') is not null
