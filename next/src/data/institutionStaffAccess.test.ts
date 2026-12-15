@@ -25,6 +25,22 @@ describe('institution staff access profiles', () => {
     expect(allowed.has('institutions')).toBe(false);
   });
 
+  it('keeps student affairs focused on student visibility and school communications', () => {
+    const allowed = getStaffAccessAllowedScreens(['student_affairs_officer']);
+    expect(allowed.has('students')).toBe(true);
+    expect(allowed.has('announcements')).toBe(true);
+    expect(allowed.has('notifications')).toBe(true);
+    expect(allowed.has('records')).toBe(false);
+    expect(allowed.has('invitations')).toBe(false);
+  });
+
+  it('keeps finance delegation in the finance workspace only', () => {
+    const allowed = getStaffAccessAllowedScreens(['finance_officer']);
+    expect([...allowed]).toEqual(['overview', 'finance']);
+    expect(allowed.has('students')).toBe(false);
+    expect(allowed.has('records')).toBe(false);
+  });
+
   it('does not grant platform administration to any delegated school profile', () => {
     for (const profile of ['registrar', 'head_of_department', 'examinations_officer', 'finance_officer', 'student_affairs_officer']) {
       const allowed = getStaffAccessAllowedScreens([profile]);
