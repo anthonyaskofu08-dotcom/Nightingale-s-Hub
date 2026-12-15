@@ -2,7 +2,7 @@ import { preflight, readJson, respond, serviceClient, userClient } from '../_sha
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const BILLING_PERIODS = new Set(['monthly', 'term', 'annual', 'one_time']);
-const PAYMENT_METHODS = new Set(['mpesa', 'bank_transfer', 'card', 'other']);
+const PAYMENT_METHODS = new Set(['mpesa', 'bank_transfer', 'other']);
 const SUBSCRIBER_ROLES = new Set([
   'independent_student',
   'institutional_student',
