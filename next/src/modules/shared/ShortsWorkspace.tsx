@@ -731,6 +731,7 @@ export default function ShortsWorkspace({ role }: Props) {
         </div>
 
         {showSearch && (
+          <>
           <div className="grid two">
             <label className="field-label">
               Subject
@@ -817,6 +818,7 @@ export default function ShortsWorkspace({ role }: Props) {
               Clear filters
             </Button>
           </div>
+          </>
         )}
 
       </Card>
