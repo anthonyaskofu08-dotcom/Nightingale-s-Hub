@@ -4,6 +4,48 @@ const MODEL = Deno.env.get('GEMINI_SHORTS_MODEL') ?? 'gemini-3.8-flash';
 const MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 const STALE_PROCESSING_MINUTES = 10;
 
+const TRANSIENT_HTTP_STATUSES = new Set([408, 429, 500, 502, 503, 504]);
+
+async function fetchWithTransientRetry(
+  input: string,
+  init: RequestInit,
+  operation: string,
+  maximumAttempts = 4,
+): Promise<Response> {
+  let lastNetworkError: unknown = null;
+
+  for (let attempt = 1; attempt <= maximumAttempts; attempt += 1) {
+    let response: Response;
+    try {
+      response = await fetch(input, init);
+    } catch (error) {
+      lastNetworkError = error;
+      if (attempt === maximumAttempts) {
+        throw new Error(`${operation} could not connect after ${maximumAttempts} attempts.`);
+      }
+      await new Promise((resolve) => setTimeout(resolve, Math.min(1000 * (2 ** (attempt - 1)), 8000)));
+      continue;
+    }
+
+    if (response.ok || !TRANSIENT_HTTP_STATUSES.has(response.status) || attempt === maximumAttempts) {
+      return response;
+    }
+
+    const retryAfter = Number(response.headers.get('retry-after') ?? '');
+    await response.body?.cancel().catch(() => undefined);
+    const delay = Number.isFinite(retryAfter) && retryAfter > 0
+      ? Math.min(retryAfter * 1000, 8000)
+      : Math.min(1000 * (2 ** (attempt - 1)), 8000);
+    await new Promise((resolve) => setTimeout(resolve, delay));
+  }
+
+  throw new Error(
+    lastNetworkError instanceof Error
+      ? `${operation} could not connect after ${maximumAttempts} attempts.`
+      : `${operation} could not be completed.`,
+  );
+}
+
 type ModerationResult = {
   medical_related: 'yes' | 'no' | 'uncertain';
   confidence: number;
@@ -105,8 +147,10 @@ async function uploadToGemini(
 
 async function waitUntilActive(fileName: string, apiKey: string) {
   for (let attempt = 0; attempt < 24; attempt += 1) {
-    const response = await fetch(
+    const response = await fetchWithTransientRetry(
       `https://generativelanguage.googleapis.com/v1beta/${fileName}?key=${apiKey}`,
+      { method: 'GET' },
+      'Video-analysis processing check',
     );
 
     if (!response.ok) {
@@ -162,7 +206,7 @@ Return ONLY valid JSON with this exact structure:
 
 Be conservative: choose uncertain rather than guessing. The platform automatically publishes only clearly medical videos with confidence >= 0.80 and no serious safety concern.`;
 
-  const response = await fetch(
+  const response = await fetchWithTransientRetry(
     `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${apiKey}`,
     {
       method: 'POST',
@@ -180,10 +224,11 @@ Be conservative: choose uncertain rather than guessing. The platform automatical
         },
       }),
     },
+    'Video content analysis',
   );
 
   if (!response.ok) {
-    throw new Error(`Video content analysis failed (${response.status}).`);
+    throw new Error(`Video content analysis failed (${response.status}) after transient retry attempts.`);
   }
 
   const payload = await response.json();

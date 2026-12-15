@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { ScreenId } from '../../data/models';
-import { Button, Card, Eyebrow } from '../../components/ui/Primitives';
+import { Card, Eyebrow } from '../../components/ui/Primitives';
+import LecturerTeachingMaterials from './LecturerTeachingMaterials';
 import { requireSupabase } from '../../services/supabase/client';
 import { listAllocatedStudents, listMyTeachingUnits, type AllocatedStudent, type MyTeachingUnit } from '../../services/supabase/institutionAcademic';
 
@@ -15,7 +16,6 @@ type Authorization = {
 export default function LecturerAccountScreens({
   screen,
   displayName,
-  notify,
 }: {
   screen: ScreenId;
   displayName: string;
@@ -68,6 +68,8 @@ export default function LecturerAccountScreens({
     return () => { active = false; };
   }, [screen, selectedOffering]);
 
+  if (screen === 'resources' || screen === 'upload') return <LecturerTeachingMaterials />;
+
   const title = screen === 'overview'
     ? 'Teaching dashboard'
     : screen === 'subjects'
@@ -76,9 +78,7 @@ export default function LecturerAccountScreens({
         ? 'My profile'
         : screen === 'students-activity'
           ? 'Student activity'
-          : screen === 'resources'
-            ? 'Learning resources'
-            : 'Teaching materials';
+          : 'Teaching materials';
 
   return (
     <>
@@ -136,20 +136,6 @@ export default function LecturerAccountScreens({
         </Card>
       )}
 
-      {screen === 'resources' && (
-        <Card>
-          <h2>Learning resource management</h2>
-          <p className="muted">Resource creation and student access are not connected.</p>
-          <Button onClick={() => notify('Resource management is not connected.')}>View status</Button>
-        </Card>
-      )}
-
-      {screen === 'upload' && (
-        <Card>
-          <h2>Teaching materials</h2>
-          <p className="muted">Uploads are not connected. No files are sent to storage.</p>
-        </Card>
-      )}
     </>
   );
 }

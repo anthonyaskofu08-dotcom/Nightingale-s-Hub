@@ -441,6 +441,10 @@ export default function ShortsWorkspace({ role }: Props) {
     try {
       const result = await retryNightingaleShortModeration(item.id);
 
+      if (!result.success) {
+        throw new Error(result.message || 'Automated screening could not be completed.');
+      }
+
       setMessage(
         result.message || `Screening completed. Current status: ${formatStatus(result.status ?? 'unknown')}.`,
       );

@@ -9,6 +9,7 @@ import {
 } from '../../services/supabase/studentLibrary';
 import { recordResourceOpened } from '../../services/supabase/learningActivity';
 import type { ScreenId } from '../../data/models';
+import { getInstitutionTeachingMaterialUrl, listInstitutionTeachingMaterials, type InstitutionTeachingMaterial } from '../../services/supabase/institutionTeachingMaterials';
 
 function cataloguePathLabel(path: Record<string, unknown>): string {
   return Object.entries(path)
@@ -19,6 +20,8 @@ function cataloguePathLabel(path: Record<string, unknown>): string {
 
 export default function StudentLibraryWorkspace({ screen }: { screen: Extract<ScreenId, 'catalogue' | 'saved'> }) {
   const [resources, setResources] = useState<ApprovedLearningResource[]>([]);
+  const [institutionMaterials, setInstitutionMaterials] = useState<InstitutionTeachingMaterial[]>([]);
+  const [openingInstitutionMaterialId, setOpeningInstitutionMaterialId] = useState('');
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [selected, setSelected] = useState<ApprovedLearningResource | null>(null);
   const [search, setSearch] = useState('');
@@ -34,11 +37,12 @@ export default function StudentLibraryWorkspace({ screen }: { screen: Extract<Sc
     let active = true;
     setLoading(true);
     setError('');
-    void Promise.all([listApprovedLearningResources(), listSavedLearningResourceIds()])
-      .then(([items, saved]) => {
+    void Promise.all([listApprovedLearningResources(), listSavedLearningResourceIds(), listInstitutionTeachingMaterials()])
+      .then(([items, saved, institutionItems]) => {
         if (!active) return;
         setResources(items);
         setSavedIds(saved);
+        setInstitutionMaterials(institutionItems);
       })
       .catch((cause: unknown) => {
         if (active) setError(cause instanceof Error ? cause.message : 'Learning resources could not be loaded.');
@@ -87,6 +91,23 @@ export default function StudentLibraryWorkspace({ screen }: { screen: Extract<Sc
     catch (cause) { setError(cause instanceof Error ? cause.message : 'The resource was opened, but the activity record could not be saved.'); }
   }
 
+  async function openInstitutionMaterial(material: InstitutionTeachingMaterial) {
+    setOpeningInstitutionMaterialId(material.id);
+    setError('');
+    try {
+      const url = await getInstitutionTeachingMaterialUrl(material);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.target = '_blank';
+      anchor.rel = 'noopener noreferrer';
+      anchor.click();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The institution teaching material could not be opened.');
+    } finally {
+      setOpeningInstitutionMaterialId('');
+    }
+  }
+
   if (selected) {
     return <div className="module-workspace">
       <Button variant="secondary" onClick={() => setSelected(null)}>Back to resources</Button>
@@ -105,6 +126,28 @@ export default function StudentLibraryWorkspace({ screen }: { screen: Extract<Sc
     <Eyebrow>{screen === 'saved' ? 'YOUR LEARNING LIBRARY' : 'APPROVED LEARNING MATERIALS'}</Eyebrow>
     <h1>{screen === 'saved' ? 'Saved Resources' : 'Library'}</h1>
     <p className="muted">Browse published resources by subject, programme level, resource type or learning concept. Your saved items are private to your account.</p>
+    {screen === 'catalogue' && institutionMaterials.length > 0 && (
+      <section className="workspace-stack">
+        <div className="workspace-section-head">
+          <Eyebrow>YOUR INSTITUTION</Eyebrow>
+          <h2>Teaching materials</h2>
+          <p className="muted">Resources published by your lecturers for your institution.</p>
+        </div>
+        <div className="grid two">
+          {institutionMaterials.filter((item) => !search.trim() || [item.title,item.description,item.category,item.programme ?? '',item.unit ?? '',item.topic ?? ''].join(' ').toLowerCase().includes(search.trim().toLowerCase())).map((material) => (
+            <Card key={material.id}>
+              <Eyebrow>{material.category}</Eyebrow>
+              <h2>{material.title}</h2>
+              {material.description && <p className="muted">{material.description}</p>}
+              <p className="muted">{[material.programme,material.unit,material.topic,material.file_name].filter(Boolean).join(' · ')}</p>
+              <Button variant="primary" disabled={openingInstitutionMaterialId === material.id} onClick={() => void openInstitutionMaterial(material)}>
+                {openingInstitutionMaterialId === material.id ? 'Opening…' : 'Open teaching material'}
+              </Button>
+            </Card>
+          ))}
+        </div>
+      </section>
+    )}
     <label className="field-label" htmlFor="learning-library-search">Search learning resources</label>
     <input id="learning-library-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search title, subject, level or topic" />
     <div className="grid two" aria-label="Catalogue filters">

@@ -41,6 +41,7 @@ export const navigation: Record<
       ['subjects', 'My Teaching Units'],
       ['timetable', 'My Classes and Meetings'],
       ['catalogue', 'Library'],
+      ['resources', 'Teaching Materials'],
       ['assignment-support', 'Assignments'],
       ['shorts', 'Shorts'],
       ['profile', 'My Profile'],
