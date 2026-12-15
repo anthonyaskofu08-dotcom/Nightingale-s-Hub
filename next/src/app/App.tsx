@@ -51,6 +51,8 @@ export default function App() {
     const resolveAccess = async () => {
       let lecturerCompletionFailed = false;
       let lecturerSetupUnavailable = false;
+      let staffCompletionFailed = false;
+      let staffSetupUnavailable = false;
       if (session.user.user_metadata?.registration_path === 'independent_lecturer') {
         const { error: completionError } = await requireSupabase().rpc('complete_independent_lecturer_registration');
         if (completionError) {
@@ -60,7 +62,11 @@ export default function App() {
         }
       } else if (session.user.user_metadata?.registration_path === 'independent_staff') {
         const { error: completionError } = await requireSupabase().rpc('complete_independent_staff_registration');
-        if (completionError) console.error('[Nightingale] Independent school staff account completion failed:', completionError);
+        if (completionError) {
+          staffCompletionFailed = true;
+          staffSetupUnavailable = completionError.code === 'PGRST202' || completionError.code === '42883' || completionError.code === '42P01';
+          console.error('[Nightingale] Independent school staff account completion failed:', completionError);
+        }
       } else if (session.user.user_metadata?.registration_path === 'independent_student') {
         const { error: completionError } = await requireSupabase().functions.invoke('complete-independent-registration', { body: {} });
         if (completionError) console.error('[Nightingale] Independent student account completion failed:', completionError);
@@ -105,7 +111,11 @@ export default function App() {
       else if (roles.includes('independent_staff')) {
         setAccessError('Your school staff account is verified. An institution administrator must assign you a school responsibility before you can enter the staff workspace.');
       }
-      else if (lecturerSetupUnavailable) {
+      else if (staffSetupUnavailable) {
+        setAccessError('Independent school staff account setup is not yet available in the connected database. The staff registration migration must be applied before this account can enter the school staff workspace.');
+      } else if (staffCompletionFailed) {
+        setAccessError('Your school staff account could not be activated. Confirm your email address and try again. If the problem continues, contact support.');
+      } else if (lecturerSetupUnavailable) {
         setAccessError('Independent lecturer account setup is not yet available in the connected database. The database migration must be applied before this account can enter the Lecturer Portal.');
       } else if (lecturerCompletionFailed) {
         setAccessError('Your independent lecturer account could not be activated. Confirm your email address and try again. If the problem continues, contact support.');
