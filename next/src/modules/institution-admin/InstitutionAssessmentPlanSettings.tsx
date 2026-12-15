@@ -66,7 +66,7 @@ export default function InstitutionAssessmentPlanSettings({ institutionId }: { i
       if(Math.abs(total-100)>0.001)throw new Error('Assessment weightings must total exactly 100%.');
       const payload=components.map((row,index)=>({...row,is_required:true,weighting_percentage:Number(row.weighting_percentage),maximum_marks:Number(row.maximum_marks),sort_order:index}));
       if(payload.some(row=>!row.component_name.trim()||!Number.isFinite(row.weighting_percentage)||row.weighting_percentage<=0||!Number.isFinite(row.maximum_marks)||row.maximum_marks<=0))throw new Error('Complete every component with a name, positive weighting and maximum marks.');
-      const {data,error:callError}=await requireSupabase().rpc('save_unit_assessment_plan',{p_institution_id:institutionId,p_unit_offering_id:offeringId,p_components:payload});
+      const {error:callError}=await requireSupabase().rpc('save_unit_assessment_plan',{p_institution_id:institutionId,p_unit_offering_id:offeringId,p_components:payload});
       if(callError)throw callError;
       setVersion(current=>(current??0)+1);setMessage('Assessment weighting plan saved. New marksheets can now be assigned to these components.');
     }catch(cause){setError(cause instanceof Error?cause.message:'Assessment plan could not be saved.');}
@@ -75,7 +75,7 @@ export default function InstitutionAssessmentPlanSettings({ institutionId }: { i
   const totalDisplay=Number(total.toFixed(2));
   return <section className="institution-assessment-plan-settings">
     <Eyebrow>INSTITUTION ACADEMIC SETTINGS</Eyebrow>
-    <div className="section-heading"><div><h2>Unit assessment weighting</h2><p className="muted">Set how CATs, practicals and the main examination combine into the final unit mark. Each unit offering can follow its own plan.</p></div></div>
+    <div className="section-heading"><div><h2>Unit assessment weighting</h2><p className="muted">Set how CATs and the main examination combine into the final unit mark. Each unit offering can follow its own plan.</p></div></div>
     {error&&<p className="identity-error" role="alert">{error}</p>}{message&&<p role="status">{message}</p>}
     <Card>
       <label className="field-label">Unit and class<select value={offeringId} onChange={event=>void loadPlan(event.target.value)}><option value="">Choose unit offering</option>{offerings.map(item=>{const unit=one(item.academic_units),programme=one(item.programmes),term=one(item.institution_academic_terms);return <option key={item.id} value={item.id}>{unit?.code} · {unit?.name} — {programme?.name}, Year {item.year_of_study}, {term?.semester} · {item.class_name||'General class'}</option>;})}</select></label>
