@@ -379,7 +379,7 @@ begin
     )
     select p_institution_id,p_user_id,
       'STF-' || lpad(staff_sequence::text,4,'0'),
-      'STF' || lpad(staff_sequence::text,4,'0'),
+      'stf' || lpad(staff_sequence::text,4,'0'),
       coalesce(nullif(trim(pr.display_name),''),nullif(trim(u.raw_user_meta_data->>'display_name'),''),u.email),
       clean_title,'active',actor_id
     from auth.users u left join public.profiles pr on pr.id=u.id
@@ -1904,7 +1904,7 @@ create table if not exists public.independent_lecturer_classes (
   description text not null default '' check(length(description)<=4000),
   starts_at timestamptz not null,
   ends_at timestamptz not null,
-  meeting_url text not null check(meeting_url ~ '^https://meet\\.google\\.com/'),
+  meeting_url text not null check(meeting_url ~ '^https://meet[.]google\\.com/'),
   invite_emails text[] not null default '{}',
   status text not null default 'scheduled' check(status in ('scheduled','cancelled')),
   created_at timestamptz not null default now(),
