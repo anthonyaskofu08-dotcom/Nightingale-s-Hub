@@ -36,6 +36,10 @@ describe('institution staff access profiles', () => {
     expect(allowed.has('invitations')).toBe(false);
   });
 
+  it('limits timetable coordinators to school scheduling', () => {
+    expect([...getStaffAccessAllowedScreens(['timetable_coordinator'])]).toEqual(['overview', 'timetable']);
+  });
+
   it('keeps finance delegation in the finance workspace only', () => {
     const allowed = getStaffAccessAllowedScreens(['finance_officer']);
     expect([...allowed]).toEqual(['overview', 'finance']);
