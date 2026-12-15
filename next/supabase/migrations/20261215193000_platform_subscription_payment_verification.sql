@@ -2,6 +2,14 @@
 
 begin;
 
+alter table public.platform_subscription_plans
+  add column if not exists duration_days integer
+  check (duration_days is null or duration_days between 1 and 730);
+
+alter table public.student_platform_subscriptions
+  add column if not exists duration_days integer
+  check (duration_days is null or duration_days between 1 and 730);
+
 create or replace function private.review_platform_subscription_payment(
   p_payment_id uuid,
   p_actor_id uuid,
@@ -70,10 +78,10 @@ begin
     when 'monthly' then v_ends_at := v_starts_at + interval '1 month';
     when 'annual' then v_ends_at := v_starts_at + interval '1 year';
     when 'term' then
-      v_ends_at := v_subscription.ends_at;
-      if v_ends_at is null or v_ends_at <= v_starts_at then
-        raise exception 'term subscription end date has passed';
+      if v_subscription.duration_days is null or v_subscription.duration_days not between 1 and 730 then
+        raise exception 'term subscription duration is not configured';
       end if;
+      v_ends_at := v_starts_at + make_interval(days => v_subscription.duration_days);
     when 'one_time' then v_ends_at := null;
     else raise exception 'unsupported subscription billing period';
   end case;
