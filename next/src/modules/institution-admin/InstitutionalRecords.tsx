@@ -5,8 +5,9 @@ import { allocateTutorId, applyInstitutionImport, createInstitutionalInvitation,
 import { parseInstitutionRegister, type ImportedInstitutionRecord } from '../../services/identity/institutionalRecords';
 import InstitutionStaffAccess from './InstitutionStaffAccess';
 
+const DEFAULT_ACCOUNT_TYPES: ('student' | 'tutor')[] = ['student','tutor'];
 type Props = { mode: 'records' | 'invitations' | 'students' | 'lecturers'; notify: (message: string) => void; canDelegate?: boolean; canBulkImport?: boolean; allowedAccountTypes?: ('student' | 'tutor')[] };
-export default function InstitutionalRecords({ mode, notify, canDelegate = true, canBulkImport = true, allowedAccountTypes = ['student','tutor'] }: Props) {
+export default function InstitutionalRecords({ mode, notify, canDelegate = true, canBulkImport = true, allowedAccountTypes = DEFAULT_ACCOUNT_TYPES }: Props) {
   const directoryKind = mode === 'students' ? 'student' : mode === 'lecturers' ? 'tutor' : null;
   const [kind, setKind] = useState<'student' | 'tutor'>(directoryKind ?? allowedAccountTypes[0] ?? 'student');
   const [rows, setRows] = useState<ImportedInstitutionRecord[]>([]);
