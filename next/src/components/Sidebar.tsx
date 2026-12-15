@@ -1,6 +1,6 @@
 
 import type { Portal, ScreenId } from '../data/models';
-import { getStaffAccessAllowedScreens } from '../data/institutionStaffAccess';
+import { getStaffAccessAllowedScreens, staffAccessProfileLabels } from '../data/institutionStaffAccess';
 
 type Props = {
   portal: Portal;
@@ -147,15 +147,17 @@ export function Sidebar({
         .toUpperCase()
     : fallback.initials;
 
-  const role = authenticated
-    ? {
-        student: 'Student',
-        lecturer: 'Lecturer or tutor',
-        admin: 'Institution administrator',
-        finance: 'Institution finance officer',
-        global_admin: 'Global administrator',
-      }[portal]
-    : fallback.role;
+  const role = authenticated && portal === 'admin' && staffAccessProfiles.length > 0
+    ? staffAccessProfiles.map((profile) => staffAccessProfileLabels[profile as keyof typeof staffAccessProfileLabels]).filter(Boolean).join(' · ')
+    : authenticated
+      ? {
+          student: 'Student',
+          lecturer: 'Lecturer or tutor',
+          admin: 'Institution administrator',
+          finance: 'Institution finance officer',
+          global_admin: 'Global administrator',
+        }[portal]
+      : fallback.role;
 
   return (
     <>
