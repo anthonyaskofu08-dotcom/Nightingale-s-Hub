@@ -205,6 +205,10 @@ begin
     raise exception 'Unsupported staff access action';
   end if;
 
+  if p_programme_id is not null then
+    raise exception 'Programme-specific delegation is not enabled yet';
+  end if;
+
   if p_access_profile not in ('registrar','head_of_department','examinations_officer') then
     raise exception 'Choose a supported institutional responsibility';
   end if;
