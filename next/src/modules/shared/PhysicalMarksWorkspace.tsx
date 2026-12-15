@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useState, type ChangeEvent } from 'react';
+import { useCallback, useEffect, useState, type ChangeEvent } from 'react';
 import readXlsxFile from 'read-excel-file/browser';
-import { Button, Card, EmptyState } from '../../components/ui/Primitives';
+import { Button, Card } from '../../components/ui/Primitives';
 import { requireSupabase } from '../../services/supabase/client';
 import { listAllocatedStudents, listMyTeachingUnits, type AllocatedStudent, type MyTeachingUnit } from '../../services/supabase/institutionAcademic';
 
@@ -102,7 +102,6 @@ export default function PhysicalMarksWorkspace(){
     }catch(cause){setError(cause instanceof Error?cause.message:'Marks could not be saved.');}
     finally{setBusy(false);}
   };
-  const exportRows=useMemo(()=>rows.map((row)=>[row.admission_number,row.display_name,row.marks,row.result_status,row.feedback]),[rows]);
   return <section className="physical-marks-workspace">
     <Card>
       <div className="section-heading"><div><h2>Physical examination marks</h2><p className="muted">Create a CAT or examination mark sheet for an allocated class. Enter marks manually or import Excel/CSV.</p></div></div>
