@@ -37,7 +37,8 @@ export const navigation: Record<
     label: 'TEACHING WORKSPACE',
     items: [
       ['overview', 'Overview'],
-      ['subjects', 'My Classes'],
+      ['subjects', 'My Teaching Units'],
+      ['timetable', 'My Classes and Meetings'],
       ['catalogue', 'Library'],
       ['assignment-support', 'Assignments'],
       ['shorts', 'Shorts'],
@@ -49,13 +50,18 @@ export const navigation: Record<
     label: 'INSTITUTION ADMINISTRATION',
     items: [
       ['overview', 'Overview'],
-      ['profile', 'Institution Profile'],
       ['programmes', 'Programmes'],
+      ['academics', 'Academic Setup'],
+      ['students', 'Student Directory'],
+      ['lecturers', 'Staff and Responsibilities'],
+      ['assessment-prep', 'Examinations'],
       ['assignment-support', 'Assignments'],
-      ['students', 'Students'],
-      ['lecturers', 'Staff and Delegated Access'],
+      ['timetable', 'Timetable and Classroom'],
+      ['hostels', 'Hostel Management'],
+      ['finance', 'Finance'],
       ['records', 'Official Records'],
       ['invitations', 'Invitations and Account Setup'],
+      ['profile', 'Institution Profile'],
     ],
   },
 
@@ -244,7 +250,9 @@ function sectionFor(portal: Portal, id: ScreenId) {
   if (portal === 'admin') {
     return ['students', 'lecturers', 'records', 'invitations'].includes(id)
       ? 'PEOPLE AND ACCESS'
-      : ['announcements', 'notifications'].includes(id)
+      : ['timetable', 'hostels', 'finance', 'profile'].includes(id)
+        ? 'SCHOOL OPERATIONS'
+        : ['announcements', 'notifications'].includes(id)
         ? 'STUDENT AND STAFF COMMUNICATION'
         : ['profile', 'finance'].includes(id)
         ? 'INSTITUTION OPERATIONS'
