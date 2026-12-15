@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Button, Card } from '../../components/ui/Primitives';
 import {
   getAvailableInstitutionStaffProfiles,
