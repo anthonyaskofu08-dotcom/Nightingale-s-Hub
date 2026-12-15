@@ -13,7 +13,7 @@ export default function InstitutionAdministration({ screen, notify, staffAccessP
   const [programmes, setProgrammes] = useState<{ catalogue: { id: string; name: string }[]; offerings: { id: string; programme_id: string; status: string; programmes: { name: string }[] }[] }>({ catalogue: [], offerings: [] });
   const [levels, setLevels] = useState<{ id: string; name: string; sort_order: number; active: boolean }[]>([]);
   const [summary, setSummary] = useState<{ students: number | null; tutors: number | null; programmes: number | null }>({ students: 0, tutors: 0, programmes: 0 });
-  const canSeeStudentCount = staffAccessProfiles.length === 0 || staffAccessProfiles.includes('registrar');
+  const canSeeStudentCount = staffAccessProfiles.length === 0 || staffAccessProfiles.includes('registrar') || staffAccessProfiles.includes('student_affairs_officer');
   const canSeeStaffCount = staffAccessProfiles.length === 0 || staffAccessProfiles.includes('head_of_department');
   const canSeeProgrammeCount = staffAccessProfiles.length === 0 || staffAccessProfiles.includes('head_of_department');
 
