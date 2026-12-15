@@ -238,9 +238,20 @@ begin
     if exists (
       select 1 from public.role_assignments r
       where r.user_id = p_user_id and r.status = 'active'
-        and (r.role in ('global_admin','independent_student') or (r.institution_id=p_institution_id and r.role in ('institution_admin','institution_finance','institutional_student')))
+        and (
+          r.role in ('global_admin','independent_student')
+          or r.role in ('institution_admin','institution_finance')
+          or (r.institution_id=p_institution_id and r.role='institutional_student')
+        )
     ) then
       raise exception 'Student, finance and platform administrator accounts cannot be assigned a delegated school staff role';
+    end if;
+
+    if exists (
+      select 1 from public.institution_staff_access a
+      where a.user_id=p_user_id and a.status='active' and a.institution_id<>p_institution_id
+    ) then
+      raise exception 'This staff account already has delegated responsibilities at another institution. Revoke those first before assigning a new institution.';
     end if;
 
     if not (
