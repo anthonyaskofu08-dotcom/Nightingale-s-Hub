@@ -921,36 +921,36 @@ begin
     execute 'drop policy if exists assessments_delegated_read on public.assessments';
     execute 'create policy assessments_delegated_read on public.assessments for select to authenticated using (public.is_global_admin() or private.has_institution_permission(institution_id,''assessments.read''))';
     execute 'drop policy if exists assessments_delegated_insert on public.assessments';
-    execute 'create policy assessments_delegated_insert on public.assessments for insert to authenticated with check (created_by = (select auth.uid()) and private.has_institution_permission(institution_id,''assessments.manage''))';
+    execute 'create policy assessments_delegated_insert on public.assessments for insert to authenticated with check (created_by = (select auth.uid()) and (public.is_global_admin() or private.has_institution_permission(institution_id,''assessments.manage'')))';
     execute 'drop policy if exists assessments_delegated_update on public.assessments';
-    execute 'create policy assessments_delegated_update on public.assessments for update to authenticated using (private.has_institution_permission(institution_id,''assessments.manage'')) with check (private.has_institution_permission(institution_id,''assessments.manage''))';
+    execute 'create policy assessments_delegated_update on public.assessments for update to authenticated using (public.is_global_admin() or private.has_institution_permission(institution_id,''assessments.manage'')) with check (public.is_global_admin() or private.has_institution_permission(institution_id,''assessments.manage''))';
     execute 'drop policy if exists assessments_delegated_delete on public.assessments';
-    execute 'create policy assessments_delegated_delete on public.assessments for delete to authenticated using (private.has_institution_permission(institution_id,''assessments.manage''))';
+    execute 'create policy assessments_delegated_delete on public.assessments for delete to authenticated using (public.is_global_admin() or private.has_institution_permission(institution_id,''assessments.manage''))';
   end if;
 
   if to_regclass('public.assessment_questions') is not null then
     execute 'drop policy if exists assessment_questions_delegated_read on public.assessment_questions';
     execute 'create policy assessment_questions_delegated_read on public.assessment_questions for select to authenticated using (public.is_global_admin() or private.has_institution_permission(institution_id,''assessments.read''))';
     execute 'drop policy if exists assessment_questions_delegated_insert on public.assessment_questions';
-    execute 'create policy assessment_questions_delegated_insert on public.assessment_questions for insert to authenticated with check (author_id = (select auth.uid()) and private.has_institution_permission(institution_id,''assessments.manage''))';
+    execute 'create policy assessment_questions_delegated_insert on public.assessment_questions for insert to authenticated with check (author_id = (select auth.uid()) and (public.is_global_admin() or private.has_institution_permission(institution_id,''assessments.manage'')))';
     execute 'drop policy if exists assessment_questions_delegated_update on public.assessment_questions';
-    execute 'create policy assessment_questions_delegated_update on public.assessment_questions for update to authenticated using (private.has_institution_permission(institution_id,''assessments.manage'')) with check (private.has_institution_permission(institution_id,''assessments.manage''))';
+    execute 'create policy assessment_questions_delegated_update on public.assessment_questions for update to authenticated using (public.is_global_admin() or private.has_institution_permission(institution_id,''assessments.manage'')) with check (public.is_global_admin() or private.has_institution_permission(institution_id,''assessments.manage''))';
     execute 'drop policy if exists assessment_questions_delegated_delete on public.assessment_questions';
     execute 'create policy assessment_questions_delegated_delete on public.assessment_questions for delete to authenticated using (private.has_institution_permission(institution_id,''assessments.manage''))';
   end if;
 
   if to_regclass('public.assessment_items') is not null then
     execute 'drop policy if exists assessment_items_delegated_read on public.assessment_items';
-    execute 'create policy assessment_items_delegated_read on public.assessment_items for select to authenticated using (exists (select 1 from public.assessments a where a.id=assessment_id and private.has_institution_permission(a.institution_id,''assessments.read'')))';
+    execute 'create policy assessment_items_delegated_read on public.assessment_items for select to authenticated using (exists (select 1 from public.assessments a where a.id=assessment_id and (public.is_global_admin() or private.has_institution_permission(a.institution_id,''assessments.read''))))';
     execute 'drop policy if exists assessment_items_delegated_insert on public.assessment_items';
-    execute 'create policy assessment_items_delegated_insert on public.assessment_items for insert to authenticated with check (exists (select 1 from public.assessments a where a.id=assessment_id and a.status=''draft'' and private.has_institution_permission(a.institution_id,''assessments.manage'')))';
+    execute 'create policy assessment_items_delegated_insert on public.assessment_items for insert to authenticated with check (exists (select 1 from public.assessments a where a.id=assessment_id and a.status=''draft'' and (public.is_global_admin() or private.has_institution_permission(a.institution_id,''assessments.manage''))))';
     execute 'drop policy if exists assessment_items_delegated_delete on public.assessment_items';
-    execute 'create policy assessment_items_delegated_delete on public.assessment_items for delete to authenticated using (exists (select 1 from public.assessments a where a.id=assessment_id and a.status=''draft'' and private.has_institution_permission(a.institution_id,''assessments.manage'')))';
+    execute 'create policy assessment_items_delegated_delete on public.assessment_items for delete to authenticated using (exists (select 1 from public.assessments a where a.id=assessment_id and a.status=''draft'' and (public.is_global_admin() or private.has_institution_permission(a.institution_id,''assessments.manage''))))';
   end if;
 
   if to_regclass('public.assessment_attempts') is not null then
     execute 'drop policy if exists assessment_attempts_delegated_read on public.assessment_attempts';
-    execute 'create policy assessment_attempts_delegated_read on public.assessment_attempts for select to authenticated using (exists (select 1 from public.assessments a where a.id=assessment_id and private.has_institution_permission(a.institution_id,''assessments.read'')))';
+    execute 'create policy assessment_attempts_delegated_read on public.assessment_attempts for select to authenticated using (exists (select 1 from public.assessments a where a.id=assessment_id and (public.is_global_admin() or private.has_institution_permission(a.institution_id,''assessments.read''))))';
   end if;
   if to_regclass('public.assessment_attempt_items') is not null then
     execute 'drop policy if exists assessment_attempt_items_delegated_read on public.assessment_attempt_items';
