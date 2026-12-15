@@ -8,6 +8,7 @@ type Plan = {
   name: string;
   description: string;
   billing_period: 'monthly' | 'term' | 'annual' | 'one_time';
+  duration_days: number | null;
   amount: number;
   currency: string;
 };
@@ -65,7 +66,6 @@ export default function StudentSubscriptionWorkspace() {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [termEndDate, setTermEndDate] = useState('');
   const [paymentFor, setPaymentFor] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('mpesa');
   const [paymentReference, setPaymentReference] = useState('');
@@ -85,7 +85,7 @@ export default function StudentSubscriptionWorkspace() {
       const client = requireSupabase();
       const [planRows, subscriptionRows, paymentRows] = await Promise.all([
         client.from('platform_subscription_plans')
-          .select('id,code,name,description,billing_period,amount,currency')
+          .select('id,code,name,description,billing_period,duration_days,amount,currency')
           .eq('active', true)
           .order('amount'),
         client.from('student_platform_subscriptions')
@@ -118,14 +118,10 @@ export default function StudentSubscriptionWorkspace() {
       const data = await invoke({
         action: 'subscribe',
         plan_id: plan.id,
-        ends_at: plan.billing_period === 'term' && termEndDate
-          ? new Date(termEndDate + 'T23:59:59').toISOString()
-          : null,
       });
       setNotice(data?.subscription?.status === 'active'
         ? 'Your free subscription is active.'
         : 'Subscription created. Submit your payment reference for verification.');
-      setTermEndDate('');
       await reload();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The subscription could not be created.');
@@ -198,18 +194,13 @@ export default function StudentSubscriptionWorkspace() {
                     <article className="list-row" key={plan.id}>
                       <div>
                         <strong>{plan.name}</strong>
-                        <small>{plan.billing_period.replaceAll('_', ' ')} · {money(Number(plan.amount), plan.currency)}</small>
+                        <small>{plan.billing_period.replaceAll('_', ' ')}{plan.duration_days ? ' · ' + plan.duration_days + ' days' : ''} · {money(Number(plan.amount), plan.currency)}</small>
                         {plan.description && <p className="muted">{plan.description}</p>}
-                        {plan.billing_period === 'term' && (
-                          <label className="field-label">
-                            Term end date
-                            <input type="date" min={new Date().toISOString().slice(0, 10)} value={termEndDate} onChange={(event) => setTermEndDate(event.target.value)} />
-                          </label>
-                        )}
+                        {plan.billing_period === 'term' && <small>{plan.duration_days ?? 'Unconfigured'} day term</small>}
                       </div>
                       <Button
                         variant="primary"
-                        disabled={busy === plan.id || alreadyHeld || (plan.billing_period === 'term' && !termEndDate)}
+                        disabled={busy === plan.id || alreadyHeld || (plan.billing_period === 'term' && !plan.duration_days)}
                         onClick={() => void subscribe(plan)}
                       >
                         {busy === plan.id ? 'Processing…' : alreadyHeld ? 'Already subscribed' : 'Subscribe'}
