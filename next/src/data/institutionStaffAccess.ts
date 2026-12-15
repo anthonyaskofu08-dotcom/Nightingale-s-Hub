@@ -15,8 +15,8 @@ export const staffAccessProfileLabels: Record<StaffAccessProfile, string> = {
 
 export const staffAccessProfileScreens: Record<StaffAccessProfile, ScreenId[]> = {
   registrar: ['overview', 'students', 'records', 'invitations'],
-  head_of_department: ['overview', 'programmes', 'lecturers', 'records', 'invitations', 'assignment-support'],
-  examinations_officer: ['overview', 'assessment-prep'],
+  head_of_department: ['overview', 'programmes', 'academics', 'lecturers', 'assessment-prep', 'assignment-support', 'timetable', 'records', 'invitations'],
+  examinations_officer: ['overview', 'assessment-prep', 'records', 'timetable'],
   finance_officer: ['finance'],
   student_affairs_officer: ['overview', 'students', 'announcements', 'notifications'],
   matron: ['overview', 'hostels'],
