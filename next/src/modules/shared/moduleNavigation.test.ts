@@ -36,6 +36,7 @@ describe('portal navigation', () => {
       'shorts',
       'profile',
     ]);
+    expect(navigation.lecturer.items.some(([screen]) => screen === 'resources')).toBe(true);
   });
 
   it('keeps institution administration focused on school operations and people access', () => {
