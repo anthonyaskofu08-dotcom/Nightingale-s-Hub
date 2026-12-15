@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { isSupabaseConfigured, requireSupabase } from '../../services/supabase/client';
-import { loginIndependent, loginInstitutional, redeemInstitutionalInvitation, registerIndependentStudent, registerIndependentLecturer, registerIndependentStaff, requestPasswordRecovery, updateRecoveredPassword, signOut } from '../../services/identity/auth';
+import { loginIndependent, loginInstitutional, loginSchoolStaff, redeemInstitutionalInvitation, registerIndependentStudent, registerIndependentLecturer, registerIndependentStaff, requestPasswordRecovery, updateRecoveredPassword, signOut } from '../../services/identity/auth';
 import { linkIndependentAccount, registerInstitutionApplicant } from '../../services/identity/auth';
 import { Button } from '../../components/ui/Primitives';
 
@@ -94,7 +94,10 @@ export default function AuthScreens({ onSession, onDemo, recoveryValid }: Props)
     body = <IndependentStaffRegistration busy={busy} error={error} message={message} back={() => go('/register')} submit={submit} />;
   }
   else if (route === '/login/institution') {
-    body = <InstitutionLogin institutions={institutions} busy={busy} error={error} message={message} back={() => go('/')} submit={submit}/>;
+    body = <InstitutionLogin institutions={institutions} busy={busy} error={error} message={message} back={() => go('/')} go={go} submit={submit}/>;
+  }
+  else if (route === '/login/staff') {
+    body = <SchoolStaffLogin busy={busy} error={error} message={message} back={() => go('/login/institution')} submit={submit}/>;
   }
   else if (route === '/login') {
     body = <Login busy={busy} error={error} message={message} back={() => go('/')} go={go} submit={submit}/>;
@@ -360,7 +363,56 @@ function RegistrationForm(p: {
 
 function Login(p: { busy: boolean; error: string; message: string; back: () => void; go: (to: string) => void; submit: (event: FormEvent, action: () => Promise<unknown>) => void }) { return <><button className="text-button" onClick={p.back}>Back</button><p className="identity-kicker">ACCOUNT ACCESS</p><h1>Log in</h1><form onSubmit={(e) => p.submit(e, async () => { const f = new FormData(e.currentTarget); return loginIndependent(String(f.get('email')), String(f.get('password'))); })}><Field name="email" label="Email address" type="email" autoComplete="username" required/><Field name="password" label="Password" type="password" autoComplete="current-password" required/><div className="identity-link-row"><a href="/forgot-password" onClick={(e) => { e.preventDefault(); p.go('/forgot-password'); }}>Forgot password?</a><a href="/login/institution" onClick={(e) => { e.preventDefault(); p.go('/login/institution'); }}>Institutional login</a></div><Feedback error={p.error} message={p.message}/><Button variant="primary" type="submit" disabled={p.busy}>{p.busy ? 'Signing in...' : 'Log in'}</Button></form></>; }
 
-function InstitutionLogin(p: { institutions: Choice[]; busy: boolean; error: string; message: string; back: () => void; submit: (event: FormEvent, action: () => Promise<unknown>) => void }) { return <><button className="text-button" onClick={p.back}>Back</button><p className="identity-kicker">INSTITUTIONAL ACCESS</p><h1>Log in with your ID</h1><p className="muted">Choose your institution and use your Admission Number or Tutor ID.</p><form onSubmit={(e) => p.submit(e, async () => { const f = new FormData(e.currentTarget); return loginInstitutional({ institutionId: String(f.get('institution')), identifier: String(f.get('identifier')), accountType: String(f.get('type')) as 'student' | 'tutor', password: String(f.get('password')) }); })}><Select name="institution" label="Institution" options={p.institutions} empty="No published institutions are available"/><Select name="type" label="Account type" options={[{ id: 'student', name: 'Student · Admission Number' }, { id: 'tutor', name: 'Lecturer or tutor · Tutor ID' }]} empty=""/><Field name="identifier" label="Admission Number or Tutor ID" autoComplete="username" required/><Field name="password" label="Password" type="password" autoComplete="current-password" required/><Feedback error={p.error} message={p.message}/><Button variant="primary" type="submit" disabled={p.busy || !p.institutions.length}>{p.busy ? 'Signing in...' : 'Log in'}</Button></form><p className="identity-small">Need account recovery? Contact your institution administrator. They cannot see or set your password.</p></>; }
+function InstitutionLogin(p: { institutions: Choice[]; busy: boolean; error: string; message: string; back: () => void; go: (to: string) => void; submit: (event: FormEvent, action: () => Promise<unknown>) => void }) {
+  return <>
+    <button className="text-button" onClick={p.back}>Back</button>
+    <p className="identity-kicker">INSTITUTIONAL ACCESS</p>
+    <h1>Log in with your ID</h1>
+    <p className="muted">Students use their Admission Number. Institution-employed lecturers and tutors use their Tutor ID.</p>
+    <form onSubmit={(e) => p.submit(e, async () => {
+      const f = new FormData(e.currentTarget);
+      return loginInstitutional({
+        institutionId: String(f.get('institution')),
+        identifier: String(f.get('identifier')),
+        accountType: String(f.get('type')) as 'student' | 'tutor',
+        password: String(f.get('password')),
+      });
+    })}>
+      <Select name="institution" label="Institution" options={p.institutions} empty="No published institutions are available"/>
+      <Select name="type" label="Account type" options={[{ id: 'student', name: 'Student · Admission Number' }, { id: 'tutor', name: 'Lecturer or tutor · Tutor ID' }]} empty=""/>
+      <Field name="identifier" label="Admission Number or Tutor ID" autoComplete="username" required/>
+      <Field name="password" label="Password" type="password" autoComplete="current-password" required/>
+      <Feedback error={p.error} message={p.message}/>
+      <Button variant="primary" type="submit" disabled={p.busy || !p.institutions.length}>{p.busy ? 'Signing in...' : 'Log in'}</Button>
+    </form>
+    <p className="identity-small">School staff? <a href="/login/staff" onClick={(e) => { e.preventDefault(); p.go('/login/staff'); }}>Sign in with your school code and staff number</a>.</p>
+    <p className="identity-small">Need account recovery? Contact your institution administrator. They cannot see or set your password.</p>
+  </>;
+}
+
+function SchoolStaffLogin(p: { busy: boolean; error: string; message: string; back: () => void; submit: (event: FormEvent, action: () => Promise<unknown>) => void }) {
+  return <>
+    <button className="text-button" onClick={p.back}>Back</button>
+    <p className="identity-kicker">SCHOOL STAFF ACCESS</p>
+    <h1>Log in to your school</h1>
+    <p className="muted">Use the school code and individual staff number issued by your institution, together with your own password.</p>
+    <form onSubmit={(e) => p.submit(e, async () => {
+      const f = new FormData(e.currentTarget);
+      return loginSchoolStaff({
+        schoolCode: String(f.get('schoolCode')),
+        staffNumber: String(f.get('staffNumber')),
+        password: String(f.get('password')),
+      });
+    })}>
+      <Field name="schoolCode" label="School code" autoComplete="organization" required/>
+      <Field name="staffNumber" label="Your staff number" autoComplete="username" required/>
+      <Field name="password" label="Your password" type="password" autoComplete="current-password" required/>
+      <Feedback error={p.error} message={p.message}/>
+      <Button variant="primary" type="submit" disabled={p.busy}>{p.busy ? 'Signing in...' : 'Log in to school workspace'}</Button>
+    </form>
+    <p className="identity-small">Your school administrator can confirm your staff number and current responsibilities. Your password remains private.</p>
+  </>;
+}
 
 function Invitation(p: { token: string; setToken: (value: string) => void; busy: boolean; error: string; message: string; submit: (event: FormEvent, action: () => Promise<unknown>) => void }) { return <><p className="identity-kicker">INSTITUTION INVITATION</p><h1>Set up your account</h1><p className="muted">Your official name, institution, programme and account type come from the verified institution record. Use the identifier assigned to you.</p><div className="callout">Already have an independent Nightingale&apos;s Hub account? Log in first, then reopen this invitation while signed in to link your institutional record to your existing account and keep your learning history.</div><form onSubmit={(e) => p.submit(e, async () => { const f = new FormData(e.currentTarget); return redeemInstitutionalInvitation({ token: String(f.get('token')), identifier: String(f.get('identifier')), password: String(f.get('password')) }); })}><Field name="token" label="Invitation token" value={p.token} onChange={(e) => p.setToken(e.target.value)} required/><Field name="identifier" label="Admission Number or Tutor ID" required/><Field name="password" label="Create your password" type="password" minLength={10} autoComplete="new-password" required/><Feedback error={p.error} message={p.message}/><Button variant="primary" type="submit" disabled={p.busy}>{p.busy ? 'Verifying invitation...' : 'Verify and create account'}</Button></form></>; }
 
