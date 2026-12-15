@@ -1,4 +1,4 @@
-import { preflight, publicError, requireAdmin, respond, serviceClient } from '../_shared/core.ts';
+import { preflight, publicError, requireInstitutionPermission, respond, serviceClient } from '../_shared/core.ts';
 
 Deno.serve(async (request) => {
   const option = preflight(request); if (option) return option;
@@ -6,7 +6,8 @@ Deno.serve(async (request) => {
     const body = await request.json(); const admin = serviceClient();
     const found = await admin.from('institutional_records').select('*').eq('id', String(body.recordId ?? '')).maybeSingle();
     if (!found.data) return respond({ error: 'The record could not be found.' }, 404);
-    const { actorId, institutionId } = await requireAdmin(request, found.data.institution_id);
+    const permission = found.data.account_type === 'student' ? 'students.manage' : 'staff.manage';
+    const { actorId, institutionId } = await requireInstitutionPermission(request, found.data.institution_id, permission);
     const input = body.changes;
     if (!input || typeof input !== 'object' || Array.isArray(input)) return respond({ error: 'Enter valid record corrections.' }, 400);
     const next = { ...found.data.current_data } as Record<string, unknown>;
