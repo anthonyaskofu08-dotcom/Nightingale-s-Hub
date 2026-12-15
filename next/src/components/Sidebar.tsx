@@ -128,14 +128,15 @@ export function Sidebar({
 }: Props) {
   const menu = navigation[portal];
   const staffScreens = getStaffAccessAllowedScreens(staffAccessProfiles);
-  const candidateItems = portal === 'admin' && staffAccessProfiles.includes('independent_lecturer')
+  const candidateItems = portal === 'admin' && (staffAccessProfiles.includes('independent_lecturer') || staffAccessProfiles.includes('institution_lecturer'))
     ? [...menu.items, ...navigation.lecturer.items]
     : menu.items;
-  const visibleItems = portal === 'admin' && staffAccessProfiles.length > 0
+  const restrictedProfiles = staffAccessProfiles.filter((profile) => profile !== 'independent_lecturer' && profile !== 'institution_lecturer');
+  const visibleItems = portal === 'admin' && restrictedProfiles.length > 0
     ? candidateItems.filter(([id], index, items) =>
         staffScreens.has(id) && items.findIndex(([candidate]) => candidate === id) === index
       )
-    : menu.items;
+    : candidateItems;
   const fallback = accountDefaults[portal];
 
   const name = authenticated
