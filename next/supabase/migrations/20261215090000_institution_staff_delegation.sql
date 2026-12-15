@@ -410,7 +410,10 @@ begin
         coalesce(nullif(trim(pr.display_name),''),nullif(trim(u.raw_user_meta_data->>'display_name'),''),u.email),
         clean_title,'active',actor_id
       from auth.users u left join public.profiles pr on pr.id=u.id
-      where u.id=p_user_id;
+      where u.id=p_user_id
+      on conflict(institution_id,user_id) do update
+        set full_name=excluded.full_name,job_title=excluded.job_title,status='active',updated_at=now()
+      returning staff_number into existing_staff_number;
     else
       update public.institution_staff_directory d
       set full_name=coalesce(nullif(trim(pr.display_name),''),nullif(trim(u.raw_user_meta_data->>'display_name'),''),u.email),
@@ -2203,7 +2206,13 @@ begin
       p_institution_id,p_user_id,allocated_number,
       'stf'||lpad(staff_sequence::text,4,'0'),
       staff_name,clean_department,coalesce(nullif(clean_job_title,''),'School staff member'),'active',actor_id
-    );
+    )
+    on conflict(institution_id,user_id) do update
+      set full_name=excluded.full_name,
+          department=case when clean_department='' then institution_staff_directory.department else excluded.department end,
+          job_title=case when clean_job_title='' then institution_staff_directory.job_title else excluded.job_title end,
+          status='active',updated_at=now()
+    returning staff_number into allocated_number;
   else
     update public.institution_staff_directory
     set full_name=staff_name,
