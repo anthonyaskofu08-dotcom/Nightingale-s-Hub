@@ -1476,9 +1476,14 @@ begin
           select 1 from unnest(p_permissions) p
           where p not in ('view','record','edit_draft','approve','post','reverse','reconcile','export','manage_access')
         ) then raise exception 'Invalid finance permission'; end if;
-        insert into public.role_assignments(user_id,role,institution_id,status,granted_by)
-        values(p_user_id,'institution_finance',p_institution_id,'active',auth.uid())
-        on conflict do update set status='active',granted_by=auth.uid();
+        update public.role_assignments
+           set status='active',granted_by=auth.uid()
+         where user_id=p_user_id and role='institution_finance' and institution_id=p_institution_id;
+        if not found then
+          insert into public.role_assignments(user_id,role,institution_id,status,granted_by)
+          values(p_user_id,'institution_finance',p_institution_id,'active',auth.uid())
+          on conflict do nothing;
+        end if;
         foreach permission_name in array p_permissions loop
           insert into public.institution_finance_permissions(institution_id,user_id,permission,granted_by,revoked_at)
           values(p_institution_id,p_user_id,permission_name,auth.uid(),null)
