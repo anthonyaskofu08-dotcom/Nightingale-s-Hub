@@ -1133,3 +1133,98 @@ begin
   end if;
 end;
 $delegated_assessment_functions$;
+
+
+do $delegated_records_functions$
+begin
+  if to_regprocedure('public.transition_student_unit_enrolment(uuid,text)') is not null then
+    execute $function$
+      create or replace function public.transition_student_unit_enrolment(p_enrolment_id uuid,p_status text)
+      returns void language plpgsql security definer set search_path=pg_catalog,public,private as $body$
+      declare e public.student_unit_enrolments%rowtype;
+      begin
+        if auth.uid() is null then raise exception 'Sign in required'; end if;
+        if p_status not in ('completed','withdrawn') then raise exception 'Invalid academic progression status'; end if;
+        select * into e from public.student_unit_enrolments where id=p_enrolment_id for update;
+        if not found or not (public.is_global_admin() or private.has_institution_permission(e.institution_id,'students.manage')) then
+          raise exception 'Academic progression access denied';
+        end if;
+        if e.status <> 'enrolled' then raise exception 'Only active unit enrolments can be closed'; end if;
+        update public.student_unit_enrolments set status=p_status,updated_at=now() where id=e.id;
+      end;
+      $body$;
+    $function$;
+  end if;
+
+  if to_regprocedure('public.record_historical_academic_result(uuid,uuid,uuid,text,text,text,text,numeric,numeric,text,numeric,text,uuid)') is not null then
+    execute $function$
+      create or replace function public.record_historical_academic_result(
+        p_institution_id uuid,p_student_id uuid,p_unit_offering_id uuid,
+        p_unit_code text,p_unit_name text,p_academic_year text,p_semester text,
+        p_score numeric,p_maximum_score numeric,p_grade text,p_credits numeric,
+        p_source_reference text,p_supersedes_id uuid default null
+      )
+      returns uuid language plpgsql security definer set search_path=pg_catalog,public,private as $body$
+      declare new_id uuid; prior public.historical_academic_results%rowtype;
+      begin
+        if auth.uid() is null or not (
+          public.is_global_admin()
+          or private.has_institution_permission(p_institution_id,'students.manage')
+          or private.has_institution_permission(p_institution_id,'academics.manage')
+        ) then
+          raise exception 'Historical academic record access denied';
+        end if;
+        if not exists(
+          select 1 from public.institutional_records r
+          where r.institution_id=p_institution_id and r.account_user_id=p_student_id
+            and r.account_type='student' and r.verification_status='verified'
+        ) then raise exception 'Student must have a verified institutional record'; end if;
+        if p_unit_offering_id is not null and not exists(
+          select 1 from public.institution_unit_offerings o
+          join public.academic_units u on u.id=o.academic_unit_id
+          join public.institution_academic_terms t on t.id=o.academic_term_id
+          where o.id=p_unit_offering_id and o.institution_id=p_institution_id
+            and lower(trim(u.code))=lower(trim(p_unit_code))
+            and lower(trim(u.name))=lower(trim(p_unit_name))
+            and lower(trim(t.academic_year))=lower(trim(p_academic_year))
+            and lower(trim(t.semester))=lower(trim(p_semester))
+        ) then raise exception 'Unit, year or semester does not match the selected offering'; end if;
+        if p_supersedes_id is not null then
+          select * into prior from public.historical_academic_results r
+          where r.id=p_supersedes_id and r.institution_id=p_institution_id and r.student_id=p_student_id;
+          if not found
+            or lower(trim(prior.unit_code))<>lower(trim(p_unit_code))
+            or lower(trim(prior.unit_name))<>lower(trim(p_unit_name))
+            or lower(trim(prior.academic_year))<>lower(trim(p_academic_year))
+            or lower(trim(prior.semester))<>lower(trim(p_semester)) then
+            raise exception 'Correction must refer to the same student, unit and academic period';
+          end if;
+        end if;
+        insert into public.historical_academic_results(
+          institution_id,student_id,unit_offering_id,unit_code,unit_name,academic_year,semester,
+          score,maximum_score,grade,credits,source_reference,recorded_by,supersedes_id
+        )
+        values(
+          p_institution_id,p_student_id,p_unit_offering_id,left(trim(p_unit_code),40),
+          left(trim(p_unit_name),180),left(trim(p_academic_year),24),left(trim(p_semester),40),
+          p_score,p_maximum_score,left(trim(coalesce(p_grade,'')),20),p_credits,
+          left(trim(p_source_reference),160),auth.uid(),p_supersedes_id
+        )
+        returning id into new_id;
+        insert into public.audit_events(actor_id,institution_id,action,target_type,target_id,metadata)
+        values(
+          auth.uid(),p_institution_id,'historical_result.recorded','historical_academic_result',new_id::text,
+          jsonb_build_object('student_id',p_student_id,'supersedes_id',p_supersedes_id,'source_reference',left(trim(p_source_reference),160))
+        );
+        return new_id;
+      end;
+      $body$;
+    $function$;
+  end if;
+
+  if to_regclass('public.historical_academic_results') is not null then
+    execute 'drop policy if exists historical_results_read_scoped on public.historical_academic_results';
+    execute 'create policy historical_results_read_scoped on public.historical_academic_results for select to authenticated using (student_id = (select auth.uid()) or public.is_global_admin() or private.has_institution_permission(institution_id,''students.read'') or private.has_institution_permission(institution_id,''academics.read''))';
+  end if;
+end;
+$delegated_records_functions$;
