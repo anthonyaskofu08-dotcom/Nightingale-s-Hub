@@ -143,6 +143,8 @@ export default function ShortsWorkspace({ role }: Props) {
 
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [uploadFeedback, setUploadFeedback] = useState('');
+  const [uploadFeedbackError, setUploadFeedbackError] = useState(false);
 
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState('');
@@ -345,13 +347,18 @@ export default function ShortsWorkspace({ role }: Props) {
     event.preventDefault();
 
     if (!file) {
-      setError('Choose a video file first.');
+      const feedback = 'Choose a video file first.';
+      setUploadFeedback(feedback);
+      setUploadFeedbackError(true);
+      setError(feedback);
       return;
     }
 
     setBusy(true);
     setError('');
     setMessage('');
+    setUploadFeedback('Uploading your video and starting automated screening…');
+    setUploadFeedbackError(false);
 
     try {
       const result = await uploadNightingaleShort(file, {
@@ -363,9 +370,10 @@ export default function ShortsWorkspace({ role }: Props) {
         topic,
       });
 
-      setMessage(
-        result.message || 'Your video has been uploaded and screened.',
-      );
+      const feedback = result.message || 'Your video has been uploaded and screened.';
+      setMessage(feedback);
+      setUploadFeedback(feedback);
+      setUploadFeedbackError(false);
 
       setFile(null);
       setTitle('');
@@ -382,11 +390,12 @@ export default function ShortsWorkspace({ role }: Props) {
 
       await reload();
     } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : 'Video upload or screening failed.',
-      );
+      const feedback = cause instanceof Error
+        ? cause.message
+        : 'Video upload or screening failed.';
+      setError(feedback);
+      setUploadFeedback(feedback);
+      setUploadFeedbackError(true);
 
       await reload();
     } finally {
@@ -956,6 +965,16 @@ export default function ShortsWorkspace({ role }: Props) {
           medical relevance and safety screening runs after upload. Videos that
           need review remain private.
         </p>
+
+        {uploadFeedback && (
+          <p
+            className={uploadFeedbackError ? 'identity-error' : 'muted'}
+            role={uploadFeedbackError ? 'alert' : 'status'}
+            aria-live="polite"
+          >
+            {uploadFeedback}
+          </p>
+        )}
 
         <form onSubmit={(event) => void handleUpload(event)}>
           <label className="field-label">
