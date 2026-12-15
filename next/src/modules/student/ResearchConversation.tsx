@@ -113,11 +113,14 @@ export default function ResearchConversation({ project, onProjectCreated }: { pr
   const endRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const loadedProjectId = useRef<string | null>(null);
 
   useEffect(() => {
     let active = true;
     setMessages([]);
     if (!project) { setLoading(false); return () => { active = false; }; }
+    if (loadedProjectId.current === project.id) return () => { active = false; };
+    loadedProjectId.current = project.id;
     setLoading(true); setError('');
     void requireSupabase().from('student_research_messages')
       .select('id,role,content,sources,created_at')
@@ -168,6 +171,7 @@ export default function ResearchConversation({ project, onProjectCreated }: { pr
       if (!activeProject) {
         const title = (message || attachmentNames[0] || 'Research question').replace(/\s+/g, ' ').slice(0, 180);
         activeProject = await createResearchProject({ title, prompt: message || 'Review the submitted attachment and identify the research task.' });
+        loadedProjectId.current = activeProject.id;
         onProjectCreated(activeProject);
       }
       const attachments: Attachment[] = await Promise.all(files.map(async (file) => ({ name: file.name, mimeType: file.type, dataUrl: await readFile(file) })));
