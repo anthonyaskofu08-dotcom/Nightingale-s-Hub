@@ -126,8 +126,8 @@ export async function loginSchoolStaff(input: { schoolCode: string; staffNumber:
     },
   });
   if (error) {
-    const status = (error as { context?: { status?: number } }).context?.status;
-    if (status === 404 || error.code === 'NOT_FOUND') {
+    const details = error as unknown as { context?: { status?: number }; code?: string };
+    if (details.context?.status === 404 || details.code === 'NOT_FOUND') {
       throw new Error('School staff sign-in is not enabled in the connected backend yet. The staff migration and institutional-login function must be deployed first.');
     }
     throw error;
