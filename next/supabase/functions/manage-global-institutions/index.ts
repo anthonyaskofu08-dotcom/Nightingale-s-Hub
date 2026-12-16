@@ -47,9 +47,23 @@ Deno.serve(async (request) => {
         return respond({ error: 'Complete the school and administrator details with a valid email.' }, 400);
       }
 
-      const existing = await admin.auth.admin.getUserByEmail(adminEmail);
-      if (existing.data.user) {
-        return respond({ error: 'That email already belongs to an account. Use Account Management to assign an existing account instead.' }, 409);
+      // Supabase Auth Admin exposes paginated listUsers rather than getUserByEmail.
+      // Check every page so an existing account is never silently re-invited or duplicated.
+      let existingAccount = false;
+      for (let page = 1; ; page += 1) {
+        const users = await admin.auth.admin.listUsers({ page, perPage: 1000 });
+        if (users.error) {
+          return respond({ error: 'Existing administrator accounts could not be checked. No school was created.' }, 500);
+        }
+        const pageUsers = users.data.users ?? [];
+        if (pageUsers.some((user) => user.email?.trim().toLowerCase() === adminEmail)) {
+          existingAccount = true;
+          break;
+        }
+        if (pageUsers.length < 1000) break;
+      }
+      if (existingAccount) {
+        return respond({ error: 'That email already belongs to an account. Use the existing-account access workflow instead of sending a new invitation.' }, 409);
       }
 
       const createdInstitution = await admin.from('institutions').insert({
