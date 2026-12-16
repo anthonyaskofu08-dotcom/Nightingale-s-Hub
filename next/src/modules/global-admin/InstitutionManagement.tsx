@@ -37,6 +37,15 @@ export default function InstitutionManagement({ notify }: { notify: (message: st
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createForm, setCreateForm] = useState({
+    name: '',
+    institutionType: '',
+    location: '',
+    officialContact: '',
+    adminName: '',
+    adminEmail: '',
+  });
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -107,6 +116,34 @@ export default function InstitutionManagement({ notify }: { notify: (message: st
   }, []);
 
   useEffect(() => { void reload(); }, [reload]);
+
+  const createInstitution = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setBusy('create');
+    setError('');
+    try {
+      const { data, error: invokeError } = await requireSupabase().functions.invoke('manage-global-institutions', {
+        body: { action: 'create_with_admin', ...createForm },
+      });
+      if (invokeError) throw invokeError;
+      if (data?.error) throw new Error(data.error);
+      if (!data?.success || !data?.institutionId || !data?.invitationSent) {
+        throw new Error('The server did not confirm that the school and administrator invitation were created.');
+      }
+      setCreateForm({ name: '', institutionType: '', location: '', officialContact: '', adminName: '', adminEmail: '' });
+      setCreateOpen(false);
+      if (!await reload()) {
+        notify('The school was created and its administrator invitation was sent, but the directory could not refresh.');
+        return;
+      }
+      setTab('institutions');
+      notify('School created and administrator invitation sent successfully.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'The school could not be created. Check the details and try again.');
+    } finally {
+      setBusy('');
+    }
+  };
 
   const visibleInstitutions = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -183,9 +220,59 @@ export default function InstitutionManagement({ notify }: { notify: (message: st
       <Eyebrow>GLOBAL ADMINISTRATION</Eyebrow>
       <div className="section-heading">
         <h1>Institution Management</h1>
-        <Button variant="secondary" onClick={() => void reload()} disabled={loading || Boolean(busy)}>Refresh</Button>
+        <div className="button-row">
+          <Button variant="primary" onClick={() => setCreateOpen((open) => !open)} disabled={Boolean(busy)}>
+            {createOpen ? 'Close school creation' : 'Create school'}
+          </Button>
+          <Button variant="secondary" onClick={() => void reload()} disabled={loading || Boolean(busy)}>Refresh</Button>
+        </div>
       </div>
       {error && <p className="identity-error" role="alert">{error}</p>}
+      {createOpen && (
+        <Card>
+          <h2>Create school and invite administrator</h2>
+          <p className="muted">This creates the school directly under Global Admin authority and emails its administrator an invitation to activate their account. It does not create a public registration application.</p>
+          <form onSubmit={(event) => void createInstitution(event)}>
+            <div className="form-grid">
+              <label className="field-label">Official school name
+                <input className="field-input" required maxLength={180} value={createForm.name}
+                  onChange={(event) => setCreateForm((current) => ({ ...current, name: event.target.value }))} />
+              </label>
+              <label className="field-label">Institution type
+                <input className="field-input" required maxLength={80} placeholder="e.g. Medical Training College"
+                  value={createForm.institutionType}
+                  onChange={(event) => setCreateForm((current) => ({ ...current, institutionType: event.target.value }))} />
+              </label>
+              <label className="field-label">Location
+                <input className="field-input" required maxLength={180} placeholder="Town, County"
+                  value={createForm.location}
+                  onChange={(event) => setCreateForm((current) => ({ ...current, location: event.target.value }))} />
+              </label>
+              <label className="field-label">Official school contact
+                <input className="field-input" required maxLength={254} placeholder="Official email or phone"
+                  value={createForm.officialContact}
+                  onChange={(event) => setCreateForm((current) => ({ ...current, officialContact: event.target.value }))} />
+              </label>
+              <label className="field-label">Administrator's full name
+                <input className="field-input" required maxLength={150} autoComplete="name"
+                  value={createForm.adminName}
+                  onChange={(event) => setCreateForm((current) => ({ ...current, adminName: event.target.value }))} />
+              </label>
+              <label className="field-label">Administrator's email
+                <input className="field-input" required type="email" maxLength={254} autoComplete="email"
+                  value={createForm.adminEmail}
+                  onChange={(event) => setCreateForm((current) => ({ ...current, adminEmail: event.target.value }))} />
+              </label>
+            </div>
+            <div className="button-row">
+              <Button type="submit" variant="primary" disabled={Boolean(busy)}>
+                {busy === 'create' ? 'Creating school…' : 'Create school and send invitation'}
+              </Button>
+              <Button type="button" variant="secondary" disabled={Boolean(busy)} onClick={() => setCreateOpen(false)}>Cancel</Button>
+            </div>
+          </form>
+        </Card>
+      )}
       <div className="stats">
         <div className="stat"><small>Institutions</small><strong>{counts.total}</strong></div>
         <div className="stat"><small>Published</small><strong>{counts.published}</strong></div>
