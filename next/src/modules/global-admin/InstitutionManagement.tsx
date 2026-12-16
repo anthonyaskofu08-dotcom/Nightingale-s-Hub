@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 import { Button, Card, Eyebrow } from '../../components/ui/Primitives';
 import { requireSupabase } from '../../services/supabase/client';
 
@@ -117,7 +117,7 @@ export default function InstitutionManagement({ notify }: { notify: (message: st
 
   useEffect(() => { void reload(); }, [reload]);
 
-  const createInstitution = async (event: React.FormEvent<HTMLFormElement>) => {
+  const createInstitution = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setBusy('create');
     setError('');
@@ -233,7 +233,7 @@ export default function InstitutionManagement({ notify }: { notify: (message: st
           <h2>Create school and invite administrator</h2>
           <p className="muted">This creates the school directly under Global Admin authority and emails its administrator an invitation to activate their account. It does not create a public registration application.</p>
           <form onSubmit={(event) => void createInstitution(event)}>
-            <div className="form-grid">
+            <div>
               <label className="field-label">Official school name
                 <input className="field-input" required maxLength={180} value={createForm.name}
                   onChange={(event) => setCreateForm((current) => ({ ...current, name: event.target.value }))} />
