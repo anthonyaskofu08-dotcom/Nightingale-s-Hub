@@ -136,6 +136,7 @@ export default function ShortsWorkspace({ role }: Props) {
   const [topicFilter, setTopicFilter] = useState('All topics');
   const [statusFilter, setStatusFilter] = useState('All statuses');
   const [search, setSearch] = useState('');
+  const [showSearch, setShowSearch] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -143,6 +144,8 @@ export default function ShortsWorkspace({ role }: Props) {
 
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [uploadFeedback, setUploadFeedback] = useState('');
+  const [uploadFeedbackError, setUploadFeedbackError] = useState(false);
 
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState('');
@@ -345,13 +348,18 @@ export default function ShortsWorkspace({ role }: Props) {
     event.preventDefault();
 
     if (!file) {
-      setError('Choose a video file first.');
+      const feedback = 'Choose a video file first.';
+      setUploadFeedback(feedback);
+      setUploadFeedbackError(true);
+      setError(feedback);
       return;
     }
 
     setBusy(true);
     setError('');
     setMessage('');
+    setUploadFeedback('Uploading your video and starting automated screening…');
+    setUploadFeedbackError(false);
 
     try {
       const result = await uploadNightingaleShort(file, {
@@ -363,9 +371,10 @@ export default function ShortsWorkspace({ role }: Props) {
         topic,
       });
 
-      setMessage(
-        result.message || 'Your video has been uploaded and screened.',
-      );
+      const feedback = result.message || 'Your video has been uploaded and screened.';
+      setMessage(feedback);
+      setUploadFeedback(feedback);
+      setUploadFeedbackError(false);
 
       setFile(null);
       setTitle('');
@@ -382,11 +391,12 @@ export default function ShortsWorkspace({ role }: Props) {
 
       await reload();
     } catch (cause) {
-      setError(
-        cause instanceof Error
-          ? cause.message
-          : 'Video upload or screening failed.',
-      );
+      const feedback = cause instanceof Error
+        ? cause.message
+        : 'Video upload or screening failed.';
+      setError(feedback);
+      setUploadFeedback(feedback);
+      setUploadFeedbackError(true);
 
       await reload();
     } finally {
@@ -673,9 +683,17 @@ export default function ShortsWorkspace({ role }: Props) {
             <h2>{isAdmin ? 'Platform video inventory' : 'Explore videos'}</h2>
           </div>
 
-          <span className="muted">
-            {visible.length} matching {visible.length === 1 ? 'video' : 'videos'}
-          </span>
+          <div className="button-row">
+            <span className="muted">
+              {visible.length} matching {visible.length === 1 ? 'video' : 'videos'}
+            </span>
+            <Button variant="secondary" onClick={() => setShowSearch((current) => !current)}>
+              {showSearch ? 'Hide search' : 'Search videos'}
+            </Button>
+            <Button variant="secondary" disabled={loading || busy} onClick={() => void reload()}>
+              Refresh videos
+            </Button>
+          </div>
         </div>
 
         <div className="button-row shorts-tabs">
@@ -712,100 +730,97 @@ export default function ShortsWorkspace({ role }: Props) {
           )}
         </div>
 
-        <div className="grid two">
-          <label className="field-label">
-            Subject
-            <select
-              value={category}
-              onChange={(event) => setCategory(event.target.value)}
-            >
-              <option>All subjects</option>
-              {CATEGORIES.map((value) => (
-                <option key={value}>{value}</option>
-              ))}
-            </select>
-          </label>
-
-          <label className="field-label">
-            Programme
-            <select
-              value={programmeFilter}
-              onChange={(event) => setProgrammeFilter(event.target.value)}
-            >
-              <option>All programmes</option>
-              {programmeOptions.map((value) => (
-                <option key={value}>{value}</option>
-              ))}
-            </select>
-          </label>
-
-          <label className="field-label">
-            Unit
-            <select
-              value={unitFilter}
-              onChange={(event) => setUnitFilter(event.target.value)}
-            >
-              <option>All units</option>
-              {unitOptions.map((value) => (
-                <option key={value}>{value}</option>
-              ))}
-            </select>
-          </label>
-
-          <label className="field-label">
-            Topic
-            <select
-              value={topicFilter}
-              onChange={(event) => setTopicFilter(event.target.value)}
-            >
-              <option>All topics</option>
-              {topicOptions.map((value) => (
-                <option key={value}>{value}</option>
-              ))}
-            </select>
-          </label>
-
-          {isAdmin && (
+        {showSearch && (
+          <>
+          <div className="grid two">
             <label className="field-label">
-              Moderation status
+              Subject
               <select
-                value={statusFilter}
-                onChange={(event) => setStatusFilter(event.target.value)}
+                value={category}
+                onChange={(event) => setCategory(event.target.value)}
               >
-                <option>All statuses</option>
-                {MODERATION_STATUSES.map((value) => (
-                  <option key={value} value={value}>
-                    {formatStatus(value)}
-                  </option>
+                <option>All subjects</option>
+                {CATEGORIES.map((value) => (
+                  <option key={value}>{value}</option>
                 ))}
               </select>
             </label>
-          )}
+  
+            <label className="field-label">
+              Programme
+              <select
+                value={programmeFilter}
+                onChange={(event) => setProgrammeFilter(event.target.value)}
+              >
+                <option>All programmes</option>
+                {programmeOptions.map((value) => (
+                  <option key={value}>{value}</option>
+                ))}
+              </select>
+            </label>
+  
+            <label className="field-label">
+              Unit
+              <select
+                value={unitFilter}
+                onChange={(event) => setUnitFilter(event.target.value)}
+              >
+                <option>All units</option>
+                {unitOptions.map((value) => (
+                  <option key={value}>{value}</option>
+                ))}
+              </select>
+            </label>
+  
+            <label className="field-label">
+              Topic
+              <select
+                value={topicFilter}
+                onChange={(event) => setTopicFilter(event.target.value)}
+              >
+                <option>All topics</option>
+                {topicOptions.map((value) => (
+                  <option key={value}>{value}</option>
+                ))}
+              </select>
+            </label>
+  
+            {isAdmin && (
+              <label className="field-label">
+                Moderation status
+                <select
+                  value={statusFilter}
+                  onChange={(event) => setStatusFilter(event.target.value)}
+                >
+                  <option>All statuses</option>
+                  {MODERATION_STATUSES.map((value) => (
+                    <option key={value} value={value}>
+                      {formatStatus(value)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+  
+            <label className="field-label">
+              Search
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search titles, contributors, units, topics..."
+              />
+            </label>
+          </div>
+  
+          <div className="button-row">
+            <Button variant="secondary" onClick={resetFilters}>
+              Clear filters
+            </Button>
+          </div>
+          </>
+        )}
 
-          <label className="field-label">
-            Search
-            <input
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Search titles, contributors, units, topics..."
-            />
-          </label>
-        </div>
-
-        <div className="button-row">
-          <Button variant="secondary" onClick={resetFilters}>
-            Clear filters
-          </Button>
-
-          <Button
-            variant="secondary"
-            disabled={loading || busy}
-            onClick={() => void reload()}
-          >
-            Refresh videos
-          </Button>
-        </div>
       </Card>
 
       {loading ? (
@@ -956,6 +971,16 @@ export default function ShortsWorkspace({ role }: Props) {
           medical relevance and safety screening runs after upload. Videos that
           need review remain private.
         </p>
+
+        {uploadFeedback && (
+          <p
+            className={uploadFeedbackError ? 'identity-error' : 'muted'}
+            role={uploadFeedbackError ? 'alert' : 'status'}
+            aria-live="polite"
+          >
+            {uploadFeedback}
+          </p>
+        )}
 
         <form onSubmit={(event) => void handleUpload(event)}>
           <label className="field-label">

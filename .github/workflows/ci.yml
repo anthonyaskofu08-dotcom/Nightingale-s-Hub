@@ -33,3 +33,23 @@ jobs:
         run: npm run build
       - name: Run tests
         run: npm test
+
+  edge-function-check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: next
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check changed Supabase Edge Functions
+        run: |
+          deno check supabase/functions/manage-platform-subscriptions/index.ts
+          deno check supabase/functions/create-live-classroom-token/index.ts
+          deno check supabase/functions/process-knowledge-material/index.ts
+          deno check supabase/functions/generate-student-learning-response/index.ts
+          deno check supabase/functions/student-research-chat/index.ts

@@ -17,6 +17,7 @@ import InstitutionHostelsWorkspace from '../institution-admin/InstitutionHostels
 import AnnouncementsWorkspace from './AnnouncementsWorkspace';
 import InstitutionFinanceWorkspace from './InstitutionFinanceWorkspace';
 import StudentSubscriptionWorkspace from '../student/StudentSubscriptionWorkspace';
+import PlatformSubscriptionWorkspace from '../global-admin/PlatformSubscriptionWorkspace';
 import type { Portal, ScreenId } from '../../data/models';
 import { Button, Card, EmptyState, Eyebrow } from '../../components/ui/Primitives';
 import '../../styles/module-workspace.css';
@@ -544,11 +545,15 @@ export default function ModuleWorkspace({
   if (screen === 'announcements') {
     return <AnnouncementsWorkspace role={portal}/>;
   }
+  if (screen === 'finance' && portal === 'global_admin') {
+    return <PlatformSubscriptionWorkspace />;
+  }
+
   if (screen === 'finance') {
     return <InstitutionFinanceWorkspace role={portal} />;
   }
 
-  if (screen === 'subscription' && portal === 'student') {
+  if (screen === 'subscription' && (portal === 'student' || portal === 'lecturer')) {
     return <StudentSubscriptionWorkspace />;
   }
 
@@ -589,7 +594,13 @@ export default function ModuleWorkspace({
   }
 
   if (screen === 'catalogue' || screen === 'saved') {
-    return <StudentLibraryWorkspace screen={screen} />;
+    return (
+      <StudentLibraryWorkspace
+        screen={screen}
+        requireSubscription={portal === 'lecturer'}
+        onSubscribe={() => onNavigate('subscription')}
+      />
+    );
   }
 
   if (screen === 'materials') {

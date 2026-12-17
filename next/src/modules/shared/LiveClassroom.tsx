@@ -7,14 +7,25 @@ import { Button, Card } from '../../components/ui/Primitives';
 
 type ChatMessage = { id: string; sender_id: string; body: string; created_at: string };
 
-export default function LiveClassroom({ sessionId, title, onClose }: { sessionId: string; title: string; onClose: () => void }) {
+type Props = {
+  sessionId?: string;
+  independentClassId?: string;
+  title: string;
+  onClose: () => void;
+};
+
+export default function LiveClassroom({ sessionId, independentClassId, title, onClose }: Props) {
+  const classId = independentClassId || sessionId || '';
+  const isIndependentClass = Boolean(independentClassId);
+  const messageTable = isIndependentClass ? 'independent_class_messages' : 'institution_class_messages';
+  const messageForeignKey = isIndependentClass ? 'class_id' : 'session_id';
   const videoGridRef = useRef<HTMLDivElement>(null);
   const audioRef = useRef<HTMLDivElement>(null);
   const roomRef = useRef<Room | null>(null);
   const [connected, setConnected] = useState(false);
   const [connecting, setConnecting] = useState(false);
-  const [muted, setMuted] = useState(false);
-  const [cameraOff, setCameraOff] = useState(false);
+  const [muted, setMuted] = useState(true);
+  const [cameraOff, setCameraOff] = useState(true);
   const [sharing, setSharing] = useState(false);
   const [participantCount, setParticipantCount] = useState(1);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -52,6 +63,17 @@ export default function LiveClassroom({ sessionId, title, onClose }: { sessionId
     videoGridRef.current.appendChild(tile);
   }, []);
 
+  const closeAttendance = useCallback(async () => {
+    const client = requireSupabase();
+    if (independentClassId) {
+      await client.functions.invoke('create-live-classroom-token', {
+        body: { independent_class_id: independentClassId, action: 'leave' },
+      });
+    } else if (sessionId) {
+      await client.rpc('end_classroom_attendance', { p_session_id: sessionId });
+    }
+  }, [independentClassId, sessionId]);
+
   const leave = useCallback(async () => {
     const room = roomRef.current;
     roomRef.current = null;
@@ -60,18 +82,22 @@ export default function LiveClassroom({ sessionId, title, onClose }: { sessionId
       await room.disconnect();
     }
     try {
-      await requireSupabase().rpc('end_classroom_attendance', { p_session_id: sessionId });
+      await closeAttendance();
     } catch {
       // The attendance record may already have been closed by a reconnect or timeout.
     }
     setConnected(false);
     onClose();
-  }, [onClose, sessionId]);
+  }, [closeAttendance, onClose]);
 
   useEffect(() => {
     let active = true;
     let channel: RealtimeChannel | null = null;
     async function join() {
+      if (!classId) {
+        setError('A valid class is required.');
+        return;
+      }
       setConnecting(true);
       setError('');
       try {
@@ -82,11 +108,16 @@ export default function LiveClassroom({ sessionId, title, onClose }: { sessionId
         if (!active) return;
         setUserId(auth.user.id);
 
-        const { data: attendance, error: attendanceError } = await client.rpc('start_classroom_attendance', { p_session_id: sessionId });
-        if (attendanceError) throw attendanceError;
-        if (!attendance) throw new Error('Attendance could not be recorded.');
+        if (!isIndependentClass) {
+          const { data: attendance, error: attendanceError } = await client.rpc('start_classroom_attendance', { p_session_id: classId });
+          if (attendanceError) throw attendanceError;
+          if (!attendance) throw new Error('Attendance could not be recorded.');
+        }
 
-        const { data: credentials, error: tokenError } = await client.functions.invoke('create-live-classroom-token', { body: { session_id: sessionId } });
+        const tokenBody = isIndependentClass
+          ? { independent_class_id: classId, action: 'join' }
+          : { session_id: classId };
+        const { data: credentials, error: tokenError } = await client.functions.invoke('create-live-classroom-token', { body: tokenBody });
         if (tokenError) throw tokenError;
         if (!credentials?.token || !credentials?.server_url) throw new Error(credentials?.error || 'Live classroom credentials are unavailable.');
 
@@ -96,10 +127,17 @@ export default function LiveClassroom({ sessionId, title, onClose }: { sessionId
           addTrackElement(track, participant.name || participant.identity);
         });
         room.on(RoomEvent.TrackUnsubscribed, (track: RemoteTrack) => removeTrackElement(track));
+        room.on(RoomEvent.LocalTrackPublished, (publication) => {
+          if (publication.track && publication.track.kind !== Track.Kind.Audio) addTrackElement(publication.track, 'You');
+        });
+        room.on(RoomEvent.LocalTrackUnpublished, (publication) => {
+          if (publication.track && publication.track.kind !== Track.Kind.Audio) removeTrackElement(publication.track);
+        });
         room.on(RoomEvent.ParticipantConnected, () => setParticipantCount(room.remoteParticipants.size + 1));
         room.on(RoomEvent.ParticipantDisconnected, () => setParticipantCount(room.remoteParticipants.size + 1));
         room.on(RoomEvent.Disconnected, () => {
           if (active) setConnected(false);
+          void closeAttendance();
         });
 
         await room.connect(credentials.server_url, credentials.token);
@@ -107,8 +145,8 @@ export default function LiveClassroom({ sessionId, title, onClose }: { sessionId
           await room.disconnect();
           return;
         }
-        await room.localParticipant.setCameraEnabled(true);
-        await room.localParticipant.setMicrophoneEnabled(true);
+        await room.localParticipant.setCameraEnabled(false);
+        await room.localParticipant.setMicrophoneEnabled(false);
         for (const publication of room.localParticipant.videoTrackPublications.values()) {
           if (publication.track) addTrackElement(publication.track, 'You');
         }
@@ -116,17 +154,22 @@ export default function LiveClassroom({ sessionId, title, onClose }: { sessionId
         setConnected(true);
 
         const { data: priorMessages, error: historyError } = await client
-          .from('institution_class_messages')
+          .from(messageTable)
           .select('id,sender_id,body,created_at')
-          .eq('session_id', sessionId)
+          .eq(messageForeignKey, classId)
           .is('deleted_at', null)
           .order('created_at', { ascending: true })
           .limit(100);
         if (historyError) throw historyError;
         if (active) setMessages((priorMessages ?? []) as ChatMessage[]);
 
-        channel = client.channel(`classroom-chat-${sessionId}`)
-          .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'institution_class_messages', filter: `session_id=eq.${sessionId}` }, (payload) => {
+        channel = client.channel('classroom-chat-' + classId)
+          .on('postgres_changes', {
+            event: 'INSERT',
+            schema: 'public',
+            table: messageTable,
+            filter: messageForeignKey + '=eq.' + classId,
+          }, (payload) => {
             const incoming = payload.new as ChatMessage;
             if (active) setMessages((current) => current.some((row) => row.id === incoming.id) ? current : [...current, incoming]);
           })
@@ -138,7 +181,7 @@ export default function LiveClassroom({ sessionId, title, onClose }: { sessionId
           roomRef.current = null;
         }
         try {
-          await requireSupabase().rpc('end_classroom_attendance', { p_session_id: sessionId });
+          await closeAttendance();
         } catch {
           // Ignore attendance cleanup errors when joining did not complete.
         }
@@ -156,9 +199,9 @@ export default function LiveClassroom({ sessionId, title, onClose }: { sessionId
         room.removeAllListeners();
         void room.disconnect();
       }
-      void requireSupabase().rpc('end_classroom_attendance', { p_session_id: sessionId });
+      void closeAttendance();
     };
-  }, [addTrackElement, removeTrackElement, sessionId]);
+  }, [addTrackElement, classId, closeAttendance, isIndependentClass, messageForeignKey, messageTable, removeTrackElement]);
 
   async function toggleMicrophone() {
     const room = roomRef.current;
@@ -190,17 +233,33 @@ export default function LiveClassroom({ sessionId, title, onClose }: { sessionId
   async function sendMessage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const body = message.trim();
-    if (!body || !userId || sending) return;
+    if (!body || !userId || !classId || sending) return;
     setSending(true);
     setError('');
     try {
-      const { error: sendError } = await requireSupabase().from('institution_class_messages').insert({
-        session_id: sessionId,
-        institution_id: (await requireSupabase().from('institution_class_sessions').select('institution_id').eq('id', sessionId).single()).data?.institution_id,
-        sender_id: userId,
-        body,
-      });
-      if (sendError) throw sendError;
+      const client = requireSupabase();
+      if (isIndependentClass) {
+        const { error: sendError } = await client.from('independent_class_messages').insert({
+          class_id: classId,
+          sender_id: userId,
+          body,
+        });
+        if (sendError) throw sendError;
+      } else {
+        const { data: session, error: sessionError } = await client
+          .from('institution_class_sessions')
+          .select('institution_id')
+          .eq('id', classId)
+          .single();
+        if (sessionError || !session?.institution_id) throw sessionError || new Error('Class institution could not be checked.');
+        const { error: sendError } = await client.from('institution_class_messages').insert({
+          session_id: classId,
+          institution_id: session.institution_id,
+          sender_id: userId,
+          body,
+        });
+        if (sendError) throw sendError;
+      }
       setMessage('');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Your message could not be sent.'); }
     finally { setSending(false); }
@@ -208,7 +267,7 @@ export default function LiveClassroom({ sessionId, title, onClose }: { sessionId
 
   return <div className="live-classroom-overlay" role="dialog" aria-modal="true" aria-label={title}>
     <div className="live-classroom-shell">
-      <header className="live-classroom-header"><div><strong>{title}</strong><small>{connected ? `${participantCount} participant(s) connected` : connecting ? 'Connecting…' : 'Disconnected'}</small></div><Button onClick={() => void leave()} variant="secondary">Leave class</Button></header>
+      <header className="live-classroom-header"><div><strong>{title}</strong><small>{connected ? participantCount + ' participant(s) connected' : connecting ? 'Connecting…' : 'Disconnected'}</small></div><Button onClick={() => void leave()} variant="secondary">Leave class</Button></header>
       {error && <p role="alert" className="identity-error">{error}</p>}
       <div className="live-classroom-layout">
         <section className="live-classroom-stage">

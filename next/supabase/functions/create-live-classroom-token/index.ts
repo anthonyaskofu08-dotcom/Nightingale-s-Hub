@@ -40,6 +40,159 @@ Deno.serve(async (request) => {
     if (authError || !auth.user) return respond({ error: "Authentication required." }, 401);
 
     const body = await readJson(request, 8_000);
+    const independentClassId = typeof body.independent_class_id === "string" ? body.independent_class_id : "";
+    if (independentClassId) {
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(independentClassId)) {
+        return respond({ error: "A valid independent class is required." }, 400);
+      }
+      const action = body.action === "leave" ? "leave" : body.action === "join" || body.action == null ? "join" : "";
+      if (!action) return respond({ error: "Unsupported independent classroom action." }, 400);
+
+      const admin = serviceClient();
+      const { data: independentClass, error: classError } = await admin
+        .from("independent_lecturer_classes")
+        .select("id,owner_id,title,starts_at,ends_at,status,invite_emails")
+        .eq("id", independentClassId)
+        .maybeSingle();
+      if (classError) return respond({ error: "Independent class could not be checked." }, 503);
+      if (!independentClass) return respond({ error: "This independent class was not found." }, 404);
+
+      const userId = auth.user.id;
+      const userEmail = String(auth.user.email ?? "").trim().toLowerCase();
+      const isOwner = independentClass.owner_id === userId;
+      const invited = Boolean(userEmail) && (independentClass.invite_emails ?? [])
+        .some((email: string) => String(email).trim().toLowerCase() === userEmail);
+      if (!isOwner && !invited) return respond({ error: "You are not invited to this independent class." }, 403);
+
+      if (action === "leave") {
+        const { data: attendance, error: attendanceError } = await admin
+          .from("independent_class_attendance")
+          .select("id,joined_at")
+          .eq("class_id", independentClass.id)
+          .eq("user_id", userId)
+          .is("left_at", null)
+          .maybeSingle();
+        if (attendanceError) return respond({ error: "Class attendance could not be closed." }, 503);
+        if (attendance) {
+          const leftAt = new Date();
+          const duration = Math.max(0, Math.floor((leftAt.getTime() - new Date(attendance.joined_at).getTime()) / 1000));
+          const { error: closeError } = await admin
+            .from("independent_class_attendance")
+            .update({ left_at: leftAt.toISOString(), duration_seconds: duration })
+            .eq("id", attendance.id)
+            .is("left_at", null);
+          if (closeError) return respond({ error: "Class attendance could not be closed." }, 503);
+        }
+        return respond({ success: true });
+      }
+
+      const { data: activeRoles, error: rolesError } = await admin
+        .from("role_assignments")
+        .select("role,institution_id")
+        .eq("user_id", userId)
+        .eq("status", "active");
+      if (rolesError) return respond({ error: "Your classroom permissions could not be checked." }, 503);
+      const isAuthorisedOwner = isOwner && (activeRoles ?? []).some((row) =>
+        row.role === "independent_lecturer" && row.institution_id === null
+      );
+      const isAuthorisedLearner = !isOwner && (activeRoles ?? []).some((row) =>
+        row.role === "independent_student" || row.role === "institutional_student"
+      );
+      if (!isAuthorisedOwner && !isAuthorisedLearner) {
+        return respond({ error: "An active lecturer or student account is required to join this class." }, 403);
+      }
+
+      if (independentClass.status !== "scheduled") {
+        return respond({ error: "This independent class is not available to join." }, 404);
+      }
+      const now = Date.now();
+      const start = new Date(independentClass.starts_at).getTime();
+      const end = new Date(independentClass.ends_at).getTime();
+      if (!Number.isFinite(start) || !Number.isFinite(end) || now < start - 30 * 60_000 || now > end + 3 * 60 * 60_000) {
+        return respond({ error: "The live classroom is available from 30 minutes before the scheduled start until three hours after its scheduled end." }, 403);
+      }
+
+      const apiKey = Deno.env.get("LIVEKIT_API_KEY");
+      const apiSecret = Deno.env.get("LIVEKIT_API_SECRET");
+      const serverUrl = Deno.env.get("LIVEKIT_URL");
+      if (!apiKey || !apiSecret || !serverUrl) {
+        return respond({ error: "The live classroom provider has not been configured yet." }, 503);
+      }
+      if (!/^wss:\/\//i.test(serverUrl)) return respond({ error: "Live classroom server URL must use secure WebSocket (wss)." }, 503);
+
+      const { data: existingAttendance, error: existingAttendanceError } = await admin
+        .from("independent_class_attendance")
+        .select("id,joined_at")
+        .eq("class_id", independentClass.id)
+        .eq("user_id", userId)
+        .is("left_at", null)
+        .maybeSingle();
+      if (existingAttendanceError) return respond({ error: "Class attendance could not be checked." }, 503);
+      let hasOpenAttendance = Boolean(existingAttendance);
+      if (existingAttendance && Date.now() - new Date(existingAttendance.joined_at).getTime() > 6 * 60 * 60 * 1000) {
+        const leftAt = new Date();
+        const duration = Math.max(0, Math.floor((leftAt.getTime() - new Date(existingAttendance.joined_at).getTime()) / 1000));
+        const { error: staleCloseError } = await admin
+          .from("independent_class_attendance")
+          .update({ left_at: leftAt.toISOString(), duration_seconds: duration })
+          .eq("id", existingAttendance.id)
+          .is("left_at", null);
+        if (staleCloseError) return respond({ error: "Previous classroom attendance could not be reconciled." }, 503);
+        hasOpenAttendance = false;
+      }
+      if (!hasOpenAttendance) {
+        const { error: insertAttendanceError } = await admin
+          .from("independent_class_attendance")
+          .insert({
+            class_id: independentClass.id,
+            user_id: userId,
+            participant_role: isAuthorisedOwner ? "lecturer" : "student",
+          });
+        if (insertAttendanceError && insertAttendanceError.code !== "23505") {
+          return respond({ error: "Class attendance could not be started." }, 503);
+        }
+      }
+
+      const { data: profile } = await admin
+        .from("profiles")
+        .select("display_name")
+        .eq("id", userId)
+        .maybeSingle();
+      const displayName = String(profile?.display_name || auth.user.user_metadata?.display_name || auth.user.email || "Nightingale participant").slice(0, 100);
+      const room = "nightingale-independent-" + independentClass.id;
+      const participantRole = isAuthorisedOwner ? "lecturer" : "student";
+      const issuedAt = Math.floor(Date.now() / 1000);
+      const token = await signToken({
+        iss: apiKey,
+        sub: userId,
+        name: displayName,
+        nbf: issuedAt - 5,
+        exp: issuedAt + 4 * 60 * 60,
+        video: {
+          roomJoin: true,
+          room,
+          canPublish: true,
+          canSubscribe: true,
+          canPublishData: true,
+          roomAdmin: participantRole === "lecturer",
+        },
+      }, apiSecret);
+
+      return respond({
+        token,
+        server_url: serverUrl,
+        room,
+        role: participantRole,
+        participant_name: displayName,
+        independent_class: {
+          id: independentClass.id,
+          title: independentClass.title,
+          starts_at: independentClass.starts_at,
+          ends_at: independentClass.ends_at,
+        },
+      });
+    }
+
     const sessionId = typeof body.session_id === "string" ? body.session_id : "";
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(sessionId)) {
       return respond({ error: "A valid class session is required." }, 400);

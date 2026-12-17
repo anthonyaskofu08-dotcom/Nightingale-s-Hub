@@ -26,6 +26,21 @@ const ACCEPTED = new Set([
   'text/plain',
 ]);
 
+function attachmentMimeType(file: File): string {
+  if (ACCEPTED.has(file.type)) return file.type;
+  if (file.type && file.type !== 'application/octet-stream') return file.type;
+  const extension = file.name.split('.').pop()?.toLowerCase();
+  const byExtension: Record<string, string> = {
+    jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp',
+    pdf: 'application/pdf', doc: 'application/msword',
+    docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    ppt: 'application/vnd.ms-powerpoint',
+    pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    txt: 'text/plain',
+  };
+  return byExtension[extension ?? ''] ?? file.type;
+}
+
 function safeSource(value: unknown): Source | null {
   if (!value || typeof value !== 'object') return null;
   const source = value as Record<string, unknown>;
@@ -145,7 +160,7 @@ export default function ResearchConversation({ project, onProjectCreated }: { pr
     const incoming = Array.from(selected);
     const next = [...files];
     for (const file of incoming) {
-      if (!ACCEPTED.has(file.type)) { setError(`${file.name}: choose an image, PDF, Word document, PowerPoint or text file.`); continue; }
+      if (!ACCEPTED.has(attachmentMimeType(file))) { setError(`${file.name}: choose an image, PDF, Word document, PowerPoint or text file.`); continue; }
       if (file.size > MAX_FILE_BYTES) { setError(`${file.name}: each file must be 4 MB or smaller.`); continue; }
       if (next.length >= 4) { setError('You can attach up to four files per submission.'); break; }
       if (next.some((item) => item.name === file.name && item.size === file.size)) continue;
@@ -174,7 +189,7 @@ export default function ResearchConversation({ project, onProjectCreated }: { pr
         loadedProjectId.current = activeProject.id;
         onProjectCreated(activeProject);
       }
-      const attachments: Attachment[] = await Promise.all(files.map(async (file) => ({ name: file.name, mimeType: file.type, dataUrl: await readFile(file) })));
+      const attachments: Attachment[] = await Promise.all(files.map(async (file) => ({ name: file.name, mimeType: attachmentMimeType(file), dataUrl: await readFile(file) })));
       const { data, error: invokeError } = await requireSupabase().functions.invoke('student-research-chat', {
         body: { project_id: activeProject.id, message: displayText, attachments },
       });
@@ -220,6 +235,7 @@ export default function ResearchConversation({ project, onProjectCreated }: { pr
         <textarea ref={textareaRef} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} rows={3} maxLength={5000} placeholder="Write your assignment question or instructions…" aria-label="Assignment question or instructions" disabled={loading || sending} />
         <div className="research-chat-composer-footer">
           <input ref={fileInputRef} type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf,.doc,.docx,.ppt,.pptx,.txt" onChange={(event) => addFiles(event.target.files)} disabled={loading || sending} aria-label="Attach photos, images or documents" />
+          <small className="muted">Remove patient names, ID numbers and contact details before attaching clinical material.</small>
           <button className="button primary" type="submit" disabled={loading || sending || (!draft.trim() && files.length === 0)}>{sending ? 'Researching…' : 'Submit'}</button>
         </div>
       </form>

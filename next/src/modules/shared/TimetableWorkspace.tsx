@@ -8,26 +8,15 @@ import ClassAttendancePanel from './ClassAttendancePanel';
 
 type Offering = { id: string; institution_id: string; unit_offering_id: string; academic_units: { code: string; name: string }; institution_academic_terms: { academic_year: string; semester: string } };
 type Session = { id: string; institution_id: string; unit_offering_id: string; title: string; starts_at: string; ends_at: string; location: string; meeting_url: string; notes: string; status: 'scheduled'|'cancelled'; institution_unit_offerings: { academic_units: { code: string; name: string }; institution_academic_terms: { academic_year: string; semester: string } } };
-type IndependentClass = { id: string; owner_id: string; title: string; description: string; starts_at: string; ends_at: string; meeting_url: string; invite_emails: string[]; status: 'scheduled'|'cancelled' };
+type IndependentClass = { id: string; owner_id: string; title: string; description: string; starts_at: string; ends_at: string; invite_emails: string[]; status: 'scheduled'|'cancelled' };
 
 const missingSchema = (error: { code?: string } | null | undefined) =>
   Boolean(error && ['PGRST202','PGRST205','42P01','42883'].includes(error.code ?? ''));
 
-function calendarDate(value: string) {
-  return new Date(value).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
-}
-
-function openCalendarInvitation(item: IndependentClass) {
-  const params = new URLSearchParams({
-    action: 'TEMPLATE',
-    text: item.title,
-    dates: `${calendarDate(item.starts_at)}/${calendarDate(item.ends_at)}`,
-    details: [item.description, `Google Meet: ${item.meeting_url}`].filter(Boolean).join('\n\n'),
-    location: item.meeting_url,
-    ctz: 'Africa/Nairobi',
-  });
-  if (item.invite_emails.length) params.set('add', item.invite_emails.join(','));
-  window.open(`https://calendar.google.com/calendar/render?${params.toString()}`, '_blank', 'noopener,noreferrer');
+function canJoinIndependentClass(item: IndependentClass) {
+  const now = Date.now();
+  return now >= new Date(item.starts_at).getTime() - 30 * 60_000 &&
+    now <= new Date(item.ends_at).getTime() + 3 * 60 * 60_000;
 }
 
 export default function TimetableWorkspace({ role, institutionId }: { role: Portal; institutionId?: string }) {
@@ -35,10 +24,13 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
   const [sessions, setSessions] = useState<Session[]>([]);
   const [independentClasses, setIndependentClasses] = useState<IndependentClass[]>([]);
   const [isIndependentLecturer, setIsIndependentLecturer] = useState(false);
+  const [currentUserId, setCurrentUserId] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [activeSession, setActiveSession] = useState<Session | null>(null);
+  const [activeIndependentClass, setActiveIndependentClass] = useState<IndependentClass | null>(null);
   const [attendanceSession, setAttendanceSession] = useState<Session | null>(null);
+  const [attendanceIndependentClass, setAttendanceIndependentClass] = useState<IndependentClass | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [schemaNotice, setSchemaNotice] = useState('');
@@ -77,26 +69,27 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
       }
       setOfferings(unitRows);
 
-      if (role === 'lecturer' || role === 'admin') {
+      if (role === 'lecturer' || role === 'admin' || role === 'student') {
         const { data: auth, error: authError } = await client.auth.getUser();
         if (authError) throw authError;
         if (auth.user) {
-          const { data: independentRole, error: roleError } = await client.from('role_assignments')
-            .select('id').eq('user_id',auth.user.id).eq('role','independent_lecturer')
-            .eq('status','active').is('institution_id',null).maybeSingle();
-          if (roleError) throw roleError;
-          const independent = Boolean(independentRole);
-          setIsIndependentLecturer(independent);
-          if (independent) {
-            const { data: classes, error: classesError } = await client.from('independent_lecturer_classes')
-              .select('id,owner_id,title,description,starts_at,ends_at,meeting_url,invite_emails,status')
-              .order('starts_at',{ascending:true});
-            if (classesError && !missingSchema(classesError)) throw classesError;
-            setIndependentClasses((classes ?? []) as IndependentClass[]);
-            if (classesError) setSchemaNotice('Independent class scheduling is ready in the application but is waiting for its database migration.');
-          } else {
-            setIndependentClasses([]);
+          setCurrentUserId(auth.user.id);
+          let independent = false;
+          if (role === 'lecturer' || role === 'admin') {
+            const { data: independentRole, error: roleError } = await client.from('role_assignments')
+              .select('id').eq('user_id',auth.user.id).eq('role','independent_lecturer')
+              .eq('status','active').is('institution_id',null).maybeSingle();
+            if (roleError) throw roleError;
+            independent = Boolean(independentRole);
           }
+          setIsIndependentLecturer(independent);
+          const { data: classes, error: classesError } = await client.from('independent_lecturer_classes')
+            .select('id,owner_id,title,description,starts_at,ends_at,invite_emails,status')
+            .gte('ends_at', new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString())
+            .order('starts_at',{ascending:false});
+          if (classesError && !missingSchema(classesError)) throw classesError;
+          setIndependentClasses((classes ?? []) as IndependentClass[]);
+          if (classesError) setSchemaNotice('Independent class scheduling is waiting for its database setup.');
         }
       } else {
         setIsIndependentLecturer(false);
@@ -164,10 +157,6 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
         throw new Error('The class end time must be after its start time.');
       }
       if (startsAt <= new Date()) throw new Error('Choose a start time in the future.');
-      const meetingUrl = String(values.get('meetingUrl') ?? '').trim();
-      if (!/^https:\/\/meet\.google\.com\//i.test(meetingUrl)) {
-        throw new Error('Enter a Google Meet link beginning with https://meet.google.com/.');
-      }
       const inviteEmails = [...new Set(String(values.get('inviteEmails') ?? '')
         .split(/[\n,;]+/).map((email) => email.trim().toLowerCase()).filter(Boolean))];
       if (inviteEmails.length > 100 || inviteEmails.some((email) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
@@ -183,12 +172,12 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
         description: String(values.get('description') ?? '').trim(),
         starts_at: startsAt.toISOString(),
         ends_at: endsAt.toISOString(),
-        meeting_url: meetingUrl,
+        meeting_url: '',
         invite_emails: inviteEmails,
       });
       if (insertError) throw insertError;
       form.reset();
-      setNotice('Your class has been created. Open its Google Calendar invitation to send the guest list.');
+      setNotice('Your in-app class is ready. Invited learners will see it in their Nightingale timetable after signing in with an invited email address.');
       await reload();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Your class could not be created.');
@@ -237,10 +226,7 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
 
       {isIndependentLecturer && <Card>
         <h2>Create your own class</h2>
-        <p className="muted">Schedule a class independently of a college timetable. Create a Google Meet link first, then add it here with your guests.</p>
-        <div className="button-row">
-          <Button type="button" onClick={() => window.open('https://meet.google.com/new','_blank','noopener,noreferrer')}>Create Google Meet link</Button>
-        </div>
+        <p className="muted">Schedule a live class inside Nightingale and invite learners using their account email addresses.</p>
         <form onSubmit={(event) => void createIndependentClass(event)}>
           <label className="field-label">Class title<input name="title" required minLength={2} maxLength={160} placeholder="e.g. Principles of patient assessment"/></label>
           <label className="field-label">Class description<textarea name="description" rows={3} maxLength={4000} placeholder="What learners will cover"/></label>
@@ -248,31 +234,37 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
             <label className="field-label">Starts<input name="startsAt" type="datetime-local" required/></label>
             <label className="field-label">Ends<input name="endsAt" type="datetime-local" required/></label>
           </div>
-          <label className="field-label">Google Meet link<input name="meetingUrl" type="url" required pattern="https://meet[.]google[.]com/.*" placeholder="https://meet.google.com/xxx-xxxx-xxx"/></label>
           <label className="field-label">Invite learners (email addresses)<textarea name="inviteEmails" rows={3} placeholder="learner@example.com, one address per line"/></label>
-          <small className="muted">After saving, open the Google Calendar invitation for this class. Calendar opens with the guest list and Meet link; save the event there to send invitations.</small>
+          <small className="muted">Invited learners will see the scheduled class in their Timetable and Classroom after signing in with one of these email addresses.</small>
           <div className="top-gap"><Button type="submit" variant="primary" disabled={busy}>{busy ? 'Creating class…' : 'Create class'}</Button></div>
         </form>
       </Card>}
 
-      {isIndependentLecturer && <Card>
-        <h2>Your independent classes</h2>
-        {loading ? <p role="status">Loading your classes…</p> : independentClasses.length === 0
-          ? <EmptyState title="No independent classes yet">Create a class above and invite learners through Google Calendar.</EmptyState>
-          : independentClasses.map((item) => <article className="list-row" key={item.id}>
-            <div>
-              <strong>{item.title}</strong>
-              <small>{new Date(item.starts_at).toLocaleString()} – {new Date(item.ends_at).toLocaleTimeString()} · {item.status}</small>
-              {item.description && <p>{item.description}</p>}
-              <small>{item.invite_emails.length} guest(s) · Google Meet</small>
-              {item.status === 'scheduled' && <div className="button-row top-gap">
-                <Button onClick={() => window.open(item.meeting_url,'_blank','noopener,noreferrer')}>Open Google Meet</Button>
-                <Button variant="primary" onClick={() => openCalendarInvitation(item)}>Prepare Google Calendar invitation</Button>
-                <Button variant="secondary" disabled={busy} onClick={() => void cancelIndependentClass(item)}>Cancel class</Button>
-              </div>}
-            </div>
-          </article>)}
-      </Card>}
+      {(isIndependentLecturer || role === 'student' || role === 'lecturer') && (
+        <Card>
+          <h2>{isIndependentLecturer ? 'Your independent classes' : 'Invited independent classes'}</h2>
+          {loading ? <p role="status">Loading independent classes…</p> : independentClasses.length === 0
+            ? <EmptyState title={isIndependentLecturer ? 'No independent classes yet' : 'No invited classes'}>{isIndependentLecturer ? 'Create a class above and invite learners.' : 'Classes you are invited to will appear here.'}</EmptyState>
+            : independentClasses.map((item) => {
+              const isOwner = item.owner_id === currentUserId;
+              return <article className="list-row" key={item.id}>
+                <div>
+                  <strong>{item.title}</strong>
+                  <small>{new Date(item.starts_at).toLocaleString()} – {new Date(item.ends_at).toLocaleTimeString()} · {item.status}</small>
+                  {item.description && <p>{item.description}</p>}
+                  <small>{item.invite_emails.length} invited learner(s)</small>
+                  <div className="button-row top-gap">
+                    {item.status === 'scheduled' && <Button variant="primary" disabled={busy || !canJoinIndependentClass(item)} onClick={() => setActiveIndependentClass(item)}>
+                      {canJoinIndependentClass(item) ? 'Join live classroom' : 'Classroom opens 30 minutes before class'}
+                    </Button>}
+                    {isOwner && isIndependentLecturer && <Button variant="secondary" onClick={() => setAttendanceIndependentClass(item)}>Attendance</Button>}
+                    {isOwner && isIndependentLecturer && item.status === 'scheduled' && <Button variant="secondary" disabled={busy} onClick={() => void cancelIndependentClass(item)}>Cancel class</Button>}
+                  </div>
+                </div>
+              </article>;
+            })}
+        </Card>
+      )}
 
       {canManage && <Card>
         <h2>Schedule an institution class</h2>
@@ -283,7 +275,7 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
             <label className="field-label">Session title<input name="title" required minLength={2} maxLength={160}/></label>
             <div className="grid two"><label className="field-label">Starts<input name="startsAt" type="datetime-local" required/></label><label className="field-label">Ends<input name="endsAt" type="datetime-local" required/></label></div>
             <label className="field-label">Room or location<input name="location" maxLength={200}/></label>
-            <label className="field-label">Online classroom link (optional)<input name="meetingUrl" type="url" pattern="https://.*" maxLength={1000} placeholder="https://"/><small className="muted">Use an HTTPS meeting link from your institution’s approved provider.</small></label>
+            <label className="field-label">Alternative meeting link (optional)<input name="meetingUrl" type="url" pattern="https://.*" maxLength={1000} placeholder="https://"/><small className="muted">The Join live classroom button opens Nightingale’s in-app classroom. This link is only a fallback.</small></label>
             <label className="field-label">Class notes<textarea name="notes" rows={3} maxLength={4000}/></label>
             <Button type="submit" variant="primary" disabled={busy}>Schedule session</Button>
           </form>}
@@ -300,7 +292,7 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
               <small>{new Date(row.starts_at).toLocaleString()} – {new Date(row.ends_at).toLocaleTimeString()} · {row.location || 'Online / location not set'} · {row.status}</small>
               {row.notes && <p>{row.notes}</p>}
               {row.status==='scheduled' && <Button disabled={busy} onClick={() => setActiveSession(row)}>Join live classroom</Button>}
-              {row.status==='scheduled' && row.meeting_url && <p><a href={row.meeting_url} target="_blank" rel="noreferrer">Open external meeting link</a></p>}
+              {row.status==='scheduled' && row.meeting_url && <p><a href={row.meeting_url} target="_blank" rel="noreferrer">Open alternative meeting link</a></p>}
             </div>
             <div className="button-row">
               {canManage && <Button variant="secondary" onClick={() => setAttendanceSession(row)}>Attendance</Button>}
@@ -310,6 +302,8 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
       </Card>
     </div>
     {activeSession && <LiveClassroom sessionId={activeSession.id} title={activeSession.title} onClose={() => setActiveSession(null)}/>}
+    {activeIndependentClass && <LiveClassroom independentClassId={activeIndependentClass.id} title={activeIndependentClass.title} onClose={() => setActiveIndependentClass(null)}/>}
     {attendanceSession && <ClassAttendancePanel sessionId={attendanceSession.id} title={attendanceSession.title}/>}
+    {attendanceIndependentClass && <ClassAttendancePanel independentClassId={attendanceIndependentClass.id} title={attendanceIndependentClass.title}/>}
   </>;
 }

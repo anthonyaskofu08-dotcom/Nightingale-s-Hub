@@ -30,7 +30,6 @@ export const navigation: Record<
       ['materials', 'My Study Materials'],
       ['timetable', 'Timetable and Classroom'],
       ['subscription', 'My Subscription'],
-      ['profile', 'My Profile'],
     ],
   },
 
@@ -44,6 +43,7 @@ export const navigation: Record<
       ['resources', 'Teaching Materials'],
       ['assignment-support', 'Assignments'],
       ['shorts', 'Shorts'],
+      ['subscription', 'My Subscription'],
       ['profile', 'My Profile'],
     ],
   },

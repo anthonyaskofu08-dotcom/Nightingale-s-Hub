@@ -190,10 +190,11 @@ Deno.serve(async (request) => {
     const ownerId = material.owner_id;
 
     // Only trusted internal processing uses the automatic generation key.
-    const generationKey =
-      isInternalWorker && responseType === 'simplified_notes'
+    const generationKey = isInternalWorker
+      ? responseType === 'simplified_notes'
         ? 'automatic_simplified_notes_v1'
-        : null;
+        : 'automatic_questions_v1'
+      : null;
 
     if (generationKey) {
       const { data: existingResponse, error: existingResponseError } =
@@ -214,7 +215,7 @@ Deno.serve(async (request) => {
         return respond({
           success: true,
           response: existingResponse,
-          message: 'Your simplified learning notes are ready.',
+          message: responseType === 'simplified_notes' ? 'Your simplified learning notes are ready.' : 'Your practice questions are ready.',
         });
       }
     }
@@ -410,7 +411,7 @@ Deno.serve(async (request) => {
           return respond({
             success: true,
             response: existingResponse,
-            message: 'Your simplified learning notes are ready.',
+            message: responseType === 'simplified_notes' ? 'Your simplified learning notes are ready.' : 'Your practice questions are ready.',
           });
         }
       }

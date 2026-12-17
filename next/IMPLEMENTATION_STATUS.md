@@ -1,7 +1,49 @@
-﻿# Nightingale's Hub Implementation Status
+# Current completion checkpoint — 15 December 2026
 
-Updated: 2026-12-11
-Branch: codex/full-implementation-20261211
+> This section supersedes the older recovery notes below. Those notes describe an earlier local branch and are retained as historical context.
+
+- Working branch: codex/completion-polish-20261215, created directly from the latest inspected main baseline.
+- Baseline main commit at branch creation: 984d04c2fad5ed58ae9553392fd81eeb5ff20959.
+- Latest verified branch commit: e8af0dd479def54e5e08f3d3d66e527d645af4bc.
+- GitHub Actions run 359 passed: production build, Vitest suite, and Deno type checks for the changed Supabase Edge Functions, including Assignment Research.
+- No merge, production deployment, Supabase migration, Edge Function deployment, secret change, or pseudo-school record creation has been performed.
+
+## Completion work in this branch
+
+- Study Material processing now creates both simplified notes and a separate practice-question set. Each automatic response has its own generation key so worker retries are idempotent.
+- Shorts upload now shows immediate and inline upload/moderation feedback; the video feed remains the primary page content and upload controls remain below it.
+- Student navigation matches the approved nine destinations; My Profile remains in the top-right account menu.
+- Added lecturer My Subscription access, configurable platform plans, user subscription requests, manual payment-reference submission, Global Admin verification, and atomic payment verification/activation.
+- Central Library notes are subscription-gated for lecturer/tutor roles in both the Library UI and a forward-only RLS migration. Institution teaching materials remain under their existing institution-scoped access rules.
+- Independent lecturer classes now use the embedded LiveKit classroom instead of requiring Google Meet. Invited students can see eligible classes in Timetable and Classroom, join the same in-app room, use realtime chat, and have attendance recorded. Camera and microphone start off.
+- Added forward-only migrations for lecturer Library subscription access, atomic subscription payment review, and independent-class LiveKit attendance/chat/invite access.
+- Added Deno type checks to CI for the changed Edge Functions. A Deno 2 nodeModulesDir auto config resolves the existing pdfjs-dist npm dependency used by document processing.
+
+## Remaining real-world dependencies and verification
+
+1. **Database reconciliation and approval:** the production migration history/schema is not yet reconciled with the repository migration chain. The new migrations are source files only. Do not apply them with db push or otherwise until the full live-schema comparison, dependency validation, and explicit approval are complete.
+2. **Edge Function deployment:** production currently has older versions of process-knowledge-material and generate-student-learning-response; the new manage-platform-subscriptions and create-live-classroom-token functions are not deployed. Deploy only after their migrations and secrets are ready and the user approves.
+3. **LiveKit configuration:** configure LIVEKIT_URL, LIVEKIT_API_KEY, and LIVEKIT_API_SECRET in Supabase before enabling the in-app classrooms. LiveKit Egress recording, recording consent, and recording storage are not wired yet.
+4. **Payments:** the subscription workflow currently supports M-Pesa/bank/other transaction-reference submission and manual Global Admin verification. Automated Safaricom STK Push/card-provider processing is not connected. Plan amounts are configurable by Global Admin; no prices are hardcoded.
+5. **Institutional licensing:** lecturer central Library access currently requires an individual active subscription. Institution-wide licence exceptions and pricing rules remain to be designed before launch.
+6. **Pseudo-school verification:** create the pseudo-school later to verify institution membership, programme/unit offerings, lecturer allocations, student enrolment, timetable visibility, assessments, physical marks, result release, notifications, and institutional finance end to end. No pseudo-school data has been created.
+7. **Live user acceptance:** after migrations/functions/secrets are approved and configured, verify the complete upload, payment, classroom, academic, and role-specific workflows using real test accounts. Current CI does not replace these live workflow checks.
+
+## Production observations from the read-only audit
+
+- Production has independent_lecturer_classes, but its current meeting URL constraint requires a Google Meet URL; the new migration changes this to allow native in-app classes.
+- Production knowledge_library_resources currently has one published-resource SELECT policy; the new lecturer subscription policy replaces that policy rather than adding a permissive policy beside it.
+- Production does not yet have platform_subscription_plans or student_platform_subscriptions.
+- Production Edge Functions include the older knowledge-processing functions but do not yet include manage-platform-subscriptions or create-live-classroom-token.
+- These are read-only observations. No production data or configuration was modified.
+
+---
+
+# Nightingale's Hub Implementation Status
+
+Updated: 2026-12-15
+Branch: codex/completion-polish-20261215
+
 
 ## Recovery checkpoint
 
