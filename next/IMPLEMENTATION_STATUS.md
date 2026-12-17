@@ -1,3 +1,25 @@
+# Consolidation checkpoint — 17 December 2026
+
+> This is the current repository status. Earlier dated checkpoints below are retained as historical implementation notes.
+
+- The single source branch is now `main`.
+- PR #13 was squash-merged as `28286766ef71d22f02a41fde0e6a657b7da5ca78`. This includes the corrected Global Admin direct school-creation workflow and the consolidated application work.
+- PR #3 was retargeted to `main` and squash-merged as `aa7c4375de67db956ce7edc5bd6f84348d4223b0`. Its read-only live-schema audit, migration ledger and reconciliation notes are now in the same project.
+- Superseded PRs #1 and #2 were closed without merging. The old branch history is not being treated as a second active application.
+- The consolidated PR #13 CI passed before merge. CI for the new `main` commits is running separately; do not treat the earlier PR check as proof that the post-merge run has completed.
+- No Supabase migration, Edge Function, Auth/SMTP setting, secret, production record, or Netlify deployment was changed by this consolidation.
+- Production rollout remains blocked pending full schema/object reconciliation, migration dependency validation, required secrets (including LiveKit), and explicit deployment approval.
+
+## Remaining rollout work
+
+1. Complete column, constraint, index, RLS, grant, trigger, function-body and storage-policy parity checks against production; do not use `supabase db push` or replay migrations solely because the remote migration ledger is empty.
+2. Produce and validate a forward-only migration set in dependency order against a disposable database.
+3. Review and approve the exact migration and Edge Function deployment plan before touching production.
+4. Configure required service secrets and verify real user workflows after deployment.
+5. Complete email-delivery/SMTP verification and account-lifecycle testing before relying on public institution registration.
+
+---
+
 # Current completion checkpoint — 15 December 2026
 
 > This section supersedes the older recovery notes below. Those notes describe an earlier local branch and are retained as historical context.
