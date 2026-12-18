@@ -23,9 +23,9 @@ type StudentProfileSummary = {
   current_semester?: string | null;
   institution_name: string | null;
   fee_account_reference: string | null;
-  total_fees: number;
-  total_fees_paid: number;
-  outstanding_balance: number;
+  total_fees: number | null;
+  total_fees_paid: number | null;
+  outstanding_balance: number | null;
 };
 
 export default function StudentAccountScreens({
@@ -442,9 +442,9 @@ export default function StudentAccountScreens({
                   studentProfile ? (
                     <>
                       <div className="stats">
-                        <div className="stat"><small>Total fees charged</small><strong>{new Intl.NumberFormat('en-KE',{style:'currency',currency:'KES'}).format(Number(studentProfile.total_fees || 0))}</strong></div>
-                        <div className="stat"><small>Total fees paid</small><strong>{new Intl.NumberFormat('en-KE',{style:'currency',currency:'KES'}).format(Number(studentProfile.total_fees_paid || 0))}</strong></div>
-                        <div className="stat"><small>Outstanding balance</small><strong>{new Intl.NumberFormat('en-KE',{style:'currency',currency:'KES'}).format(Number(studentProfile.outstanding_balance || 0))}</strong></div>
+                        <div className="stat"><small>Total fees charged</small><strong>{new Intl.NumberFormat('en-KE',{style:'currency',currency:'KES'}).format(studentProfile.total_fees === null ? 'Not available' : new Intl.NumberFormat('en-KE',{style:'currency',currency:'KES'}).format(Number(studentProfile.total_fees)))}</strong></div>
+                        <div className="stat"><small>Total fees paid</small><strong>{new Intl.NumberFormat('en-KE',{style:'currency',currency:'KES'}).format(studentProfile.total_fees_paid === null ? 'Not available' : new Intl.NumberFormat('en-KE',{style:'currency',currency:'KES'}).format(Number(studentProfile.total_fees_paid)))}</strong></div>
+                        <div className="stat"><small>Outstanding balance</small><strong>{new Intl.NumberFormat('en-KE',{style:'currency',currency:'KES'}).format(studentProfile.outstanding_balance === null ? 'Not available' : new Intl.NumberFormat('en-KE',{style:'currency',currency:'KES'}).format(Number(studentProfile.outstanding_balance)))}</strong></div>
                       </div>
                       <p className="muted">Fee account/reference: {studentProfile.fee_account_reference || 'Not assigned by institution'}</p>
                     </>
