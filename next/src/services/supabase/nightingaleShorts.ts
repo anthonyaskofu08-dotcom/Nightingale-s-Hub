@@ -94,14 +94,6 @@ function mapRow(row: Record<string, unknown>): NightingaleShort {
   };
 }
 
-function safeFilename(name: string) {
-  return (
-    name.normalize('NFKD')
-      .replace(/[^a-zA-Z0-9._-]/g, '_')
-      .slice(-120) || 'video'
-  );
-}
-
 async function readVideoDuration(file: File): Promise<number> {
   const url = URL.createObjectURL(file);
 
