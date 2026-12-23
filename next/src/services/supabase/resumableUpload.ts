@@ -201,6 +201,7 @@ export async function uploadStorageFile(
         if (attempt === RETRY_DELAYS.length) break;
         await new Promise((resolve) => window.setTimeout(resolve, RETRY_DELAYS[attempt]));
         headers.authorization = `Bearer ${await accessToken(client)}`;
+        const previousOffset = offset;
         const refreshed = await readOffset(uploadUrl, headers);
         if (refreshed < 0) {
           uploadUrl = await createUpload(endpoint, headers, bucket, path, file, options.contentType);
@@ -209,6 +210,9 @@ export async function uploadStorageFile(
         } else {
           offset = refreshed;
         }
+        // Re-slice from the server's confirmed offset if a chunk reached Storage
+        // but its response was lost. Never resend bytes already accepted by TUS.
+        if (offset !== previousOffset) completed = true;
       }
     }
     if (!completed) {
