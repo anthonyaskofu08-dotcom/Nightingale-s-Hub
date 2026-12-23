@@ -22,6 +22,14 @@ export type KnowledgeResource = {
   updated_at: string;
   published_at: string | null;
   contributor: string;
+  provenance?: Array<{
+    source_kind: string;
+    source_reference: string | null;
+    source_title: string | null;
+    source_license: string | null;
+    permission_status: string;
+    verification_status: string;
+  }>;
 };
 
 export type KnowledgeResourceInput = Pick<
