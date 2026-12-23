@@ -94,7 +94,7 @@ export default function KnowledgeLibraryAdmin({ onBack }: { onBack: () => void }
     try {
       await updateKnowledgeResource(editing.id, form);
       closeEditor();
-      setMessage('Resource saved as draft. Publication checks must pass again.');
+      setMessage('Changes saved. The resource must pass the publication checks before students can access it.');
       await reload();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not save resource.');
@@ -162,7 +162,7 @@ export default function KnowledgeLibraryAdmin({ onBack }: { onBack: () => void }
         </div>
         <Eyebrow>KNOWLEDGE LIBRARY · ADMINISTRATIVE EDIT</Eyebrow>
         <h1>Edit learning resource</h1>
-        <p className="muted">Saving an edit returns this resource to draft and resets publication checks.</p>
+        <p className="muted">Saving changes resets the verification results. The updated resource must pass all checks before publication.</p>
         <Card>
           <form onSubmit={save}>
             <label className="field-label">Title
@@ -198,7 +198,7 @@ export default function KnowledgeLibraryAdmin({ onBack }: { onBack: () => void }
                 onChange={(e) => setForm({ ...form, summary: e.target.value })} />
             </label>
             <label className="field-label">Learning content (Markdown)
-              <textarea className="field-input" required minLength={500} maxLength={30000} rows={16}
+              <textarea className="field-input" required minLength={20} maxLength={30000} rows={16}
                 value={form.content_markdown}
                 onChange={(e) => setForm({ ...form, content_markdown: e.target.value })} />
             </label>
@@ -212,7 +212,7 @@ export default function KnowledgeLibraryAdmin({ onBack }: { onBack: () => void }
             {error && <p role="alert" className="form-error">{error}</p>}
             <div className="button-row">
               <Button type="submit" variant="primary" disabled={busy}>
-                {busy ? 'Saving…' : 'Save changes as draft'}
+                {busy ? 'Saving…' : 'Save changes'}
               </Button>
               <Button type="button" variant="secondary" onClick={closeEditor} disabled={busy}>Cancel</Button>
             </div>
@@ -262,13 +262,20 @@ export default function KnowledgeLibraryAdmin({ onBack }: { onBack: () => void }
                 <p><b>Created:</b> {dateLabel(resource.created_at)}</p>
                 <p><b>Publication:</b> <span className="status-chip">{resource.publication_status}</span></p>
                 <p><b>Checks:</b> Privacy {resource.privacy_check_status} · Source rights {resource.source_check_status} · Medical relevance / safety {resource.quality_check_status}</p>
-                {resource.publication_block_reason && (
+                {(resource.privacy_check_status === 'pending' ||
+                  resource.source_check_status === 'pending' ||
+                  resource.quality_check_status === 'pending') ? (
+                  <div className="card" role="note" aria-label="Verification status">
+                    <h3>Verification not yet completed</h3>
+                    <p>The automated checks have not yet recorded results. Pending is not a rejection. Run verification to assess privacy, source rights, medical relevance, educational usefulness and clinical safety.</p>
+                  </div>
+                ) : resource.publication_block_reason ? (
                   <div className="card" role="note" aria-label="Verification findings">
                     <h3>Why this material was held</h3>
                     <p>{resource.publication_block_reason}</p>
-                    <p className="muted">Correct the content or source-permission record, then verify again. Formatting or citation style alone should not cause rejection.</p>
+                    <p className="muted">Only a genuine privacy, source-rights, relevance, educational-value or clinical-safety concern should prevent publication. Formatting or citation style alone is not a reason to reject it.</p>
                   </div>
-                )}
+                ) : null}
                 {resource.provenance && resource.provenance.length > 0 && (
                   <details>
                     <summary>Source and permission records ({resource.provenance.length})</summary>
