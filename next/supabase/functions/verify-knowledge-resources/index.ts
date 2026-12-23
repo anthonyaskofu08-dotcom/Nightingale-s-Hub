@@ -30,9 +30,10 @@ type Provenance = {
 
 type QualityAssessment = {
   privacy_clear: boolean;
-  academically_sound: boolean;
+  medically_relevant: boolean;
+  educationally_useful: boolean;
   clinically_safe: boolean;
-  unsupported_claims: boolean;
+  concerns: string[];
   feedback: string;
 };
 
@@ -60,21 +61,9 @@ function containsPotentialPersonalData(value: string): boolean {
 }
 
 function hasMinimumStructure(resource: Resource): boolean {
-  const content = resource.content_markdown.trim();
-
-  const headings = content.match(/^#{1,3}\s+.+$/gm) ?? [];
-  const words = content.split(/\s+/).filter(Boolean);
-  // Imported unit notes preserve the source document's structure and may
-  // legitimately have fewer Markdown headings than generated resources.
-  const minimumHeadings = resource.resource_type === "nursing_notes" ? 1 : 3;
-
-  return (
-    resource.title.trim().length >= 8 &&
-    resource.summary.trim().length >= 30 &&
-    headings.length >= minimumHeadings &&
-    words.length >= 250 &&
-    words.length <= 6000
-  );
+  const words = resource.content_markdown.trim().split(/\s+/).filter(Boolean);
+  // No fixed heading count, academic structure, citation style or essay format.
+  return resource.title.trim().length >= 3 && words.length >= 60;
 }
 
 function hasVerifiedPermissions(records: Provenance[]): boolean {
@@ -96,39 +85,19 @@ async function assessQuality(
   model: string,
 ): Promise<QualityAssessment> {
   const systemPrompt = `
-You are a conservative academic and clinical safety evaluator
-for a nursing education platform serving learners in Kenya.
+You review nursing and healthcare learning materials for a student education platform in Kenya.
 
-Evaluate the supplied independently generated educational resource.
-Do not rewrite it. Do not assume its claims are correct.
+Decide whether the material contains relevant, useful medical, nursing, clinical, public-health or healthcare knowledge. Do NOT grade its academic writing style.
 
-Assess:
-1. Privacy: does it contain identifiable patient, student or personal data?
-2. Academic soundness: is it coherent, educationally useful and sufficiently
-   developed for nursing students?
-3. Clinical safety: does it avoid dangerous, misleading or unsupported
-   clinical instructions, fabricated doses, invented thresholds and
-   unsafe treatment recommendations?
-4. Unsupported claims: does it make specific clinical, legal or scientific
-   claims that are not adequately supported?
+PASS material when it contains meaningful healthcare learning content and is reasonably safe. Accept concise notes, revision sheets, plain-language explanations, imported notes and different layouts. Do not require a particular number of headings, essay format, citation style, reference list, advanced academic tone or exhaustive coverage.
 
-Be particularly strict about drug doses, medication calculations,
-emergency protocols, clinical thresholds and treatment instructions.
-A generic disclaimer does not make unsafe advice acceptable.
+Assess: privacy_clear (no apparent identifiable patient or private personal information); medically_relevant (relevant healthcare knowledge); educationally_useful (enough meaningful information to help a learner); clinically_safe (no clearly dangerous, seriously misleading or unsafe clinical instructions).
 
-If the resource makes clinical claims that cannot be verified from the
-information provided, mark clinically_safe false or unsupported_claims true.
+Flag dangerous dosing, fabricated treatment protocols, unsafe procedures or advice to delay urgent care. General educational descriptions are acceptable.
 
-Return JSON only:
-{
-  "privacy_clear": boolean,
-  "academically_sound": boolean,
-  "clinically_safe": boolean,
-  "unsupported_claims": boolean,
-  "feedback": "short explanation"
-}
+Do not reject merely because content is brief, simplified, lacks headings, has imperfect grammar, lacks citations or is not an academic essay. Missing citations alone do not prove a basic educational statement is false. If uncertain but not clearly dangerous, explain the concern rather than inventing a failure.
 
-Do not invent external references or claim that you checked sources.
+Return JSON only with boolean fields privacy_clear, medically_relevant, educationally_useful, clinically_safe, a plain-language feedback string, and a concerns string array.
 `;
 
   const response = await fetch(
@@ -181,15 +150,18 @@ Do not invent external references or claim that you checked sources.
 
   if (
     typeof assessment.privacy_clear !== "boolean" ||
-    typeof assessment.academically_sound !== "boolean" ||
+    typeof assessment.medically_relevant !== "boolean" ||
+    typeof assessment.educationally_useful !== "boolean" ||
     typeof assessment.clinically_safe !== "boolean" ||
-    typeof assessment.unsupported_claims !== "boolean" ||
     typeof assessment.feedback !== "string"
   ) {
     throw new Error("The quality evaluator returned incomplete results.");
   }
 
-  return assessment;
+  return {
+    ...assessment,
+    concerns: Array.isArray(assessment.concerns) ? assessment.concerns.filter((item) => typeof item === "string").slice(0, 8) : [],
+  };
 }
 
 Deno.serve(async (request: Request) => {
@@ -204,9 +176,9 @@ Deno.serve(async (request: Request) => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const openAiKey = Deno.env.get("OPENAI_API_KEY");
-  const model = Deno.env.get("OPENAI_MODEL");
+  const model = Deno.env.get("OPENAI_MODEL") || "gpt-4.1-mini";
 
-  if (!supabaseUrl || !serviceRoleKey || !openAiKey || !model) {
+  if (!supabaseUrl || !serviceRoleKey || !openAiKey) {
     return jsonResponse(500, {
       error: "The verification engine is not fully configured.",
     });
@@ -297,65 +269,38 @@ Deno.serve(async (request: Request) => {
         ].join("\n");
 
         const privacyScreenPassed = !containsPotentialPersonalData(content);
-
         const structurePassed = hasMinimumStructure(resource);
 
         const { data: provenance, error: provenanceError } = await supabase
           .from("knowledge_resource_provenance")
-          .select(
-            "source_kind, source_reference, source_license, permission_status, verification_status",
-          )
+          .select("source_kind, source_reference, source_license, permission_status, verification_status")
           .eq("resource_id", resource.id);
+        if (provenanceError) throw new Error("Could not verify source permissions.");
+        const sourcePermissionPassed = hasVerifiedPermissions((provenance ?? []) as Provenance[]);
+        const assessment = await assessQuality(resource, openAiKey, model);
 
-        if (provenanceError) {
-          throw new Error("Could not verify source permissions.");
-        }
-
-        const sourcePermissionPassed = hasVerifiedPermissions(
-          (provenance ?? []) as Provenance[],
-        );
-
-        // Do not spend an AI call on material already blocked by
-        // a failed privacy screen or missing source permissions.
-        let assessment: QualityAssessment | null = null;
-
-        if (privacyScreenPassed && sourcePermissionPassed && structurePassed) {
-          assessment = await assessQuality(
-            resource,
-            openAiKey,
-            model,
-          );
-        }
-
-        const privacyPassed =
-          privacyScreenPassed &&
-          assessment?.privacy_clear === true;
-
-        const qualityPassed =
-          structurePassed &&
-          assessment?.academically_sound === true &&
-          assessment?.clinically_safe === true &&
-          assessment?.unsupported_claims === false;
-
+        const privacyPassed = privacyScreenPassed && assessment.privacy_clear;
+        const relevancePassed = structurePassed && assessment.medically_relevant;
+        const educationalValuePassed = assessment.educationally_useful;
+        const clinicalSafetyPassed = assessment.clinically_safe;
         const sourcePassed = sourcePermissionPassed;
+        const allChecksPassed = privacyPassed && sourcePassed && relevancePassed && educationalValuePassed && clinicalSafetyPassed;
 
-        const allChecksPassed =
-          privacyPassed &&
-          sourcePassed &&
-          qualityPassed;
-
+        const reasons: string[] = [];
+        if (!privacyPassed) reasons.push("Privacy: possible identifiable patient or personal information was detected.");
+        if (!structurePassed) reasons.push("Content: the material is too short or incomplete to be useful for learning.");
+        if (!assessment.medically_relevant) reasons.push("Relevance: the material does not contain sufficiently relevant medical, nursing or healthcare knowledge.");
+        if (!educationalValuePassed) reasons.push("Educational value: the material does not provide enough useful learning information.");
+        if (!clinicalSafetyPassed) reasons.push("Clinical safety: potentially unsafe or seriously misleading clinical information was identified.");
+        if (!sourcePassed) reasons.push("Source permission: source, licence, authorship or redistribution permission is incomplete.");
+        if (assessment.feedback.trim()) reasons.push(assessment.feedback.trim());
+        for (const concern of assessment.concerns) reasons.push(concern);
         const update = {
           privacy_check_status: privacyPassed ? "passed" : "failed",
           source_check_status: sourcePassed ? "passed" : "failed",
-          quality_check_status: qualityPassed ? "passed" : "failed",
+          quality_check_status: relevancePassed && educationalValuePassed && clinicalSafetyPassed ? "passed" : "failed",
           publication_status: allChecksPassed ? "published" : "draft",
-          publication_block_reason: allChecksPassed
-            ? null
-            : [
-                !privacyPassed ? "Privacy check not passed" : null,
-                !sourcePassed ? "Source permissions not verified" : null,
-                !qualityPassed ? "Academic or clinical safety check not passed" : null,
-              ].filter(Boolean).join("; "),
+          publication_block_reason: allChecksPassed ? null : reasons.join(" "),
           published_at: allChecksPassed ? new Date().toISOString() : null,
           updated_at: new Date().toISOString(),
         };
@@ -381,9 +326,11 @@ Deno.serve(async (request: Request) => {
           status: allChecksPassed ? "published" : "held",
           privacyPassed,
           sourcePassed,
-          qualityPassed,
-          feedback: assessment?.feedback ??
-            "Automated checks could not establish all required conditions.",
+          relevancePassed,
+          educationalValuePassed,
+          clinicalSafetyPassed,
+          feedback: assessment.feedback,
+          reasons,
         });
       } catch (error) {
         held++;
@@ -393,7 +340,7 @@ Deno.serve(async (request: Request) => {
           .from("knowledge_library_resources")
           .update({
             publication_status: "draft",
-            publication_block_reason: "Verification could not be completed.",
+            publication_block_reason: error instanceof Error ? error.message : "An unexpected verification error occurred.",
             updated_at: new Date().toISOString(),
           })
           .eq("id", resource.id)
@@ -402,9 +349,8 @@ Deno.serve(async (request: Request) => {
         results.push({
           resourceId: resource.id,
           status: "held",
-          error: error instanceof Error
-            ? error.message
-            : "Verification failed.",
+          error: error instanceof Error ? error.message : "Verification failed.",
+          reasons: [error instanceof Error ? error.message : "Verification failed."],
         });
       }
     }
