@@ -1,4 +1,5 @@
 import { requireSupabase } from './client';
+import { uploadStorageFile, type UploadProgress } from './resumableUpload';
 
 export type StudentMaterial = {
   id: string;
@@ -113,7 +114,8 @@ export async function listStudentMaterials(): Promise<StudentMaterial[]> {
 export async function uploadStudentMaterial(
   file: File,
   title: string,
-  category: string
+  category: string,
+  onUploadProgress?: UploadProgress,
 ): Promise<StudentMaterial> {
   const supabase = requireSupabase();
 
@@ -145,15 +147,11 @@ export async function uploadStudentMaterial(
   const storagePath =
     `${authData.user.id}/${crypto.randomUUID()}-${safeName}`;
 
-  const { error: uploadError } = await supabase.storage
-    .from(BUCKET)
-    .upload(storagePath, file, {
-      cacheControl: '3600',
-      upsert: false,
-      contentType: mimeType,
-    });
-
-  if (uploadError) throw uploadError;
+  await uploadStorageFile(supabase, BUCKET, storagePath, file, {
+    cacheControl: '3600',
+    contentType: mimeType,
+    onProgress: onUploadProgress,
+  });
 
   const { data, error: insertError } = await supabase
     .from('student_materials')
