@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Button, Card, EmptyState } from '../../components/ui/Primitives';
 import { requireSupabase } from '../../services/supabase/client';
+import { downloadReportCsv, downloadReportPdf } from '../../services/reports/download';
 
 type Invoice = { id:string; institution_id:string; invoice_number:string; description:string; issue_date:string; due_date:string; subtotal:number; amount_paid:number; status:string; created_at:string };
 type Payment = { id:string; institution_id:string; payment_reference:string; payment_method:string; amount:number; paid_at:string; status:string; receipt_number:string };
@@ -27,12 +28,28 @@ export default function StudentFeeStatementWorkspace(){
     finally{setLoading(false);}
   },[]);
   useEffect(()=>{void reload();},[reload]);
+  const downloadStatement=()=>{
+    const headers=['Record type','Reference','Description / method','Date','Amount (KES)','Paid (KES)','Balance (KES)','Status'];
+    const rows=[
+      ...invoices.map(i=>['Invoice',i.invoice_number,i.description,i.issue_date,String(i.subtotal),String(i.amount_paid),String(Number(i.subtotal)-Number(i.amount_paid)),i.status]),
+      ...payments.map(p=>['Payment',p.receipt_number||p.payment_reference,p.payment_method,p.paid_at,String(p.amount),'','',''+p.status]),
+    ];
+    downloadReportPdf({title:'School fees statement',subtitle:'Student account statement and payment history',headers,rows,footer:'Only verified payments are included as confirmed payments. Contact your institution’s finance office if you identify a discrepancy.'});
+  };
+  const downloadStatementCsv=()=>{
+    const headers=['Record type','Reference','Description / method','Date','Amount (KES)','Paid (KES)','Balance (KES)','Status'];
+    const rows=[
+      ...invoices.map(i=>['Invoice',i.invoice_number,i.description,i.issue_date,String(i.subtotal),String(i.amount_paid),String(Number(i.subtotal)-Number(i.amount_paid)),i.status]),
+      ...payments.map(p=>['Payment',p.receipt_number||p.payment_reference,p.payment_method,p.paid_at,String(p.amount),'','',''+p.status]),
+    ];
+    downloadReportCsv('school-fees-statement.csv',headers,rows);
+  };
   const outstanding=invoices.filter(i=>['issued','partially_paid'].includes(i.status)).reduce((sum,i)=>sum+Number(i.subtotal)-Number(i.amount_paid),0);
   return <div className="student-fee-statement">
-    <div className="section-heading"><div><h2>My fee statement</h2><p className="muted">Invoices, balances and verified payment receipts issued by your institution.</p></div><Button variant="secondary" onClick={()=>void reload()} disabled={loading}>Refresh</Button></div>
+    <div className="section-heading"><div><h2>My fee statement</h2><p className="muted">Invoices, balances and verified payment receipts issued by your institution.</p></div><div className="button-row"><Button variant="secondary" onClick={()=>void reload()} disabled={loading}>Refresh</Button><Button variant="secondary" onClick={downloadStatement} disabled={loading||(!invoices.length&&!payments.length)}>Download PDF</Button><Button variant="secondary" onClick={downloadStatementCsv} disabled={loading||(!invoices.length&&!payments.length)}>Export CSV</Button></div></div>
     {error&&<p role="alert" className="identity-error">{error}</p>}
     <div className="stats"><div className="stat"><small>Invoices</small><strong>{invoices.length}</strong></div><div className="stat"><small>Outstanding balance</small><strong>{kes(outstanding)}</strong></div><div className="stat"><small>Verified payments</small><strong>{kes(payments.filter(p=>p.status==='verified').reduce((sum,p)=>sum+Number(p.amount),0))}</strong></div></div>
     <Card><h3>Invoices</h3>{loading?<p role="status">Loading your fee statement…</p>:invoices.length===0?<EmptyState title="No institution invoices found">Your institution-issued invoices will appear here when they are available. Platform subscription charges are shown separately.</EmptyState>:<div className="table-scroll"><table><thead><tr><th>Invoice</th><th>Description</th><th>Issue date</th><th>Due date</th><th>Total</th><th>Paid</th><th>Balance</th><th>Status</th></tr></thead><tbody>{invoices.map(i=><tr key={i.id}><td>{i.invoice_number}</td><td>{i.description}</td><td>{i.issue_date}</td><td>{i.due_date}</td><td>{kes(Number(i.subtotal))}</td><td>{kes(Number(i.amount_paid))}</td><td>{kes(Number(i.subtotal)-Number(i.amount_paid))}</td><td>{i.status.replaceAll('_',' ')}</td></tr>)}</tbody></table></div>}</Card>
-    <Card><h3>Payment history and receipts</h3>{payments.length===0?<EmptyState title="No payment records">Verified payments and their receipt references will appear here.</EmptyState>:<div className="table-scroll"><table><thead><tr><th>Receipt</th><th>Payment reference</th><th>Method</th><th>Date</th><th>Amount</th><th>Status</th><th></th></tr></thead><tbody>{payments.map(p=><tr key={p.id}><td>{p.receipt_number}</td><td>{p.payment_reference}</td><td>{p.payment_method.replaceAll('_',' ')}</td><td>{new Date(p.paid_at).toLocaleDateString()}</td><td>{kes(Number(p.amount))}</td><td>{p.status.replaceAll('_',' ')}</td><td>{p.status==='verified'&&<Button variant="secondary" onClick={()=>window.print()}>Print receipt</Button>}</td></tr>)}</tbody></table></div>}</Card>
+    <Card><h3>Payment history and receipts</h3>{payments.length===0?<EmptyState title="No payment records">Verified payments and their receipt references will appear here.</EmptyState>:<div className="table-scroll"><table><thead><tr><th>Receipt</th><th>Payment reference</th><th>Method</th><th>Date</th><th>Amount</th><th>Status</th><th></th></tr></thead><tbody>{payments.map(p=><tr key={p.id}><td>{p.receipt_number}</td><td>{p.payment_reference}</td><td>{p.payment_method.replaceAll('_',' ')}</td><td>{new Date(p.paid_at).toLocaleDateString()}</td><td>{kes(Number(p.amount))}</td><td>{p.status.replaceAll('_',' ')}</td><td>{p.status==='verified'&&<Button variant="secondary" onClick={()=>downloadReportPdf({title:'Official payment receipt',subtitle:`Receipt ${p.receipt_number||p.payment_reference}`,headers:['Field','Details'],rows:[['Payment reference',p.payment_reference],['Receipt number',p.receipt_number],['Payment method',p.payment_method.replaceAll('_',' ')],['Payment date',new Date(p.paid_at).toLocaleString()],['Amount',kes(Number(p.amount))],['Status',p.status]],footer:'This receipt is available for verified payments only. Contact your institution’s finance office for confirmation.'})}>Download receipt</Button>}</td></tr>)}</tbody></table></div>}</Card>
   </div>;
 }
