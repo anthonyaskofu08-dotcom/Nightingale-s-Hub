@@ -1,5 +1,6 @@
 
 import { requireSupabase } from './client';
+import { uploadStorageFile, type UploadProgress } from './resumableUpload';
 
 export type ShortsRole = 'student' | 'lecturer' | 'global_admin';
 export type ShortsModerationStatus =
@@ -191,6 +192,7 @@ export async function listNightingaleShorts(
 export async function uploadNightingaleShort(
   file: File,
   input: ShortInput,
+  onUploadProgress?: UploadProgress,
 ) {
   const client = requireSupabase();
 
@@ -251,15 +253,11 @@ export async function uploadNightingaleShort(
 
   const path = `${auth.user.id}/${crypto.randomUUID()}-${safeFilename(file.name)}`;
 
-  const { error: storageError } = await client.storage
-    .from(BUCKET)
-    .upload(path, file, {
-      upsert: false,
-      contentType: file.type,
-      cacheControl: '3600',
-    });
-
-  if (storageError) throw storageError;
+  await uploadStorageFile(client, BUCKET, path, file, {
+    cacheControl: '3600',
+    contentType: file.type,
+    onProgress: onUploadProgress,
+  });
 
   const { data: row, error: insertError } = await client
     .from('nightingale_shorts')
