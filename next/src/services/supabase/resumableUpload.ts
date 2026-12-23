@@ -42,11 +42,12 @@ async function createUpload(
   bucket: string,
   path: string,
   file: File,
+  contentType?: string,
 ): Promise<string> {
   const metadata = [
     ['bucketName', bucket],
     ['objectName', path],
-    ['contentType', file.type || 'application/octet-stream'],
+    ['contentType', contentType || file.type || 'application/octet-stream'],
     ['cacheControl', '3600'],
   ].map(([key, value]) => `${key} ${encodeMetadata(value)}`).join(',');
   const response = await fetch(endpoint, {
@@ -144,7 +145,7 @@ export async function uploadStorageFile(
   let offset = uploadUrl ? await readOffset(uploadUrl, headers) : -1;
   if (offset < 0) {
     window.localStorage.removeItem(key);
-    uploadUrl = await createUpload(endpoint, headers, bucket, path, file);
+    uploadUrl = await createUpload(endpoint, headers, bucket, path, file, options.contentType);
     window.localStorage.setItem(key, uploadUrl);
     offset = 0;
   }
@@ -173,7 +174,7 @@ export async function uploadStorageFile(
         } else {
           offset = await readOffset(uploadUrl, headers);
           if (offset < 0) {
-            uploadUrl = await createUpload(endpoint, headers, bucket, path, file);
+            uploadUrl = await createUpload(endpoint, headers, bucket, path, file, options.contentType);
             window.localStorage.setItem(key, uploadUrl);
             offset = 0;
           }
@@ -183,7 +184,7 @@ export async function uploadStorageFile(
         lastError = error;
         if (attempt === RETRY_DELAYS.length) break;
         await new Promise((resolve) => window.setTimeout(resolve, RETRY_DELAYS[attempt]));
-        const refreshed = await readOffset(uploadUrl, headers).catch(() => -1);
+        const refreshed = await readOffset(uploadUrl, headers);
         if (refreshed < 0) {
           uploadUrl = await createUpload(endpoint, headers, bucket, path, file);
           window.localStorage.setItem(key, uploadUrl);
