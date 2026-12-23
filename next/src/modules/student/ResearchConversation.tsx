@@ -132,10 +132,10 @@ export default function ResearchConversation({ project, onProjectCreated }: { pr
 
   useEffect(() => {
     let active = true;
-    setMessages([]);
     if (!project) { setLoading(false); return () => { active = false; }; }
     if (loadedProjectId.current === project.id) return () => { active = false; };
     loadedProjectId.current = project.id;
+    setMessages([]);
     setLoading(true); setError('');
     void Promise.resolve(requireSupabase().from('student_research_messages')
       .select('id,role,content,sources,created_at')
