@@ -186,7 +186,7 @@ export async function uploadStorageFile(
         await new Promise((resolve) => window.setTimeout(resolve, RETRY_DELAYS[attempt]));
         const refreshed = await readOffset(uploadUrl, headers);
         if (refreshed < 0) {
-          uploadUrl = await createUpload(endpoint, headers, bucket, path, file);
+          uploadUrl = await createUpload(endpoint, headers, bucket, path, file, options.contentType);
           window.localStorage.setItem(key, uploadUrl);
           offset = 0;
         } else {
