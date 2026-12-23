@@ -237,7 +237,7 @@ Deno.serve(async (request: Request) => {
       const content = requiredText(
         body.content_markdown,
         "content",
-        500,
+        20,
         30000,
       );
       const slug = requiredText(body.slug, "slug", 3, 100)
@@ -438,7 +438,7 @@ Deno.serve(async (request: Request) => {
         }, 422);
       }
 
-      return respond({ success: true, message: "Resource passed privacy, source, academic and clinical-safety checks and is now published." });
+      return respond({ success: true, message: "Resource passed privacy, source-rights, medical relevance, educational-value and clinical-safety checks and is now published." });
     }
 
     if (action === "withdraw") {
