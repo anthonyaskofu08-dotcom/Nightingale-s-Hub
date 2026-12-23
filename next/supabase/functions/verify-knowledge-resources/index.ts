@@ -300,15 +300,7 @@ Deno.serve(async (request: Request) => {
           source_check_status: sourcePassed ? "passed" : "failed",
           quality_check_status: relevancePassed && educationalValuePassed && clinicalSafetyPassed ? "passed" : "failed",
           publication_status: allChecksPassed ? "published" : "draft",
-          publication_block_reason: allChecksPassed
-            ? null
-            : [
-                !privacyPassed ? "Privacy check not passed" : null,
-                !sourcePassed ? "Source permissions not verified" : null,
-                !relevancePassed ? "Medical relevance check not passed" : null,
-                !educationalValuePassed ? "Educational value check not passed" : null,
-                !clinicalSafetyPassed ? "Clinical safety check not passed" : null,
-              ].filter(Boolean).join("; "),
+          publication_block_reason: allChecksPassed ? null : reasons.join(" "),
           published_at: allChecksPassed ? new Date().toISOString() : null,
           updated_at: new Date().toISOString(),
         };
