@@ -71,7 +71,6 @@ async function createUpload(
       'Tus-Resumable': '1.0.0',
       'Upload-Length': String(file.size),
       'Upload-Metadata': metadata,
-      'x-upsert': 'false',
     },
   });
   if (!response.ok) {
@@ -157,6 +156,7 @@ export async function uploadStorageFile(
     authorization: `Bearer ${await accessToken(client)}`,
   };
   let uploadUrl = window.localStorage.getItem(key) ?? '';
+  headers.authorization = `Bearer ${await accessToken(client)}`;
   let offset = uploadUrl ? await readOffset(uploadUrl, headers) : -1;
   if (offset < 0) {
     window.localStorage.removeItem(key);
@@ -176,6 +176,7 @@ export async function uploadStorageFile(
     let lastError: unknown;
     for (let attempt = 0; attempt <= RETRY_DELAYS.length && !completed; attempt++) {
       try {
+        headers.authorization = `Bearer ${await accessToken(client)}`;
         const nextOffset = await sendChunk(
           uploadUrl,
           headers,
@@ -199,6 +200,7 @@ export async function uploadStorageFile(
         lastError = error;
         if (attempt === RETRY_DELAYS.length) break;
         await new Promise((resolve) => window.setTimeout(resolve, RETRY_DELAYS[attempt]));
+        headers.authorization = `Bearer ${await accessToken(client)}`;
         const refreshed = await readOffset(uploadUrl, headers);
         if (refreshed < 0) {
           uploadUrl = await createUpload(endpoint, headers, bucket, path, file, options.contentType);
@@ -210,7 +212,7 @@ export async function uploadStorageFile(
       }
     }
     if (!completed) {
-      throw new Error(lastError instanceof Error ? lastError.message : 'Upload paused. Choose the same file again to resume.');
+      throw new Error(`${lastError instanceof Error ? lastError.message : 'Upload paused.'} Choose the same file again to resume from where it stopped.`);
     }
     options.onProgress?.(Math.min(99, Math.floor((offset / file.size) * 100)));
   }
