@@ -140,6 +140,7 @@ export default function ShortsWorkspace({ role }: Props) {
 
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [retryingId, setRetryingId] = useState('');
 
   const [error, setError] = useState('');
@@ -356,9 +357,10 @@ export default function ShortsWorkspace({ role }: Props) {
     }
 
     setBusy(true);
+    setUploadProgress(0);
     setError('');
     setMessage('');
-    setUploadFeedback('Uploading your video and starting automated screening…');
+    setUploadFeedback('Uploading your video…');
     setUploadFeedbackError(false);
 
     try {
@@ -369,7 +371,7 @@ export default function ShortsWorkspace({ role }: Props) {
         programme,
         unit,
         topic,
-      });
+      }, setUploadProgress);
 
       const feedback = result.message || 'Your video has been uploaded and screened.';
       setMessage(feedback);
@@ -978,7 +980,7 @@ export default function ShortsWorkspace({ role }: Props) {
             role={uploadFeedbackError ? 'alert' : 'status'}
             aria-live="polite"
           >
-            {uploadFeedback}
+            {uploadFeedback}{busy && file && file.size > 6 * 1024 * 1024 ? ` ${uploadProgress}% uploaded` : ''}
           </p>
         )}
 
