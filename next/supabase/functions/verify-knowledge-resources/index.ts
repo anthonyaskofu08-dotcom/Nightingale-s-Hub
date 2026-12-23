@@ -60,23 +60,26 @@ function containsPotentialPersonalData(value: string): boolean {
   return patterns.some((pattern) => pattern.test(value));
 }
 
-function hasMinimumStructure(resource: Resource): boolean {
-  const words = resource.content_markdown.trim().split(/\s+/).filter(Boolean);
-  // No fixed heading count, academic structure, citation style or essay format.
-  return resource.title.trim().length >= 3 && words.length >= 60;
-}
-
 function hasVerifiedPermissions(records: Provenance[]): boolean {
   if (records.length === 0) return false;
 
-  return records.every((record) =>
-    record.permission_status === "permitted" &&
-    record.verification_status === "verified" &&
-    typeof record.source_reference === "string" &&
-    record.source_reference.trim().length > 0 &&
-    typeof record.source_license === "string" &&
-    record.source_license.trim().length > 0
-  );
+  return records.every((record) => {
+    const permissionRecorded =
+      record.permission_status === "permitted" &&
+      record.verification_status === "verified";
+
+    // Private uploads are cleared by an explicit rights confirmation from an
+    // authenticated Global Administrator. They may not have a public URL/licence.
+    if (record.source_kind === "private_upload") return permissionRecorded;
+
+    // External/open sources and independently authored material retain
+    // identifying provenance and the applicable rights statement.
+    return permissionRecorded &&
+      typeof record.source_reference === "string" &&
+      record.source_reference.trim().length > 0 &&
+      typeof record.source_license === "string" &&
+      record.source_license.trim().length > 0;
+  });
 }
 
 async function assessQuality(
@@ -269,7 +272,6 @@ Deno.serve(async (request: Request) => {
         ].join("\n");
 
         const privacyScreenPassed = !containsPotentialPersonalData(content);
-        const structurePassed = hasMinimumStructure(resource);
 
         const { data: provenance, error: provenanceError } = await supabase
           .from("knowledge_resource_provenance")
@@ -280,7 +282,7 @@ Deno.serve(async (request: Request) => {
         const assessment = await assessQuality(resource, openAiKey, model);
 
         const privacyPassed = privacyScreenPassed && assessment.privacy_clear;
-        const relevancePassed = structurePassed && assessment.medically_relevant;
+        const relevancePassed = assessment.medically_relevant;
         const educationalValuePassed = assessment.educationally_useful;
         const clinicalSafetyPassed = assessment.clinically_safe;
         const sourcePassed = sourcePermissionPassed;
@@ -288,7 +290,6 @@ Deno.serve(async (request: Request) => {
 
         const reasons: string[] = [];
         if (!privacyPassed) reasons.push("Privacy: possible identifiable patient or personal information was detected.");
-        if (!structurePassed) reasons.push("Content: the material is too short or incomplete to be useful for learning.");
         if (!assessment.medically_relevant) reasons.push("Relevance: the material does not contain sufficiently relevant medical, nursing or healthcare knowledge.");
         if (!educationalValuePassed) reasons.push("Educational value: the material does not provide enough useful learning information.");
         if (!clinicalSafetyPassed) reasons.push("Clinical safety: potentially unsafe or seriously misleading clinical information was identified.");
