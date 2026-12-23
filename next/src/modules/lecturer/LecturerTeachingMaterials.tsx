@@ -5,6 +5,7 @@ import {
   getInstitutionTeachingMaterialUrl,
   listInstitutionTeachingMaterials,
   listMyTeachingMaterialInstitutions,
+  hasActiveIndependentLecturerSubscription,
   uploadInstitutionTeachingMaterial,
   type InstitutionTeachingMaterial,
   type TeachingMaterialInstitution,
@@ -20,6 +21,7 @@ export default function LecturerTeachingMaterials() {
   const [institutions, setInstitutions] = useState<TeachingMaterialInstitution[]>([]);
   const [materials, setMaterials] = useState<InstitutionTeachingMaterial[]>([]);
   const [institutionId, setInstitutionId] = useState('');
+  const [independentAccess, setIndependentAccess] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -36,12 +38,14 @@ export default function LecturerTeachingMaterials() {
   const [message, setMessage] = useState('');
 
   async function refresh() {
-    const [institutionRows, materialRows] = await Promise.all([
+    const [institutionRows, materialRows, independentAllowed] = await Promise.all([
       listMyTeachingMaterialInstitutions(),
       listInstitutionTeachingMaterials(),
+      hasActiveIndependentLecturerSubscription(),
     ]);
     setInstitutions(institutionRows);
     setMaterials(materialRows);
+    setIndependentAccess(independentAllowed);
     setInstitutionId((current) => current || institutionRows[0]?.id || '');
   }
 
@@ -66,7 +70,7 @@ export default function LecturerTeachingMaterials() {
     try {
       await uploadInstitutionTeachingMaterial({
         file,
-        institutionId,
+        institutionId: institutionId || undefined,
         title: title.trim() || file.name,
         description,
         category,
@@ -130,7 +134,7 @@ export default function LecturerTeachingMaterials() {
   return (
     <div className="module-workspace">
       <header className="module-workspace__header">
-        <Eyebrow>INSTITUTION TEACHING RESOURCES</Eyebrow>
+        <Eyebrow>LECTURER TEACHING RESOURCES</Eyebrow>
         <h1>Teaching Materials</h1>
       </header>
 
@@ -140,11 +144,19 @@ export default function LecturerTeachingMaterials() {
       <Card>
         <Eyebrow>UPLOAD MATERIAL</Eyebrow>
         <h2>Add teaching resource</h2>
-        {institutions.length === 0 ? (
-          <p className="muted">No active institution lecturer assignment is linked to this account. Ask your institution administrator to activate your lecturer role and institution membership.</p>
+        {!institutions.length && !independentAccess ? (
+          <p className="muted">An active institution lecturer assignment or an active independent lecturer subscription is required to upload teaching materials.</p>
         ) : (
           <div className="workspace-stack">
-            {institutions.length > 1 && (
+            {independentAccess && institutions.length > 0 && (
+              <label className="field-label">Publishing destination
+                <select value={institutionId || 'independent'} onChange={(event) => setInstitutionId(event.target.value === 'independent' ? '' : event.target.value)}>
+                  <option value="independent">My independent lecturer Library</option>
+                  {institutions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                </select>
+              </label>
+            )}
+            {!independentAccess && institutions.length > 1 && (
               <label className="field-label">Institution
                 <select value={institutionId} onChange={(event) => setInstitutionId(event.target.value)}>
                   {institutions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
@@ -181,7 +193,7 @@ export default function LecturerTeachingMaterials() {
               <input
                 id="lecturer-teaching-material-file"
                 type="file"
-                accept=".pdf,.docx,.pptx,.txt,.jpg,.jpeg,.png,.webp,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain,image/jpeg,image/png,image/webp"
+                accept=".pdf,.doc,.docx,.ppt,.pptx,.txt,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,text/plain"
                 onChange={(event) => setFile(event.target.files?.[0] ?? null)}
               />
             </label>
@@ -192,9 +204,9 @@ export default function LecturerTeachingMaterials() {
                 <option value="draft">Save as draft</option>
               </select>
             </label>
-            <p className="muted small-text">Private institution storage · Maximum 25 MB per file. Supported: PDF, DOCX, PPTX, TXT, JPG, PNG and WEBP.</p>
+            <p className="muted small-text">Private lecturer storage · Maximum 25 MB per file. Supported: PDF, DOC, DOCX, PPT, PPTX and TXT. Independent publishing requires an active lecturer subscription.</p>
             <div className="button-row">
-              <Button variant="primary" disabled={uploading || !file || !institutionId} onClick={handleUpload}>
+              <Button variant="primary" disabled={uploading || !file || (!institutionId && !independentAccess)} onClick={handleUpload}>
                 {uploading ? 'Uploading…' : 'Upload teaching material'}
               </Button>
             </div>
@@ -208,7 +220,7 @@ export default function LecturerTeachingMaterials() {
           <h2>Uploaded materials</h2>
         </div>
         {loading ? <Card><p className="muted">Loading teaching materials…</p></Card>
-          : materials.length === 0 ? <Card><p className="muted">No teaching materials have been uploaded to your authorised institution yet.</p></Card>
+          : materials.length === 0 ? <Card><p className="muted">No teaching materials have been uploaded to your authorised Library yet.</p></Card>
           : materials.map((material) => (
             <Card key={material.id}>
               <div className="section-heading">

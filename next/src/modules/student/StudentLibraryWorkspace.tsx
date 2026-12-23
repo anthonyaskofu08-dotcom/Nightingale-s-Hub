@@ -131,7 +131,7 @@ export default function StudentLibraryWorkspace({ screen, requireSubscription = 
       anchor.rel = 'noopener noreferrer';
       anchor.click();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The institution teaching material could not be opened.');
+      setError(cause instanceof Error ? cause.message : 'The teaching material could not be opened.');
     } finally {
       setOpeningInstitutionMaterialId('');
     }
@@ -158,9 +158,9 @@ export default function StudentLibraryWorkspace({ screen, requireSubscription = 
     {screen === 'catalogue' && institutionMaterials.length > 0 && (
       <section className="workspace-stack">
         <div className="workspace-section-head">
-          <Eyebrow>YOUR INSTITUTION</Eyebrow>
+          <Eyebrow>LECTURER-PUBLISHED MATERIALS</Eyebrow>
           <h2>Teaching materials</h2>
-          <p className="muted">Resources published by your lecturers for your institution.</p>
+          <p className="muted">Resources published by authorised institutional and independent lecturers.</p>
         </div>
         <div className="grid two">
           {institutionMaterials.filter((item) => !search.trim() || [item.title,item.description,item.category,item.programme ?? '',item.unit ?? '',item.topic ?? ''].join(' ').toLowerCase().includes(search.trim().toLowerCase())).map((material) => (
