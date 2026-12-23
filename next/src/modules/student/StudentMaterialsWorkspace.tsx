@@ -314,7 +314,7 @@ export default function StudentMaterialsWorkspace() {
         <h2>Upload study material</h2>
         <p className="muted">
           Upload PDF, DOCX, PPTX or TXT documents. Maximum file
-          size is 25 MB.
+          size is 50 MB.
         </p>
 
         <div className="workspace-stack">
