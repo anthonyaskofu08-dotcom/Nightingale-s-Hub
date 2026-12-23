@@ -301,3 +301,18 @@ input[type=checkbox]{width:18px!important;min-height:18px!important;accent-color
 .profile-notification-list + .button {
   width: 100%;
 }
+
+/* Responsive data tables: keep wide records readable without shrinking columns into illegibility. */
+.table-wrap{display:block;max-width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-inline:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#a9bdca #f1f5f8;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+.table-wrap:focus-within{outline:2px solid #168d8a;outline-offset:2px}
+.table-wrap table{width:100%;min-width:680px;table-layout:auto;border-collapse:separate;border-spacing:0;font-size:12px}
+.table-wrap th{position:sticky;top:0;z-index:1;border-bottom:1px solid var(--border);white-space:normal;line-height:1.45;vertical-align:bottom}
+.table-wrap td{min-width:90px;max-width:360px;overflow-wrap:anywhere;word-break:normal;vertical-align:top;line-height:1.55}
+.table-wrap td:first-child{min-width:150px}
+.table-wrap td:last-child{min-width:130px}
+.table-wrap tbody tr:nth-child(even){background:#fbfcfd}
+.table-wrap tbody tr:hover{background:#f3f8fa}
+.table-wrap td .button-row,.table-wrap td .table-actions{display:flex;flex-wrap:wrap;gap:6px;margin:0}
+.table-wrap td .button{max-width:100%;white-space:normal}
+@media(max-width:620px){.table-wrap{margin:0;max-width:100%;border-radius:9px}.table-wrap table{min-width:640px;font-size:11px}.table-wrap th,.table-wrap td{padding:10px 9px}.table-wrap td{max-width:240px}}
+
