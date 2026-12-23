@@ -122,7 +122,7 @@ export default function ResearchConversation({ project, onProjectCreated }: { pr
   const [messages, setMessages] = useState<Message[]>([]);
   const [draft, setDraft] = useState('');
   const [files, setFiles] = useState<File[]>([]);
-  const [loading, setLoading] = useState(Boolean(project));
+  const [loading, setLoading] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
@@ -212,12 +212,6 @@ export default function ResearchConversation({ project, onProjectCreated }: { pr
     <section className="research-chat" aria-label="Assignment Research">
       <div className="research-chat-messages" aria-live="polite" aria-busy={loading || sending}>
         {loading && <p className="research-chat-loading" role="status">Loading your research…</p>}
-        {!loading && messages.length === 0 && (
-          <div className="research-chat-welcome">
-            <h1>Assignment Research</h1>
-            <p>Type your assignment question or attach a photo, image or document.</p>
-          </div>
-        )}
         {messages.map((item) => (
           <article className={`research-message ${item.role}`} key={item.id}>
             <span className="research-message-author">{item.role === 'user' ? 'You' : "Nightingale's Hub Research Assistant"}</span>
@@ -232,12 +226,12 @@ export default function ResearchConversation({ project, onProjectCreated }: { pr
       {error && <p className="research-chat-error" role="alert">{error}</p>}
       <form className="research-chat-composer" onSubmit={(event) => void send(event)}>
         {files.length > 0 && <div className="research-attachment-list">{files.map((file) => <div key={`${file.name}-${file.size}`}><span>{file.name} · {formatSize(file.size)}</span><button type="button" onClick={() => setFiles((current) => current.filter((item) => item !== file))} aria-label={`Remove ${file.name}`}>×</button></div>)}</div>}
-        <textarea ref={textareaRef} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} rows={3} maxLength={5000} placeholder="Write your assignment question or instructions…" aria-label="Assignment question or instructions" disabled={loading || sending} />
-        <div className="research-chat-composer-footer">
-          <input ref={fileInputRef} type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf,.doc,.docx,.ppt,.pptx,.txt" onChange={(event) => addFiles(event.target.files)} disabled={loading || sending} aria-label="Attach photos, images or documents" />
-          <small className="muted">Remove patient names, ID numbers and contact details before attaching clinical material.</small>
-          <button className="button primary" type="submit" disabled={loading || sending || (!draft.trim() && files.length === 0)}>{sending ? 'Researching…' : 'Submit'}</button>
+        <div className="research-chat-input-row">
+          <button className="research-chat-attach" type="button" onClick={() => fileInputRef.current?.click()} disabled={loading || sending} aria-label="Attach a photo or document" title="Attach a photo or document">＋</button>
+          <textarea ref={textareaRef} value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} rows={1} maxLength={5000} placeholder="Ask a question…" aria-label="Ask a question" disabled={loading || sending} />
+          <button className="button primary research-chat-send" type="submit" disabled={loading || sending || (!draft.trim() && files.length === 0)}>{sending ? 'Sending…' : 'Send'}</button>
         </div>
+        <input className="research-chat-file-input" ref={fileInputRef} type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf,.doc,.docx,.ppt,.pptx,.txt" onChange={(event) => addFiles(event.target.files)} disabled={loading || sending} aria-label="Attach photos, images or documents" />
       </form>
     </section>
   );
