@@ -337,7 +337,7 @@ export default function AccountManagement() {
         ) : filtered.length === 0 ? (
           <p>No matching accounts found.</p>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap" role="region" aria-label="Registered account table" tabIndex={0}>
             <table>
               <thead>
                 <tr>
