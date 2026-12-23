@@ -1,5 +1,6 @@
 
 import { requireSupabase } from './client';
+import { getStableUploadPath, uploadStorageFile, type UploadProgress } from './resumableUpload';
 
 export type ShortsRole = 'student' | 'lecturer' | 'global_admin';
 export type ShortsModerationStatus =
@@ -93,14 +94,6 @@ function mapRow(row: Record<string, unknown>): NightingaleShort {
   };
 }
 
-function safeFilename(name: string) {
-  return (
-    name.normalize('NFKD')
-      .replace(/[^a-zA-Z0-9._-]/g, '_')
-      .slice(-120) || 'video'
-  );
-}
-
 async function readVideoDuration(file: File): Promise<number> {
   const url = URL.createObjectURL(file);
 
@@ -191,6 +184,7 @@ export async function listNightingaleShorts(
 export async function uploadNightingaleShort(
   file: File,
   input: ShortInput,
+  onUploadProgress?: UploadProgress,
 ) {
   const client = requireSupabase();
 
@@ -249,17 +243,13 @@ export async function uploadNightingaleShort(
     throw new Error('An active student, tutor, lecturer or Global Administrator account is required to upload a video.');
   }
 
-  const path = `${auth.user.id}/${crypto.randomUUID()}-${safeFilename(file.name)}`;
+  const path = getStableUploadPath(BUCKET, auth.user.id, file);
 
-  const { error: storageError } = await client.storage
-    .from(BUCKET)
-    .upload(path, file, {
-      upsert: false,
-      contentType: file.type,
-      cacheControl: '3600',
-    });
-
-  if (storageError) throw storageError;
+  await uploadStorageFile(client, BUCKET, path, file, {
+    cacheControl: '3600',
+    contentType: file.type,
+    onProgress: onUploadProgress,
+  });
 
   const { data: row, error: insertError } = await client
     .from('nightingale_shorts')

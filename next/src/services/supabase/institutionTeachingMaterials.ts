@@ -1,4 +1,5 @@
 import { requireSupabase } from './client';
+import { getStableUploadPath, uploadStorageFile, type UploadProgress } from './resumableUpload';
 
 export type TeachingMaterialInstitution = {
   id: string;
@@ -101,6 +102,7 @@ export async function uploadInstitutionTeachingMaterial(input: {
   unit?: string;
   topic?: string;
   publicationStatus?: 'draft' | 'published';
+  onUploadProgress?: UploadProgress;
 }): Promise<InstitutionTeachingMaterial> {
   const client = requireSupabase();
   const { data: auth, error: authError } = await client.auth.getUser();
@@ -122,14 +124,12 @@ export async function uploadInstitutionTeachingMaterial(input: {
     throw new Error('The selected file type does not match its file extension.');
   }
 
-  const safeName = input.file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-  const storagePath = `${input.institutionId}/${auth.user.id}/${crypto.randomUUID()}-${safeName}`;
-  const { error: uploadError } = await client.storage.from(BUCKET).upload(storagePath, input.file, {
+  const storagePath = getStableUploadPath(BUCKET, `${input.institutionId}/${auth.user.id}`, input.file);
+  await uploadStorageFile(client, BUCKET, storagePath, input.file, {
     cacheControl: '3600',
-    upsert: false,
     contentType: expectedMime,
+    onProgress: input.onUploadProgress,
   });
-  if (uploadError) throw uploadError;
 
   const { data, error: insertError } = await client
     .from('institution_teaching_materials')
