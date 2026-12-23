@@ -1,5 +1,5 @@
 import { requireSupabase } from './client';
-import { uploadStorageFile, type UploadProgress } from './resumableUpload';
+import { getStableUploadPath, uploadStorageFile, type UploadProgress } from './resumableUpload';
 
 export type StudentMaterial = {
   id: string;
@@ -143,9 +143,7 @@ export async function uploadStudentMaterial(
     throw new Error('Please sign in before uploading a study material.');
   }
 
-  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
-  const storagePath =
-    `${authData.user.id}/${crypto.randomUUID()}-${safeName}`;
+  const storagePath = getStableUploadPath(BUCKET, authData.user.id, file);
 
   await uploadStorageFile(supabase, BUCKET, storagePath, file, {
     cacheControl: '3600',
