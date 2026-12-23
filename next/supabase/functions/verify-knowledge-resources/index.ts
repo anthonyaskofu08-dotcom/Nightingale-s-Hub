@@ -60,12 +60,6 @@ function containsPotentialPersonalData(value: string): boolean {
   return patterns.some((pattern) => pattern.test(value));
 }
 
-function hasMinimumStructure(_resource: Resource): boolean {
-  // Content sufficiency is judged by the educational-usefulness assessment.
-  // No fixed word count, heading count, academic structure or citation format.
-  return true;
-}
-
 function hasVerifiedPermissions(records: Provenance[]): boolean {
   if (records.length === 0) return false;
 
