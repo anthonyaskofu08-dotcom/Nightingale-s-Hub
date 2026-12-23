@@ -88,6 +88,8 @@ export default function AssignmentWorkspace({ role }: AssignmentWorkspaceProps) 
   const [downloadLoading, setDownloadLoading] = useState<string | null>(null);
   const [briefFiles, setBriefFiles] = useState<Record<string,File>>({});
   const [briefBusyId, setBriefBusyId] = useState('');
+  const [briefUploadProgress, setBriefUploadProgress] = useState(0);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [lecturerScopes, setLecturerScopes] = useState<LecturerScope[]>([]);
   const [teachingUnits, setTeachingUnits] = useState<MyTeachingUnit[]>([]);
   const [unitOfferingId, setUnitOfferingId] = useState('');
@@ -228,8 +230,8 @@ export default function AssignmentWorkspace({ role }: AssignmentWorkspaceProps) 
 
   async function handleSaveBrief(assignment:Assignment) {
     const brief=briefFiles[assignment.id];if(!brief)return;
-    setBriefBusyId(assignment.id);setError('');setMessage('');
-    try{const updated=await assignmentRepository.saveAssignmentBrief(assignment,brief);setSelectedAssignment((current)=>current?.id===updated.id?updated:current);setBriefFiles((current)=>{const next={...current};delete next[assignment.id];return next;});setMessage('Supporting brief saved privately.');await loadAssignments();}
+    setBriefBusyId(assignment.id);setBriefUploadProgress(0);setError('');setMessage('');
+    try{const updated=await assignmentRepository.saveAssignmentBrief(assignment,brief,setBriefUploadProgress);setSelectedAssignment((current)=>current?.id===updated.id?updated:current);setBriefFiles((current)=>{const next={...current};delete next[assignment.id];return next;});setMessage('Supporting brief saved privately.');await loadAssignments();}
     catch(err){setError(err instanceof Error?err.message:'Supporting brief could not be saved.');}
     finally{setBriefBusyId('');}
   }
@@ -248,12 +250,13 @@ export default function AssignmentWorkspace({ role }: AssignmentWorkspaceProps) 
       setError('Attach a PDF/Word document or enter your work.');
       return;
     }
-    setSaving(true); setError(''); setMessage('');
+    setSaving(true); setUploadProgress(0); setError(''); setMessage('');
     try {
       await assignmentRepository.submitAssignment({
         assignment_id: selectedAssignment.id,
         submitted_text: submissionText.trim() || null,
         file,
+        onUploadProgress: setUploadProgress,
       });
       setSubmissionText(''); setFile(null);
       const fileInput = document.getElementById('assignment-submission-file') as HTMLInputElement | null;
@@ -414,7 +417,7 @@ export default function AssignmentWorkspace({ role }: AssignmentWorkspaceProps) 
                       <label style={{ display:'inline-flex',alignItems:'center',gap:8 }}>Supporting brief (PDF/DOC/DOCX/PPTX)
                         <input type="file" accept=".pdf,.doc,.docx,.pptx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation" onChange={(event)=>{const file=event.target.files?.[0];if(file)setBriefFiles((current)=>({...current,[assignment.id]:file}));}} />
                       </label>
-                      {briefFiles[assignment.id]&&<button type="button" style={buttonStyle} disabled={briefBusyId===assignment.id} onClick={()=>void handleSaveBrief(assignment)}>{briefBusyId===assignment.id?'Uploading brief…':'Save brief'}</button>}
+                      {briefFiles[assignment.id]&&<button type="button" style={buttonStyle} disabled={briefBusyId===assignment.id} onClick={()=>void handleSaveBrief(assignment)}>{briefBusyId===assignment.id?`Uploading brief… ${briefUploadProgress}%`:'Save brief'}</button>}
                       <button style={{ ...buttonStyle, background: '#0d9488' }} type="button" disabled={saving||briefBusyId===assignment.id} onClick={() => void handlePublish(assignment.id)}>Publish assignment</button>
                     </>
                   )}
@@ -453,7 +456,7 @@ export default function AssignmentWorkspace({ role }: AssignmentWorkspaceProps) 
                   <p style={{ color: 'var(--muted, #64748b)', fontSize: 12 }}>Maximum file size: {(MAX_ASSIGNMENT_FILE_SIZE / 1024 / 1024).toFixed(0)} MB. Files are stored privately.</p>
                 </div>
                 <button style={buttonStyle} type="submit" disabled={saving}>
-                  {saving ? 'Uploading and submitting...' : 'Submit assignment'}
+                  {saving ? (file && file.size > 6 * 1024 * 1024 ? `Uploading ${uploadProgress}%…` : 'Uploading and submitting...') : 'Submit assignment'}
                 </button>
               </form>
 
