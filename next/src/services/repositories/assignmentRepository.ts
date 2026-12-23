@@ -442,7 +442,7 @@ export const assignmentRepository = {
       throw new Error('Supporting documents must be PDF, DOC, DOCX or PPTX.');
     }
     const path = `${assignment.id}/brief/${crypto.randomUUID()}-${safeFilename(file.name)}`;
-    await uploadStorageFile(supabase, ASSIGNMENT_STORAGE_BUCKET, path, file, { upsert: false, cacheControl: '3600', contentType: accepted[extension], onProgress: onUploadProgress });
+    await uploadStorageFile(supabase, ASSIGNMENT_STORAGE_BUCKET, path, file, { cacheControl: '3600', contentType: accepted[extension], onProgress: onUploadProgress });
     const {data,error:updateError}=await supabase.from('assignments').update({attachment_path:path}).eq('id',assignment.id).eq('lecturer_id',lecturerId).eq('status','draft').select('*').single();
     if(updateError){await supabase.storage.from(ASSIGNMENT_STORAGE_BUCKET).remove([path]);throw updateError;}
     if(assignment.attachment_path){
