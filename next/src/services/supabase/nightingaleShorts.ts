@@ -1,6 +1,6 @@
 
 import { requireSupabase } from './client';
-import { uploadStorageFile, type UploadProgress } from './resumableUpload';
+import { getStableUploadPath, uploadStorageFile, type UploadProgress } from './resumableUpload';
 
 export type ShortsRole = 'student' | 'lecturer' | 'global_admin';
 export type ShortsModerationStatus =
@@ -251,7 +251,7 @@ export async function uploadNightingaleShort(
     throw new Error('An active student, tutor, lecturer or Global Administrator account is required to upload a video.');
   }
 
-  const path = `${auth.user.id}/${crypto.randomUUID()}-${safeFilename(file.name)}`;
+  const path = getStableUploadPath(BUCKET, auth.user.id, file);
 
   await uploadStorageFile(client, BUCKET, path, file, {
     cacheControl: '3600',
