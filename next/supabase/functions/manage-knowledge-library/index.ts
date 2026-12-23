@@ -91,13 +91,28 @@ async function finishAudit(
   admin: AdminContext["admin"],
   auditId: number,
   outcome: "success" | "failed",
-  _reason?: string,
+  reason?: string,
 ) {
+  const { data: audit, error: readError } = await admin
+    .from("audit_events")
+    .select("metadata")
+    .eq("id", auditId)
+    .maybeSingle();
+
+  if (readError) {
+    console.error("Could not read audit metadata:", readError.message);
+  }
+
+  const metadata = {
+    ...(audit?.metadata && typeof audit.metadata === "object"
+      ? audit.metadata
+      : {}),
+    ...(reason ? { failure_reason: reason.slice(0, 1000) } : {}),
+  };
+
   const { error } = await admin
     .from("audit_events")
-    .update({
-      outcome,
-    })
+    .update({ outcome, metadata })
     .eq("id", auditId);
 
   if (error) {
@@ -366,15 +381,43 @@ Deno.serve(async (request: Request) => {
         },
       );
       const verification = await verificationResponse.json().catch(() => null);
+      const result = verification?.results?.[0];
       const published = verification?.published === 1;
-      await finishAudit(admin, auditId, published ? "success" : "failed",
-        verification?.results?.[0]?.feedback ?? verification?.error ?? "Resource did not pass all publication checks.");
+      const verificationReason =
+        (typeof result?.error === "string" && result.error.trim())
+          ? result.error.trim()
+          : (typeof result?.feedback === "string" && result.feedback.trim())
+            ? result.feedback.trim()
+            : (typeof verification?.error === "string" && verification.error.trim())
+              ? verification.error.trim()
+              : "The verifier did not return a reason.";
+
+      await finishAudit(
+        admin,
+        auditId,
+        published ? "success" : "failed",
+        published ? undefined : verificationReason,
+      );
+
       if (!verificationResponse.ok || !published) {
-        const feedback = verification?.results?.[0]?.feedback;
-        throw new Error(typeof feedback === "string" && feedback.trim()
-          ? `The resource did not pass publication checks: ${feedback}`
-          : "The resource did not pass all privacy, source, academic and clinical-safety checks.");
+        const checks = result
+          ? {
+              privacyPassed: result.privacyPassed === true,
+              sourcePassed: result.sourcePassed === true,
+              qualityPassed: result.qualityPassed === true,
+            }
+          : undefined;
+
+        return respond({
+          error: `Verification could not be completed: ${verificationReason}`,
+          verification: {
+            checked: verification?.checked ?? 0,
+            held: verification?.held ?? 0,
+            checks,
+          },
+        }, 422);
       }
+
       return respond({ success: true, message: "Resource passed privacy, source, academic and clinical-safety checks and is now published." });
     }
 
