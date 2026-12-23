@@ -1,5 +1,6 @@
 
 import { requireSupabase } from '../supabase/client';
+import { uploadStorageFile, type UploadProgress } from '../supabase/resumableUpload';
 
 export const MAX_ASSIGNMENT_FILE_SIZE = 50 * 1024 * 1024;
 export const MAX_ASSIGNMENT_BRIEF_SIZE = 50 * 1024 * 1024;
@@ -119,6 +120,7 @@ export interface SubmitAssignmentInput {
   mime_type?: string | null;
   file_size?: number | null;
   submitted_text?: string | null;
+  onUploadProgress?: UploadProgress;
 }
 
 export interface GradeAssignmentInput {
@@ -287,15 +289,11 @@ export const assignmentRepository = {
       uploadedPath =
         `${input.assignment_id}/${studentId}/${uniqueFilename}`;
 
-      const { error: uploadError } = await supabase.storage
-        .from(ASSIGNMENT_STORAGE_BUCKET)
-        .upload(uploadedPath, file, {
-          cacheControl: '3600',
-          upsert: false,
-          contentType: file.type || undefined,
-        });
-
-      if (uploadError) throw uploadError;
+      await uploadStorageFile(supabase, ASSIGNMENT_STORAGE_BUCKET, uploadedPath, file, {
+        cacheControl: '3600',
+        contentType: file.type || undefined,
+        onProgress: input.onUploadProgress,
+      });
     }
 
     const { data, error } = await supabase
@@ -425,7 +423,7 @@ export const assignmentRepository = {
     return data.signedUrl;
   },
 
-  async saveAssignmentBrief(assignment: Assignment, file: File): Promise<Assignment> {
+  async saveAssignmentBrief(assignment: Assignment, file: File, onUploadProgress?: UploadProgress): Promise<Assignment> {
     const supabase = requireSupabase();
     const lecturerId = await getCurrentUserId();
     if (assignment.lecturer_id !== lecturerId || assignment.status !== 'draft') {
@@ -444,8 +442,7 @@ export const assignmentRepository = {
       throw new Error('Supporting documents must be PDF, DOC, DOCX or PPTX.');
     }
     const path = `${assignment.id}/brief/${crypto.randomUUID()}-${safeFilename(file.name)}`;
-    const {error:uploadError}=await supabase.storage.from(ASSIGNMENT_STORAGE_BUCKET).upload(path,file,{upsert:false,cacheControl:'3600',contentType:accepted[extension]});
-    if(uploadError)throw uploadError;
+    await uploadStorageFile(supabase, ASSIGNMENT_STORAGE_BUCKET, path, file, { upsert: false, cacheControl: '3600', contentType: accepted[extension], onProgress: onUploadProgress });
     const {data,error:updateError}=await supabase.from('assignments').update({attachment_path:path}).eq('id',assignment.id).eq('lecturer_id',lecturerId).eq('status','draft').select('*').single();
     if(updateError){await supabase.storage.from(ASSIGNMENT_STORAGE_BUCKET).remove([path]);throw updateError;}
     if(assignment.attachment_path){
