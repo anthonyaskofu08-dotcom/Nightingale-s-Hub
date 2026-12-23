@@ -25,7 +25,7 @@ export type InstitutionTeachingMaterial = {
 };
 
 const BUCKET = 'institution-teaching-materials';
-const MAX_FILE_BYTES = 25 * 1024 * 1024;
+const MAX_FILE_BYTES = 50 * 1024 * 1024;
 
 const MIME_BY_EXTENSION: Record<string, string> = {
   pdf: 'application/pdf',
@@ -110,7 +110,7 @@ export async function uploadInstitutionTeachingMaterial(input: {
   if (!input.institutionId) throw new Error('Choose an authorised institution.');
   if (!input.title.trim()) throw new Error('Enter a title for this teaching material.');
   if (input.file.size <= 0 || input.file.size > MAX_FILE_BYTES) {
-    throw new Error('Choose a file no larger than 25 MB.');
+    throw new Error('Choose a file no larger than 50 MB.');
   }
 
   const extension = input.file.name.split('.').pop()?.toLowerCase() ?? '';
