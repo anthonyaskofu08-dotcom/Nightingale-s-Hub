@@ -95,6 +95,7 @@ export default function StudentMaterialsWorkspace() {
   const [responses, setResponses] = useState<StudentLearningResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [generating, setGenerating] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [retrying, setRetrying] = useState<string | null>(null);
@@ -146,6 +147,7 @@ export default function StudentMaterialsWorkspace() {
     }
 
     setUploading(true);
+    setUploadProgress(0);
     setError('');
     setMessage('');
 
@@ -154,6 +156,7 @@ export default function StudentMaterialsWorkspace() {
         selectedFile,
         title.trim() || selectedFile.name,
         category,
+        setUploadProgress,
       );
 
       setSelectedFile(null);
@@ -369,7 +372,7 @@ export default function StudentMaterialsWorkspace() {
               disabled={uploading || !selectedFile}
               onClick={handleUpload}
             >
-              {uploading ? 'Uploading...' : 'Upload material'}
+              {uploading ? (selectedFile && selectedFile.size > 6 * 1024 * 1024 ? `Uploading ${uploadProgress}%…` : 'Uploading...') : 'Upload material'}
             </Button>
           </div>
         </div>
