@@ -231,8 +231,7 @@ export default function KnowledgeLibraryAdmin({ onBack }: { onBack: () => void }
       <Eyebrow>PLATFORM CONTENT GOVERNANCE</Eyebrow>
       <h1>Nursing Catalogue · Knowledge Library</h1>
       <p className="muted">
-        Manage central learning resources. Edits return resources to draft until
-        privacy, source and quality checks pass again.
+        Review medical relevance, educational value, clinical safety, privacy and redistribution permission. A fixed academic format or citation style is not required.
       </p>
       <BulkUnitNotesUpload onImported={() => void reload()} />
       <Card>
@@ -262,8 +261,27 @@ export default function KnowledgeLibraryAdmin({ onBack }: { onBack: () => void }
                 <p><b>Contributor:</b> {resource.contributor}</p>
                 <p><b>Created:</b> {dateLabel(resource.created_at)}</p>
                 <p><b>Publication:</b> <span className="status-chip">{resource.publication_status}</span></p>
-                <p><b>Checks:</b> Privacy {resource.privacy_check_status} · Source {resource.source_check_status} · Quality {resource.quality_check_status}</p>
-                {resource.publication_block_reason && <p className="muted">{resource.publication_block_reason}</p>}
+                <p><b>Checks:</b> Privacy {resource.privacy_check_status} · Source rights {resource.source_check_status} · Medical relevance / safety {resource.quality_check_status}</p>
+                {resource.publication_block_reason && (
+                  <div className="card" role="note" aria-label="Verification findings">
+                    <h3>Why this material was held</h3>
+                    <p>{resource.publication_block_reason}</p>
+                    <p className="muted">Correct the content or source-permission record, then verify again. Formatting or citation style alone should not cause rejection.</p>
+                  </div>
+                )}
+                {resource.provenance && resource.provenance.length > 0 && (
+                  <details>
+                    <summary>Source and permission records ({resource.provenance.length})</summary>
+                    {resource.provenance.map((source, index) => (
+                      <div key={source.source_kind + '-' + index}>
+                        <p><b>{source.source_title || source.source_kind.replaceAll('_', ' ')}</b></p>
+                        <p className="muted">{source.source_reference || 'No source reference recorded'}</p>
+                        <p className="muted">Permission: {source.permission_status} · Verification: {source.verification_status}</p>
+                        <p className="muted">{source.source_license || 'No licence or authorship statement recorded'}</p>
+                      </div>
+                    ))}
+                  </details>
+                )}
                 <div className="button-row">
                   {resource.publication_status !== 'published' &&
                     <Button variant="primary" onClick={() => void publish(resource)} disabled={busy}>Verify and publish</Button>}
