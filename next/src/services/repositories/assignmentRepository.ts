@@ -1,6 +1,6 @@
 
 import { requireSupabase } from '../supabase/client';
-import { uploadStorageFile, type UploadProgress } from '../supabase/resumableUpload';
+import { getStableUploadPath, uploadStorageFile, type UploadProgress } from '../supabase/resumableUpload';
 
 export const MAX_ASSIGNMENT_FILE_SIZE = 50 * 1024 * 1024;
 export const MAX_ASSIGNMENT_BRIEF_SIZE = 50 * 1024 * 1024;
@@ -283,11 +283,7 @@ export const assignmentRepository = {
     if (file) {
       validateAssignmentFile(file);
 
-      const filename = safeFilename(file.name);
-      const uniqueFilename = `${crypto.randomUUID()}-${filename}`;
-
-      uploadedPath =
-        `${input.assignment_id}/${studentId}/${uniqueFilename}`;
+      uploadedPath = getStableUploadPath(ASSIGNMENT_STORAGE_BUCKET, `${input.assignment_id}/${studentId}`, file);
 
       await uploadStorageFile(supabase, ASSIGNMENT_STORAGE_BUCKET, uploadedPath, file, {
         cacheControl: '3600',
@@ -441,7 +437,7 @@ export const assignmentRepository = {
     if (!extension || !accepted[extension] || (file.type && file.type !== accepted[extension])) {
       throw new Error('Supporting documents must be PDF, DOC, DOCX or PPTX.');
     }
-    const path = `${assignment.id}/brief/${crypto.randomUUID()}-${safeFilename(file.name)}`;
+    const path = getStableUploadPath(ASSIGNMENT_STORAGE_BUCKET, `${assignment.id}/brief`, file);
     await uploadStorageFile(supabase, ASSIGNMENT_STORAGE_BUCKET, path, file, { cacheControl: '3600', contentType: accepted[extension], onProgress: onUploadProgress });
     const {data,error:updateError}=await supabase.from('assignments').update({attachment_path:path}).eq('id',assignment.id).eq('lecturer_id',lecturerId).eq('status','draft').select('*').single();
     if(updateError){await supabase.storage.from(ASSIGNMENT_STORAGE_BUCKET).remove([path]);throw updateError;}
