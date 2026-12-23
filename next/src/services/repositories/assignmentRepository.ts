@@ -1,16 +1,19 @@
 
 import { requireSupabase } from '../supabase/client';
 
-export const MAX_ASSIGNMENT_FILE_SIZE = 10 * 1024 * 1024;
-export const MAX_ASSIGNMENT_BRIEF_SIZE = 25 * 1024 * 1024;
+export const MAX_ASSIGNMENT_FILE_SIZE = 50 * 1024 * 1024;
+export const MAX_ASSIGNMENT_BRIEF_SIZE = 50 * 1024 * 1024;
 export const ASSIGNMENT_STORAGE_BUCKET = 'assignment-files';
 
-const ALLOWED_FILE_EXTENSIONS = ['pdf', 'doc', 'docx'];
+const ALLOWED_FILE_EXTENSIONS = ['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png', 'webp'];
 
 const ALLOWED_MIME_TYPES = [
   'application/pdf',
   'application/msword',
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'image/jpeg',
+  'image/png',
+  'image/webp',
 ];
 
 export type AssignmentStatus =
@@ -145,13 +148,13 @@ function validateAssignmentFile(file: File): void {
   }
 
   if (file.size > MAX_ASSIGNMENT_FILE_SIZE) {
-    throw new Error('The document must not exceed 10 MB.');
+    throw new Error('The file must not exceed 50 MB.');
   }
 
   const extension = file.name.split('.').pop()?.toLowerCase();
 
   if (!extension || !ALLOWED_FILE_EXTENSIONS.includes(extension)) {
-    throw new Error('Only PDF, DOC and DOCX documents are accepted.');
+    throw new Error('Upload a PDF, DOC, DOCX or an image (JPG, PNG or WEBP).');
   }
 
   if (file.type && !ALLOWED_MIME_TYPES.includes(file.type)) {
@@ -429,7 +432,7 @@ export const assignmentRepository = {
       throw new Error('Only the responsible lecturer can attach a brief to a draft.');
     }
     if (file.size <= 0 || file.size > MAX_ASSIGNMENT_BRIEF_SIZE) {
-      throw new Error('Choose a supporting document no larger than 25 MB.');
+      throw new Error('Choose a supporting document no larger than 50 MB.');
     }
     const extension = file.name.split('.').pop()?.toLowerCase();
     const accepted: Record<string,string> = {
