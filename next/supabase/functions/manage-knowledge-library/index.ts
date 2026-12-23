@@ -183,10 +183,26 @@ Deno.serve(async (request: Request) => {
         throw new Error("Could not load Knowledge Library resources.");
       }
 
+      const resourceIds = (data ?? []).map((resource) => resource.id);
+      const { data: provenance, error: provenanceError } = resourceIds.length
+        ? await admin.from("knowledge_resource_provenance")
+            .select("resource_id,source_kind,source_reference,source_title,source_license,permission_status,verification_status")
+            .in("resource_id", resourceIds)
+        : { data: [], error: null };
+      if (provenanceError) throw new Error("Could not load learning-resource source and permission details.");
+
+      const sourcesByResource = new Map<string, typeof provenance>();
+      for (const source of provenance ?? []) {
+        const current = sourcesByResource.get(source.resource_id) ?? [];
+        current.push(source);
+        sourcesByResource.set(source.resource_id, current);
+      }
+
       return respond({
         resources: (data ?? []).map((resource) => ({
           ...resource,
           contributor: "Nightingale's Hub — System-generated",
+          provenance: sourcesByResource.get(resource.id) ?? [],
         })),
       });
     }
@@ -384,13 +400,15 @@ Deno.serve(async (request: Request) => {
       const result = verification?.results?.[0];
       const published = verification?.published === 1;
       const verificationReason =
-        (typeof result?.error === "string" && result.error.trim())
-          ? result.error.trim()
-          : (typeof result?.feedback === "string" && result.feedback.trim())
-            ? result.feedback.trim()
-            : (typeof verification?.error === "string" && verification.error.trim())
-              ? verification.error.trim()
-              : "The verifier did not return a reason.";
+        (Array.isArray(result?.reasons) && result.reasons.length)
+          ? result.reasons.filter((item: unknown) => typeof item === "string").join(" ")
+          : (typeof result?.error === "string" && result.error.trim())
+            ? result.error.trim()
+            : (typeof result?.feedback === "string" && result.feedback.trim())
+              ? result.feedback.trim()
+              : (typeof verification?.error === "string" && verification.error.trim())
+                ? verification.error.trim()
+                : "The verifier did not return a reason.";
 
       await finishAudit(
         admin,
@@ -404,7 +422,9 @@ Deno.serve(async (request: Request) => {
           ? {
               privacyPassed: result.privacyPassed === true,
               sourcePassed: result.sourcePassed === true,
-              qualityPassed: result.qualityPassed === true,
+              relevancePassed: result.relevancePassed === true,
+              educationalValuePassed: result.educationalValuePassed === true,
+              clinicalSafetyPassed: result.clinicalSafetyPassed === true,
             }
           : undefined;
 
