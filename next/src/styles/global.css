@@ -301,3 +301,32 @@ input[type=checkbox]{width:18px!important;min-height:18px!important;accent-color
 .profile-notification-list + .button {
   width: 100%;
 }
+
+/* Responsive data tables: keep wide records readable without shrinking columns into illegibility. */
+.table-wrap{display:block;max-width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-inline:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#a9bdca #f1f5f8;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+.table-wrap:focus-within{outline:2px solid #168d8a;outline-offset:2px}
+.table-wrap table{width:100%;min-width:680px;table-layout:auto;border-collapse:separate;border-spacing:0;font-size:12px}
+.table-wrap th{position:sticky;top:0;z-index:1;border-bottom:1px solid var(--border);white-space:normal;line-height:1.45;vertical-align:bottom}
+.table-wrap td{min-width:90px;max-width:360px;overflow-wrap:anywhere;word-break:normal;vertical-align:top;line-height:1.55}
+.table-wrap td:first-child{min-width:150px}
+.table-wrap td:last-child{min-width:130px}
+.table-wrap tbody tr:nth-child(even){background:#fbfcfd}
+.table-wrap tbody tr:hover{background:#f3f8fa}
+.table-wrap td .button-row,.table-wrap td .table-actions{display:flex;flex-wrap:wrap;gap:6px;margin:0}
+.table-wrap td .button{max-width:100%;white-space:normal}
+@media(max-width:620px){.table-wrap{margin:0;max-width:100%;border-radius:9px}.table-wrap table{min-width:640px;font-size:11px}.table-wrap th,.table-wrap td{padding:10px 9px}.table-wrap td{max-width:240px}}
+
+
+
+/* Finance and student statement tables share the same accessible responsive treatment. */
+.table-scroll{display:block;width:100%;max-width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-inline:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:#a9bdca #f1f5f8;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
+.table-scroll:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.table-scroll table{width:100%;min-width:720px;table-layout:auto;border-collapse:separate;border-spacing:0;font-size:12px}
+.table-scroll th{position:sticky;top:0;z-index:1;border-bottom:1px solid var(--border);white-space:normal;line-height:1.45;vertical-align:bottom}
+.table-scroll td{min-width:90px;max-width:320px;overflow-wrap:anywhere;word-break:normal;vertical-align:top;line-height:1.55}
+.table-scroll td:first-child{min-width:120px}
+.table-scroll tbody tr:nth-child(even){background:#fbfcfd}
+.table-scroll tbody tr:hover{background:#f3f8fa}
+.table-scroll td .button{max-width:100%;white-space:normal}
+@media(max-width:620px){.table-scroll{margin:0;max-width:100%;border-radius:9px}.table-scroll table{min-width:680px;font-size:11px}.table-scroll th,.table-scroll td{padding:10px 9px}.table-scroll td{max-width:220px}}
+@media print{.table-wrap,.table-scroll{overflow:visible!important;border:0!important}.table-wrap table,.table-scroll table{min-width:0!important;font-size:9px!important}}

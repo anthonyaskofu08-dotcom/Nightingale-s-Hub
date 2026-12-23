@@ -181,7 +181,7 @@ export default function RegisteredUsers() {
       </Card>
       {loading ? <Card>Loading registered users…</Card> : visible.length === 0 ? <Card>No registered users match these filters.</Card> : (
         <Card>
-          <div className="table-wrap">
+          <div className="table-wrap" role="region" aria-label="Registered user table" tabIndex={0}>
             <table>
               <thead><tr><th>User</th><th>Account type and institution</th><th>Status</th><th>Registered</th><th>Last sign-in</th></tr></thead>
               <tbody>
