@@ -91,7 +91,8 @@ async function readOffset(uploadUrl: string, headers: Record<string, string>): P
     if (response.status === 404 || response.status === 410) return -1;
     throw new Error(`Could not resume the upload (HTTP ${response.status}).`);
   }
-  const offset = Number(response.headers.get('Upload-Offset'));
+  const offsetHeader = response.headers.get('Upload-Offset');
+  const offset = offsetHeader === null ? Number.NaN : Number(offsetHeader);
   if (!Number.isFinite(offset) || offset < 0) throw new Error('Storage returned an invalid upload position.');
   return offset;
 }
@@ -116,7 +117,8 @@ function sendChunk(
     request.timeout = 120000;
     request.onload = () => {
       if (request.status === 204) {
-        const nextOffset = Number(request.getResponseHeader('Upload-Offset'));
+        const offsetHeader = request.getResponseHeader('Upload-Offset');
+        const nextOffset = offsetHeader === null ? offset + chunk.size : Number(offsetHeader);
         resolve(Number.isFinite(nextOffset) ? nextOffset : offset + chunk.size);
         return;
       }
