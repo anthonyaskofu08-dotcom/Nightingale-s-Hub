@@ -440,12 +440,12 @@ export default function AssignmentWorkspace({ role }: AssignmentWorkspaceProps) 
                 <h4>Submit your assignment</h4>
                 <textarea style={{ ...fieldStyle, minHeight: 180, resize: 'vertical' }} placeholder="You may enter your completed work here..." value={submissionText} onChange={(e) => setSubmissionText(e.target.value)} />
                 <div style={{ margin: '12px 0' }}>
-                  <label>Attach PDF, DOC or DOCX (maximum 10 MB)
+                  <label>Attach PDF, DOC, DOCX or an image (maximum 50 MB)
                     <input
                       id="assignment-submission-file"
                       style={{ display: 'block', marginTop: 8 }}
                       type="file"
-                      accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                      accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document,image/jpeg,image/png,image/webp"
                       onChange={(e) => setFile(e.target.files?.[0] ?? null)}
                     />
                   </label>
