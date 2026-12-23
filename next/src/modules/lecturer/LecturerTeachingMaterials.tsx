@@ -30,6 +30,7 @@ export default function LecturerTeachingMaterials() {
   const [publicationStatus, setPublicationStatus] = useState<'draft' | 'published'>('published');
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
   const [openingId, setOpeningId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -61,6 +62,7 @@ export default function LecturerTeachingMaterials() {
       return;
     }
     setUploading(true);
+    setUploadProgress(0);
     setError('');
     setMessage('');
     try {
@@ -74,6 +76,7 @@ export default function LecturerTeachingMaterials() {
         unit,
         topic,
         publicationStatus,
+        onUploadProgress: setUploadProgress,
       });
       setFile(null);
       setTitle('');
@@ -192,10 +195,10 @@ export default function LecturerTeachingMaterials() {
                 <option value="draft">Save as draft</option>
               </select>
             </label>
-            <p className="muted small-text">Private institution storage · Maximum 25 MB per file. Supported: PDF, DOCX, PPTX, TXT, JPG, PNG and WEBP.</p>
+            <p className="muted small-text">Private institution storage · Maximum 50 MB per file. Supported: PDF, DOCX, PPTX, TXT, JPG, PNG and WEBP.</p>
             <div className="button-row">
               <Button variant="primary" disabled={uploading || !file || !institutionId} onClick={handleUpload}>
-                {uploading ? 'Uploading…' : 'Upload teaching material'}
+                {uploading ? (file && file.size > 6 * 1024 * 1024 ? `Uploading ${uploadProgress}%…` : 'Uploading…') : 'Upload teaching material'}
               </Button>
             </div>
           </div>
