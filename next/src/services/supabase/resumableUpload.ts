@@ -6,6 +6,20 @@ const RETRY_DELAYS = [1000, 3000, 5000, 10000];
 
 export type UploadProgress = (percentage: number) => void;
 
+function uploadPathKey(bucket: string, prefix: string, file: File): string {
+  return `nightingale-upload-path:${bucket}:${prefix}:${file.name}:${file.size}:${file.lastModified}`;
+}
+
+export function getStableUploadPath(bucket: string, prefix: string, file: File): string {
+  const key = uploadPathKey(bucket, prefix, file);
+  const existing = window.localStorage.getItem(key);
+  if (existing) return existing;
+  const safeName = file.name.normalize('NFKD').replace(/[^a-zA-Z0-9._-]/g, '_').replace(/_+/g, '_').slice(-150) || 'upload';
+  const path = `${prefix ? `${prefix}/` : ''}${crypto.randomUUID()}-${safeName}`;
+  window.localStorage.setItem(key, path);
+  return path;
+}
+
 function encodeMetadata(value: string): string {
   const bytes = new TextEncoder().encode(value);
   let binary = '';
@@ -131,6 +145,7 @@ export async function uploadStorageFile(
       contentType: options.contentType || file.type || undefined,
     });
     if (error) throw error;
+    window.localStorage.removeItem(uploadPathKey(bucket, path.slice(0, path.lastIndexOf('/')), file));
     options.onProgress?.(100);
     return;
   }
@@ -201,5 +216,6 @@ export async function uploadStorageFile(
   }
 
   window.localStorage.removeItem(key);
+  window.localStorage.removeItem(uploadPathKey(bucket, path.slice(0, path.lastIndexOf('/')), file));
   options.onProgress?.(100);
 }
