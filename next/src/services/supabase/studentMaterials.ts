@@ -54,7 +54,7 @@ type StudentLearningResponseRow = {
 };
 
 const BUCKET = 'student-study-library';
-const MAX_FILE_SIZE = 25 * 1024 * 1024;
+const MAX_FILE_SIZE = 50 * 1024 * 1024;
 
 const ALLOWED_MIME_TYPES: Record<string, string> = {
   pdf: 'application/pdf',
@@ -118,7 +118,7 @@ export async function uploadStudentMaterial(
   const supabase = requireSupabase();
 
   if (file.size <= 0 || file.size > MAX_FILE_SIZE) {
-    throw new Error('Choose a document that is no larger than 25 MB.');
+    throw new Error('Choose a document that is no larger than 50 MB.');
   }
 
   const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
