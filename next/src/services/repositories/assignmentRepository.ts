@@ -164,14 +164,6 @@ function validateAssignmentFile(file: File): void {
   }
 }
 
-function safeFilename(filename: string): string {
-  return filename
-    .normalize('NFKD')
-    .replace(/[^a-zA-Z0-9._-]/g, '_')
-    .replace(/_+/g, '_')
-    .slice(-150);
-}
-
 export const assignmentRepository = {
   // -----------------------------------------
   // LECTURER: CREATE ASSIGNMENT
