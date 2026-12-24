@@ -82,13 +82,21 @@ export async function deleteKnowledgeResource(resourceId: string): Promise<void>
   await invokeManagement({ action: 'delete', resourceId });
 }
 
+export type KnowledgePublicationReview = {
+  privacy: boolean;
+  sourceRights: boolean;
+  medicalRelevance: boolean;
+  educationalValue: boolean;
+  clinicalSafety: boolean;
+};
+
 export async function publishKnowledgeResource(
   resourceId: string,
-  confirmSourceRights: boolean,
+  review: KnowledgePublicationReview,
 ): Promise<void> {
   await invokeManagement({
     action: 'publish',
     resourceId,
-    confirmSourceRights,
+    review,
   });
 }
