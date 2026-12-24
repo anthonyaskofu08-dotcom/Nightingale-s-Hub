@@ -175,12 +175,12 @@ export function Topbar({
             <div className="profile-menu-panel">
               <strong className="profile-menu-name">{displayName || 'My Account'}</strong>
               <p className="profile-menu-academic">
-                {academicDetails || 'Academic details are loading...'}
+                {portal === 'student' ? (academicDetails || 'Loading profile...') : portalNames[portal]}
               </p>
               {portal === 'student' && (
                 <>
                   <div className="profile-menu-actions">
-                    <strong>Notifications{unreadCount ? ` · ${unreadCount} unread` : ''}</strong>
+                    <strong>Notifications{unreadCount ? ` (${unreadCount} unread)` : ''}</strong>
                     <button type="button" className="button" onClick={() => onNavigate('profile')}>
                       View full profile
                     </button>
