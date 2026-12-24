@@ -121,6 +121,9 @@ Deno.serve(async (request) => {
       return respond({ error: "Research conversation could not be loaded." }, 503);
     }
 
+    if (Deno.env.get("AI_FEATURES_ENABLED") !== "true") {
+      return respond({ error: "Assignment Research AI is temporarily disabled while paid AI usage is paused. You can continue using published Library materials and other learning services." }, 503);
+    }
     const apiKey = Deno.env.get("OPENAI_API_KEY");
     if (!apiKey) return respond({ error: "The AI research service is not configured." }, 503);
 
