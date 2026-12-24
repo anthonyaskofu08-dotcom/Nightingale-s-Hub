@@ -12,6 +12,7 @@ import {
 import type {
   KnowledgeResource,
   KnowledgeResourceInput,
+  KnowledgePublicationReview,
 } from '../../services/supabase/knowledgeLibrary';
 
 const RESOURCE_TYPES = [
@@ -37,6 +38,7 @@ export default function KnowledgeLibraryAdmin({ onBack }: { onBack: () => void }
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<KnowledgeResource | null>(null);
   const [form, setForm] = useState<KnowledgeResourceInput | null>(null);
+  const [reviewChecks, setReviewChecks] = useState<Record<string, KnowledgePublicationReview>>({});
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -93,8 +95,9 @@ export default function KnowledgeLibraryAdmin({ onBack }: { onBack: () => void }
     setMessage('');
     try {
       await updateKnowledgeResource(editing.id, form);
+      setReviewChecks((current) => ({ ...current, [editing.id]: { privacy: false, sourceRights: false, medicalRelevance: false, educationalValue: false, clinicalSafety: false } }));
       closeEditor();
-      setMessage('Changes saved. The resource must pass the publication checks before students can access it.');
+      setMessage('Changes saved. The resource requires a fresh human review before publication.');
       await reload();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not save resource.');
@@ -103,17 +106,21 @@ export default function KnowledgeLibraryAdmin({ onBack }: { onBack: () => void }
     }
   }
 
-  async function publish(resource: KnowledgeResource) {
+  async function publish(resource: KnowledgeResource, review: KnowledgePublicationReview) {
+    if (Object.values(review).some((passed) => !passed)) {
+      setError('Complete all five review checks before publishing.');
+      return;
+    }
     const confirmed = window.confirm(
-      `Publish "${resource.title}" after automated privacy and quality checks? For uploaded material, confirm that Nightingale has permission to distribute it.`,
+      `Publish "${resource.title}" based on your recorded human review? Confirm that you have read the full material and verified its source permissions and clinical safety.`,
     );
     if (!confirmed) return;
     setBusy(true);
     setError('');
     setMessage('');
     try {
-      await publishKnowledgeResource(resource.id, true);
-      setMessage('Resource passed publication checks and is now published.');
+      await publishKnowledgeResource(resource.id, review);
+      setMessage('Resource published after recorded human review. No paid AI evaluation was used.');
       await reload();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not publish resource.');
@@ -231,7 +238,7 @@ export default function KnowledgeLibraryAdmin({ onBack }: { onBack: () => void }
       <Eyebrow>PLATFORM CONTENT GOVERNANCE</Eyebrow>
       <h1>Nursing Catalogue · Knowledge Library</h1>
       <p className="muted">
-        Review medical relevance, educational value, clinical safety, privacy and redistribution permission. A fixed academic format or citation style is not required.
+        Read each resource and record a human review of privacy, source rights, medical relevance, educational value and clinical safety. Publishing does not require a paid AI service.
       </p>
       <BulkUnitNotesUpload onImported={() => void reload()} />
       <Card>
@@ -267,7 +274,7 @@ export default function KnowledgeLibraryAdmin({ onBack }: { onBack: () => void }
                   resource.quality_check_status === 'pending') ? (
                   <div className="card" role="note" aria-label="Verification status">
                     <h3>Verification not yet completed</h3>
-                    <p>The automated checks have not yet recorded results. Pending is not a rejection. Run verification to assess privacy, source rights, medical relevance, educational usefulness and clinical safety.</p>
+                    <p>The human review has not yet been recorded. Pending is not a rejection. Read the material and complete the required privacy, source-rights, relevance, educational-value and clinical-safety review.</p>
                   </div>
                 ) : resource.publication_block_reason ? (
                   <div className="card" role="note" aria-label="Verification findings">
@@ -289,9 +296,24 @@ export default function KnowledgeLibraryAdmin({ onBack }: { onBack: () => void }
                     ))}
                   </details>
                 )}
+                <details>
+                  <summary>Read full learning content before review</summary>
+                  <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 420, overflowY: 'auto' }}>{resource.content_markdown}</div>
+                </details>
+                {resource.publication_status === 'draft' && (
+                  <div className="card" aria-label="Required human publication review">
+                    <h3>Human publication review</h3>
+                    <p className="muted">Tick each item only after checking the complete material and its source records. The server also performs an automatic screen for common personal identifiers.</p>
+                    <label className="list-row"><input type="checkbox" checked={reviewChecks[resource.id]?.privacy ?? false} disabled={busy} onChange={(event) => setReviewChecks((current) => ({ ...current, [resource.id]: { ...(current[resource.id] ?? { privacy: false, sourceRights: false, medicalRelevance: false, educationalValue: false, clinicalSafety: false }), privacy: event.target.checked } }))} /> No patient-identifying or private personal information is present.</label>
+                    <label className="list-row"><input type="checkbox" checked={reviewChecks[resource.id]?.sourceRights ?? false} disabled={busy} onChange={(event) => setReviewChecks((current) => ({ ...current, [resource.id]: { ...(current[resource.id] ?? { privacy: false, sourceRights: false, medicalRelevance: false, educationalValue: false, clinicalSafety: false }), sourceRights: event.target.checked } }))} /> Source, licence, authorship and redistribution permission have been checked.</label>
+                    <label className="list-row"><input type="checkbox" checked={reviewChecks[resource.id]?.medicalRelevance ?? false} disabled={busy} onChange={(event) => setReviewChecks((current) => ({ ...current, [resource.id]: { ...(current[resource.id] ?? { privacy: false, sourceRights: false, medicalRelevance: false, educationalValue: false, clinicalSafety: false }), medicalRelevance: event.target.checked } }))} /> The content is relevant to nursing, medicine or healthcare learning.</label>
+                    <label className="list-row"><input type="checkbox" checked={reviewChecks[resource.id]?.educationalValue ?? false} disabled={busy} onChange={(event) => setReviewChecks((current) => ({ ...current, [resource.id]: { ...(current[resource.id] ?? { privacy: false, sourceRights: false, medicalRelevance: false, educationalValue: false, clinicalSafety: false }), educationalValue: event.target.checked } }))} /> The content is sufficiently accurate and useful for the intended learners.</label>
+                    <label className="list-row"><input type="checkbox" checked={reviewChecks[resource.id]?.clinicalSafety ?? false} disabled={busy} onChange={(event) => setReviewChecks((current) => ({ ...current, [resource.id]: { ...(current[resource.id] ?? { privacy: false, sourceRights: false, medicalRelevance: false, educationalValue: false, clinicalSafety: false }), clinicalSafety: event.target.checked } }))} /> No unsafe, seriously misleading or dangerous clinical instruction is present.</label>
+                  </div>
+                )}
                 <div className="button-row">
-                  {resource.publication_status !== 'published' &&
-                    <Button variant="primary" onClick={() => void publish(resource)} disabled={busy}>Verify and publish</Button>}
+                  {resource.publication_status === 'draft' &&
+                    <Button variant="primary" onClick={() => void publish(resource, reviewChecks[resource.id] ?? { privacy: false, sourceRights: false, medicalRelevance: false, educationalValue: false, clinicalSafety: false })} disabled={busy || Object.values(reviewChecks[resource.id] ?? {}).length !== 5 || Object.values(reviewChecks[resource.id] ?? {}).some((passed) => !passed)}>Review and publish</Button>}
                   <Button variant="primary" onClick={() => beginEdit(resource)} disabled={busy}>Edit</Button>
                   {resource.publication_status !== 'withdrawn' &&
                     <Button variant="secondary" onClick={() => void withdraw(resource)} disabled={busy}>Withdraw</Button>}

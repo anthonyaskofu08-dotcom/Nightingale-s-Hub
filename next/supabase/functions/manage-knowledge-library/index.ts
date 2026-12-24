@@ -343,25 +343,73 @@ Deno.serve(async (request: Request) => {
     }
 
     if (action === "publish") {
+      if (existing.publication_status === "withdrawn") throw new Error("A withdrawn resource must be restored through an authorised review before publication.");
+      const review = body.review && typeof body.review === "object" && !Array.isArray(body.review)
+        ? body.review as Record<string, unknown>
+        : {};
+      const reviewFlags = {
+        privacy: review.privacy === true,
+        sourceRights: review.sourceRights === true,
+        medicalRelevance: review.medicalRelevance === true,
+        educationalValue: review.educationalValue === true,
+        clinicalSafety: review.clinicalSafety === true,
+      };
+
+      if (Object.values(reviewFlags).some((passed) => !passed)) {
+        throw new Error("Invalid review: complete every required human review check before publication.");
+      }
+
       const { data: provenance, error: provenanceError } = await admin
         .from("knowledge_resource_provenance")
-        .select("id,source_kind,permission_status,verification_status")
+        .select("id,source_kind,source_reference,source_license,permission_status,verification_status")
         .eq("resource_id", resourceId);
       if (provenanceError || !provenance?.length) {
         throw new Error("A verified source record is required before publication.");
       }
 
       const sourceIsUploaded = provenance.some((item) => item.source_kind === "private_upload");
-      if (sourceIsUploaded && body.confirmSourceRights !== true) {
-        throw new Error("Confirm that publication rights for the uploaded material have been verified.");
-      }
-      const unverifiedSources = provenance.filter((item) =>
-        item.source_kind !== "private_upload" &&
-        (item.permission_status !== "permitted" || item.verification_status !== "verified")
-      );
+      const unverifiedSources = provenance.filter((item) => {
+        if (item.source_kind === "private_upload") return false;
+        return item.permission_status !== "permitted" ||
+          item.verification_status !== "verified" ||
+          typeof item.source_reference !== "string" || !item.source_reference.trim() ||
+          typeof item.source_license !== "string" || !item.source_license.trim();
+      });
       if (unverifiedSources.length) {
-        throw new Error("Every non-upload source must have verified permission before publication.");
+        throw new Error("Every external or independently authored source must have a recorded reference, rights statement and verified permission.");
       }
+      if (sourceIsUploaded && reviewFlags.sourceRights !== true) {
+        throw new Error("Confirm that Nightingale's Hub has permission to distribute the uploaded material.");
+      }
+
+      const { data: content, error: contentError } = await admin
+        .from("knowledge_library_resources")
+        .select("title,summary,content_markdown")
+        .eq("id", resourceId)
+        .single();
+      if (contentError || !content) {
+        throw new Error("The resource content could not be retrieved for privacy screening.");
+      }
+      const searchableContent = [content.title, content.summary, content.content_markdown].join("\n");
+      const personalDataPatterns = [
+        /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i,
+        /\b(?:\+?254|0)7\d{8}\b/,
+        /\b(?:\+?254|0)1\d{8}\b/,
+        /\b(?:patient|client)\s*(?:name|number|no\.?|id|record)\s*[:#-]/i,
+        /\b(?:national id|passport|medical record number|mrn)\s*[:#-]/i,
+        /\bdate of birth\s*[:#-]/i,
+      ];
+      if (personalDataPatterns.some((pattern) => pattern.test(searchableContent))) {
+        throw new Error("Possible patient-identifying or private personal information was detected. Remove it before publication.");
+      }
+
+      const auditId = await writeAudit(admin, actorId, "publish_manual_review", resourceId, {
+        review_method: "human_global_admin_review",
+        review_flags: reviewFlags,
+        source_kinds: provenance.map((item) => item.source_kind),
+        source_rights_confirmed: reviewFlags.sourceRights,
+        ai_evaluation_used: false,
+      });
 
       if (sourceIsUploaded) {
         const { error: permissionUpdateError } = await admin
@@ -369,76 +417,39 @@ Deno.serve(async (request: Request) => {
           .update({ permission_status: "permitted", verification_status: "verified" })
           .eq("resource_id", resourceId)
           .eq("source_kind", "private_upload");
-        if (permissionUpdateError) throw new Error("Source permission could not be recorded.");
+        if (permissionUpdateError) {
+          await finishAudit(admin, auditId, "failed", "Source permission could not be recorded.");
+          throw new Error("Source permission could not be recorded.");
+        }
       }
 
-      const auditId = await writeAudit(admin, actorId, "publish_verification", resourceId, {
-        source_kinds: provenance.map((item) => item.source_kind),
-        source_rights_confirmed: sourceIsUploaded,
-      });
-      const supabaseUrl = Deno.env.get("SUPABASE_URL");
-      const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-      if (!supabaseUrl || !serviceRoleKey) {
-        await finishAudit(admin, auditId, "failed", "verification service not configured");
-        throw new Error("The publication verification service is not configured.");
-      }
-
-      const verificationResponse = await fetch(
-        `${supabaseUrl}/functions/v1/verify-knowledge-resources`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": `Bearer ${serviceRoleKey}`,
-            "apikey": serviceRoleKey,
-          },
-          body: JSON.stringify({ resource_id: resourceId }),
-          signal: AbortSignal.timeout(100000),
-        },
-      );
-      const verification = await verificationResponse.json().catch(() => null);
-      const result = verification?.results?.[0];
-      const published = verification?.published === 1;
-      const verificationReason =
-        (Array.isArray(result?.reasons) && result.reasons.length)
-          ? result.reasons.filter((item: unknown) => typeof item === "string").join(" ")
-          : (typeof result?.error === "string" && result.error.trim())
-            ? result.error.trim()
-            : (typeof result?.feedback === "string" && result.feedback.trim())
-              ? result.feedback.trim()
-              : (typeof verification?.error === "string" && verification.error.trim())
-                ? verification.error.trim()
-                : "The verifier did not return a reason.";
+      const { error: publicationError } = await admin
+        .from("knowledge_library_resources")
+        .update({
+          privacy_check_status: "passed",
+          source_check_status: "passed",
+          quality_check_status: "passed",
+          publication_status: "published",
+          publication_block_reason: null,
+          published_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", resourceId);
 
       await finishAudit(
         admin,
         auditId,
-        published ? "success" : "failed",
-        published ? undefined : verificationReason,
+        publicationError ? "failed" : "success",
+        publicationError?.message,
       );
-
-      if (!verificationResponse.ok || !published) {
-        const checks = result
-          ? {
-              privacyPassed: result.privacyPassed === true,
-              sourcePassed: result.sourcePassed === true,
-              relevancePassed: result.relevancePassed === true,
-              educationalValuePassed: result.educationalValuePassed === true,
-              clinicalSafetyPassed: result.clinicalSafetyPassed === true,
-            }
-          : undefined;
-
-        return respond({
-          error: `Verification could not be completed: ${verificationReason}`,
-          verification: {
-            checked: verification?.checked ?? 0,
-            held: verification?.held ?? 0,
-            checks,
-          },
-        }, 422);
+      if (publicationError) {
+        throw new Error("The resource could not be published.");
       }
 
-      return respond({ success: true, message: "Resource passed privacy, source-rights, medical relevance, educational-value and clinical-safety checks and is now published." });
+      return respond({
+        success: true,
+        message: "Resource published after recorded human review of privacy, source rights, medical relevance, educational value and clinical safety. No paid AI evaluation was used.",
+      });
     }
 
     if (action === "withdraw") {

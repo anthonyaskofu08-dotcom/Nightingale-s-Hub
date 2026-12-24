@@ -147,6 +147,9 @@ Deno.serve(async (request) => {
       }, 400);
     }
 
+    if (Deno.env.get('AI_FEATURES_ENABLED') !== 'true') {
+      return respond({ success: false, error: 'AI-generated study notes and questions are paused while paid AI usage is disabled. Your original uploaded material remains available.' }, 503);
+    }
     const openAiKey = Deno.env.get('OPENAI_API_KEY');
 
     if (!openAiKey) {

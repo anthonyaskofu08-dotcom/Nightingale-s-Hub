@@ -468,47 +468,52 @@ Deno.serve(async (request) => {
           continue;
         }
 
-        // Generate both private study notes and a separate practice-question
-        // set for the material owner. The generator re-reads the source from
-        // private storage and persists only the generated learning responses.
-        if (
-          !workerSecret || !Deno.env.get("SUPABASE_URL") ||
-          !Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")
-        ) {
-          throw new Error("private_learning_worker_not_configured");
-        }
-
-        const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
-        const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-
-        for (const responseType of ["simplified_notes", "questions"] as const) {
-          const generationResponse = await fetch(
-            supabaseUrl + "/functions/v1/generate-student-learning-response",
-            {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                "Authorization": "Bearer " + serviceRoleKey,
-                "x-knowledge-worker-secret": workerSecret,
-              },
-              body: JSON.stringify({
-                material_id: job.material_id,
-                response_type: responseType,
-              }),
-            },
-          );
-
-          const generationResult = await generationResponse.json().catch(() =>
-            null
-          );
-
-          if (!generationResponse.ok || generationResult?.success !== true) {
-            throw new Error(
-              responseType === "simplified_notes"
-                ? "private_learning_notes_generation_failed"
-                : "private_learning_questions_generation_failed",
-            );
+        // AI-generated notes and questions are optional. Keep file extraction and
+        // concept processing available when the paid AI budget is paused.
+        if (Deno.env.get("AI_FEATURES_ENABLED") === "true") {
+          // set for the material owner. The generator re-reads the source from
+          // private storage and persists only the generated learning responses.
+          if (
+            !workerSecret || !Deno.env.get("SUPABASE_URL") ||
+            !Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")
+          ) {
+            throw new Error("private_learning_worker_not_configured");
           }
+  
+          const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+          const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+  
+          for (const responseType of ["simplified_notes", "questions"] as const) {
+            const generationResponse = await fetch(
+              supabaseUrl + "/functions/v1/generate-student-learning-response",
+              {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  "Authorization": "Bearer " + serviceRoleKey,
+                  "x-knowledge-worker-secret": workerSecret,
+                },
+                body: JSON.stringify({
+                  material_id: job.material_id,
+                  response_type: responseType,
+                }),
+              },
+            );
+  
+            const generationResult = await generationResponse.json().catch(() =>
+              null
+            );
+  
+            if (!generationResponse.ok || generationResult?.success !== true) {
+              throw new Error(
+                responseType === "simplified_notes"
+                  ? "private_learning_notes_generation_failed"
+                  : "private_learning_questions_generation_failed",
+              );
+            }
+          }
+  
+  
         }
 
         // Shared concept extraction remains separately permission-gated.

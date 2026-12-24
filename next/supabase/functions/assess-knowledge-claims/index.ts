@@ -121,7 +121,7 @@ async function assessWithAI(
   claimText: string,
   evidence: EvidenceItem[],
 ): Promise<Assessment> {
-  if (!OPENAI_API_KEY) {
+  if (!OPENAI_API_KEY || Deno.env.get("AI_FEATURES_ENABLED") !== "true") {
     return {
       status: "uncertain",
       confidence: 0.1,
@@ -351,7 +351,7 @@ Deno.serve(async (request: Request) => {
           evidence,
         );
 
-        const assessmentMethod = OPENAI_API_KEY
+        const assessmentMethod = OPENAI_API_KEY && Deno.env.get("AI_FEATURES_ENABLED") === "true"
           ? `openai:${OPENAI_MODEL}:evidence_assessment_v1`
           : "evidence_presence_screen_v1";
 
