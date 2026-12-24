@@ -343,6 +343,7 @@ Deno.serve(async (request: Request) => {
     }
 
     if (action === "publish") {
+      if (existing.publication_status === "withdrawn") throw new Error("A withdrawn resource must be restored through an authorised review before publication.");
       const review = body.review && typeof body.review === "object" && !Array.isArray(body.review)
         ? body.review as Record<string, unknown>
         : {};
@@ -355,7 +356,7 @@ Deno.serve(async (request: Request) => {
       };
 
       if (Object.values(reviewFlags).some((passed) => !passed)) {
-        throw new Error("Complete every required human review check before publication.");
+        throw new Error("Invalid review: complete every required human review check before publication.");
       }
 
       const { data: provenance, error: provenanceError } = await admin
@@ -389,14 +390,14 @@ Deno.serve(async (request: Request) => {
       if (contentError || !content) {
         throw new Error("The resource content could not be retrieved for privacy screening.");
       }
-      const searchableContent = [content.title, content.summary, content.content_markdown].join("\\n");
+      const searchableContent = [content.title, content.summary, content.content_markdown].join("\n");
       const personalDataPatterns = [
-        /\\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}\\b/i,
-        /\\b(?:\\+?254|0)7\\d{8}\\b/,
-        /\\b(?:\\+?254|0)1\\d{8}\\b/,
-        /\\b(?:patient|client)\\s*(?:name|number|no\\.?|id|record)\\s*[:#-]/i,
-        /\\b(?:national id|passport|medical record number|mrn)\\s*[:#-]/i,
-        /\\bdate of birth\\s*[:#-]/i,
+        /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i,
+        /\b(?:\+?254|0)7\d{8}\b/,
+        /\b(?:\+?254|0)1\d{8}\b/,
+        /\b(?:patient|client)\s*(?:name|number|no\.?|id|record)\s*[:#-]/i,
+        /\b(?:national id|passport|medical record number|mrn)\s*[:#-]/i,
+        /\bdate of birth\s*[:#-]/i,
       ];
       if (personalDataPatterns.some((pattern) => pattern.test(searchableContent))) {
         throw new Error("Possible patient-identifying or private personal information was detected. Remove it before publication.");
@@ -433,8 +434,7 @@ Deno.serve(async (request: Request) => {
           published_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         })
-        .eq("id", resourceId)
-        .neq("publication_status", "withdrawn");
+        .eq("id", resourceId);
 
       await finishAudit(
         admin,
