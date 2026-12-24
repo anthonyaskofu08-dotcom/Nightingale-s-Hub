@@ -134,6 +134,10 @@ Deno.serve(async (request) => {
       }, 429);
     }
 
+    if (Deno.env.get("AI_FEATURES_ENABLED") !== "true") {
+      return respond({ error: "AI tutoring is temporarily disabled while paid AI usage is paused. Your approved Library materials and other learning services remain available." }, 503);
+    }
+
     const apiKey = Deno.env.get("OPENAI_API_KEY");
     if (!apiKey) {
       return respond({
