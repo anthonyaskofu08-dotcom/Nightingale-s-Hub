@@ -61,15 +61,34 @@ export default function StudentLibraryWorkspace({ screen, requireSubscription = 
         }
         if (!active) return;
         setSubscriptionActive(entitled);
-        const [items, saved, institutionItems] = await Promise.all([
-          entitled ? listApprovedLearningResources() : Promise.resolve([]),
+        // Load the central Library first. Optional account-specific and
+        // institution materials must never prevent published central resources
+        // from appearing when their separate queries fail.
+        const items = entitled ? await listApprovedLearningResources() : [];
+        if (!active) return;
+        setResources(items);
+
+        const [savedResult, institutionResult] = await Promise.allSettled([
           entitled ? listSavedLearningResourceIds() : Promise.resolve([]),
           listInstitutionTeachingMaterials(),
         ]);
         if (!active) return;
-        setResources(items);
-        setSavedIds(saved);
-        setInstitutionMaterials(institutionItems);
+
+        if (savedResult.status === 'fulfilled') {
+          setSavedIds(savedResult.value);
+        } else {
+          console.error('Could not load saved Library resources:', savedResult.reason);
+          setError('Published resources are available, but your saved-resource list could not be loaded.');
+        }
+
+        if (institutionResult.status === 'fulfilled') {
+          setInstitutionMaterials(institutionResult.value);
+        } else {
+          console.error('Could not load institution teaching materials:', institutionResult.reason);
+          setError((current) => current
+            ? current
+            : 'Published Library resources are available. Institution teaching materials could not be loaded.');
+        }
       } catch (cause) {
         if (active) setError(cause instanceof Error ? cause.message : 'Learning resources could not be loaded.');
       } finally {
