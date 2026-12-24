@@ -271,6 +271,10 @@ Deno.serve(async (request) => {
       return respond({ error: 'Sign in to continue.' }, 401);
     }
 
+    if (Deno.env.get('AI_FEATURES_ENABLED') !== 'true') {
+      return respond({ error: 'Automated Shorts moderation is paused while paid AI usage is disabled. This video will remain unpublished until moderation is available.' }, 503);
+    }
+
     admin = serviceClient();
 
     const { data: short, error: shortError } = await admin
