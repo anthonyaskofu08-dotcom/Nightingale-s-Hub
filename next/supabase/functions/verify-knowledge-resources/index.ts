@@ -178,6 +178,10 @@ Deno.serve(async (request: Request) => {
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (Deno.env.get("AI_FEATURES_ENABLED") !== "true") {
+    return jsonResponse(503, { error: "AI evaluation is paused. Use the recorded human review and publication workflow instead." });
+  }
+
   const openAiKey = Deno.env.get("OPENAI_API_KEY");
   const model = Deno.env.get("OPENAI_MODEL") || "gpt-4.1-mini";
 
