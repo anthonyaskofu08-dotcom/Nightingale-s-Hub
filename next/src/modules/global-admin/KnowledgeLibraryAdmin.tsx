@@ -95,6 +95,7 @@ export default function KnowledgeLibraryAdmin({ onBack }: { onBack: () => void }
     setMessage('');
     try {
       await updateKnowledgeResource(editing.id, form);
+      setReviewChecks((current) => ({ ...current, [editing.id]: { privacy: false, sourceRights: false, medicalRelevance: false, educationalValue: false, clinicalSafety: false } }));
       closeEditor();
       setMessage('Changes saved. The resource requires a fresh human review before publication.');
       await reload();
@@ -273,7 +274,7 @@ export default function KnowledgeLibraryAdmin({ onBack }: { onBack: () => void }
                   resource.quality_check_status === 'pending') ? (
                   <div className="card" role="note" aria-label="Verification status">
                     <h3>Verification not yet completed</h3>
-                    <p>The automated checks have not yet recorded results. Pending is not a rejection. Run verification to assess privacy, source rights, medical relevance, educational usefulness and clinical safety.</p>
+                    <p>The human review has not yet been recorded. Pending is not a rejection. Read the material and complete the required privacy, source-rights, relevance, educational-value and clinical-safety review.</p>
                   </div>
                 ) : resource.publication_block_reason ? (
                   <div className="card" role="note" aria-label="Verification findings">
@@ -299,7 +300,7 @@ export default function KnowledgeLibraryAdmin({ onBack }: { onBack: () => void }
                   <summary>Read full learning content before review</summary>
                   <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: 420, overflowY: 'auto' }}>{resource.content_markdown}</div>
                 </details>
-                {resource.publication_status !== 'published' && (
+                {resource.publication_status === 'draft' && (
                   <div className="card" aria-label="Required human publication review">
                     <h3>Human publication review</h3>
                     <p className="muted">Tick each item only after checking the complete material and its source records. The server also performs an automatic screen for common personal identifiers.</p>
@@ -311,7 +312,7 @@ export default function KnowledgeLibraryAdmin({ onBack }: { onBack: () => void }
                   </div>
                 )}
                 <div className="button-row">
-                  {resource.publication_status !== 'published' &&
+                  {resource.publication_status === 'draft' &&
                     <Button variant="primary" onClick={() => void publish(resource, reviewChecks[resource.id] ?? { privacy: false, sourceRights: false, medicalRelevance: false, educationalValue: false, clinicalSafety: false })} disabled={busy || Object.values(reviewChecks[resource.id] ?? {}).length !== 5 || Object.values(reviewChecks[resource.id] ?? {}).some((passed) => !passed)}>Review and publish</Button>}
                   <Button variant="primary" onClick={() => beginEdit(resource)} disabled={busy}>Edit</Button>
                   {resource.publication_status !== 'withdrawn' &&
