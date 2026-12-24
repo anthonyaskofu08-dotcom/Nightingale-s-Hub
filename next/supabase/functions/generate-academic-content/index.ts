@@ -151,6 +151,9 @@ Deno.serve(async (request) => {
 
   try {
     const { admin, actorId } = await requireGlobalAdmin(request);
+    if (Deno.env.get("AI_FEATURES_ENABLED") !== "true") {
+      return respond({ error: "AI academic-content generation is paused while paid AI usage is disabled. Existing question banks and published learning materials remain available." }, 503);
+    }
     const body = await readJson(request, 24000);
     const action = body.action;
 
