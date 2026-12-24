@@ -199,6 +199,9 @@ Deno.serve(async (request: Request) => {
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (Deno.env.get("AI_FEATURES_ENABLED") !== "true") {
+    return jsonResponse(503, { error: "AI resource generation is paused. Existing Library content and manual review/publication remain available." });
+  }
   const openAiKey = Deno.env.get("OPENAI_API_KEY");
   const model = Deno.env.get("OPENAI_MODEL");
 
