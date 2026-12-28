@@ -5,6 +5,7 @@ import { requireSupabase } from '../../services/supabase/client';
 type Institution = {
   id: string;
   name: string;
+  school_code: string;
   institution_type: string;
   location: string;
   official_contact: string;
@@ -57,7 +58,7 @@ export default function InstitutionManagement({ notify }: { notify: (message: st
       let institutionOffset = 0;
       while (true) {
         const result = await client.from('institutions')
-          .select('id,name,institution_type,location,official_contact,status,created_at,updated_at')
+          .select('id,name,school_code,institution_type,location,official_contact,status,created_at,updated_at')
           .order('name')
           .range(institutionOffset, institutionOffset + pageSize - 1);
         if (result.error) throw result.error;
@@ -127,7 +128,7 @@ export default function InstitutionManagement({ notify }: { notify: (message: st
       });
       if (invokeError) throw invokeError;
       if (data?.error) throw new Error(data.error);
-      if (!data?.success || !data?.institutionId || !data?.invitationSent) {
+      if (!data?.success || !data?.institutionId || !data?.schoolCode || !data?.invitationSent) {
         throw new Error('The server did not confirm that the school and administrator invitation were created.');
       }
       setCreateForm({ name: '', institutionType: '', location: '', officialContact: '', adminName: '', adminEmail: '' });
@@ -137,7 +138,7 @@ export default function InstitutionManagement({ notify }: { notify: (message: st
         return;
       }
       setTab('institutions');
-      notify('School created and administrator invitation sent successfully.');
+      notify(`School created with code ${data.schoolCode}; administrator invitation sent successfully.`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'The school could not be created. Check the details and try again.');
     } finally {
@@ -295,6 +296,7 @@ export default function InstitutionManagement({ notify }: { notify: (message: st
               <div><h2>{row.name}</h2><p className="muted">{row.institution_type} · {row.location}</p></div>
               <span className="status-chip">{row.status}</span>
             </div>
+            <p><b>School code:</b> {row.school_code}</p>
             <p><b>Official contact:</b> {row.official_contact || 'Not provided'}</p>
             <p><b>Institution ID:</b> {row.id}</p>
             <p><b>Registered:</b> {new Date(row.created_at).toLocaleDateString()}</p>
