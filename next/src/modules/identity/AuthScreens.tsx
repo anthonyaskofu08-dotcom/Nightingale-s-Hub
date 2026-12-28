@@ -14,7 +14,7 @@ type Choice = {
 };
 const styles = { page: 'identity-page', card: 'identity-card' };
 
-export default function AuthScreens({ onSession, onDemo, recoveryValid }: Props) {
+export default function AuthScreens({ onSession, recoveryValid }: Props) {
   const [path, setPath] = useState(`${location.pathname}${location.search}`);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
