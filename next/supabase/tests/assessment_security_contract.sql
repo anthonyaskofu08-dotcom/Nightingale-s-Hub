@@ -53,6 +53,20 @@ begin
      or not has_function_privilege('authenticated','public.get_my_assessment_results(uuid)','execute') then
     raise exception 'Required assessment attempt RPC is unavailable';
   end if;
+  if not has_function_privilege('authenticated','public.return_assessment_results(uuid,text)','execute') then
+    raise exception 'Authenticated HOD return workflow is unavailable';
+  end if;
+  if has_function_privilege('anon','public.return_assessment_results(uuid,text)','execute') then
+    raise exception 'Anonymous users can return assessment results';
+  end if;
+  if not (select prosecdef from pg_proc where oid='public.return_assessment_results(uuid,text)'::regprocedure) then
+    raise exception 'HOD return workflow must enforce server-side authorization';
+  end if;
+  if not exists (
+    select 1 from information_schema.columns
+    where table_schema='public' and table_name='assessments'
+      and column_name='results_review_status'
+  ) then raise exception 'Assessment review status is missing'; end if;
   if not (select prosecdef from pg_proc where oid='public.start_student_assessment(uuid)'::regprocedure)
      or not (select prosecdef from pg_proc where oid='public.submit_student_assessment(uuid)'::regprocedure) then
     raise exception 'Attempt lifecycle RPC must execute with controlled server privileges';
