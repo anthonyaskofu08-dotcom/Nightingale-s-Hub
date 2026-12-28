@@ -267,12 +267,12 @@ export default function GlobalAdminScreens({
               <div>
                 <h2>{row.institution_name}</h2>
                 <p className="muted">
-                  {row.institution_type} Â· {row.location}
+                  {row.institution_type} / {row.location}
                 </p>
               </div>
               <span className="status-chip">
                 {row.status}
-                {row.verified ? ' Â· verified' : ''}
+                {row.verified ? ' / verified' : ''}
               </span>
             </div>
 
@@ -459,10 +459,10 @@ function ExceptionalRecoveryCases({
             <div className="section-heading">
               <div>
                 <h2>
-                  {row.account_type} recovery Â· {row.status}
+                  {row.account_type} recovery / {row.status}
                 </h2>
                 <p className="muted">
-                  Request {row.id} Â· institution {row.institution_id}
+                  Request {row.id} / institution {row.institution_id}
                 </p>
               </div>
               <span className="status-chip">{row.status}</span>
@@ -735,7 +735,7 @@ function AcademicCatalogue({
               <div>
                 <b>{item.name}</b>
                 <small>
-                  Order {item.sort_order} Â·{' '}
+                  Order {item.sort_order} /{' '}
                   {item.active ? 'Active' : 'Inactive'}
                 </small>
               </div>
@@ -763,7 +763,7 @@ function AcademicCatalogue({
           <Field name="description" label="Description"/>
           <Button variant="primary" type="submit" disabled={busy || !programmes.some((item) => item.active) || !levels.some((item) => item.active)}>Add academic unit</Button>
         </form>
-        {units.map((item) => <div className="list-row" key={item.id}><div><b>{item.code} Â· {item.name}</b><small>{item.subject_area} Â· {item.active ? 'Active' : 'Inactive'}</small></div><Button disabled={busy} onClick={() => void toggleUnit(item.id, item.active)}>{item.active ? 'Deactivate' : 'Reactivate'}</Button></div>)}
+        {units.map((item) => <div className="list-row" key={item.id}><div><b>{item.code} / {item.name}</b><small>{item.subject_area} / {item.active ? 'Active' : 'Inactive'}</small></div><Button disabled={busy} onClick={() => void toggleUnit(item.id, item.active)}>{item.active ? 'Deactivate' : 'Reactivate'}</Button></div>)}
       </Card>
 
       <Card>
