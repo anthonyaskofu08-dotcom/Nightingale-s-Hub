@@ -3,10 +3,10 @@ import { hashToken, normalizeIdentifier, preflight, rateLimitKeys, readJson, rec
 const invalid = () => respond({ error: 'The activation code or official student details could not be verified.' }, 400);
 
 function normalizePhone(value: unknown): string {
-  const raw = String(value ?? '').trim().replace(/[()\\s-]/g, '');
+  const raw = String(value ?? '').trim().replace(/[()\s-]/g, '');
   if (!raw) return '';
-  if (/^0[17]\\d{8}$/.test(raw)) return '+254' + raw.slice(1);
-  if (/^254[17]\\d{8}$/.test(raw)) return '+' + raw;
+  if (/^0[17]\d{8}$/.test(raw)) return '+254' + raw.slice(1);
+  if (/^254[17]\d{8}$/.test(raw)) return '+' + raw;
   return raw;
 }
 
@@ -17,12 +17,12 @@ Deno.serve(async (request) => {
   let identifierBucket = '';
   try {
     const body = await readJson(request, 8 * 1024);
-    const schoolCode = String(body.schoolCode ?? '').trim().toUpperCase().replace(/\\s+/g, '');
+    const schoolCode = String(body.schoolCode ?? '').trim().toUpperCase().replace(/\s+/g, '');
     const admissionNumber = normalizeIdentifier(body.admissionNumber);
     const channel = body.channel === 'phone' ? 'phone' : body.channel === 'email' ? 'email' : null;
     const code = String(body.code ?? '').trim();
     const password = String(body.password ?? '');
-    if (!schoolCode || !admissionNumber || !channel || !/^\\d{6}$/.test(code) || password.length < 10 || password.length > 256) return invalid();
+    if (!schoolCode || !admissionNumber || !channel || !/^\d{6}$/.test(code) || password.length < 10 || password.length > 256) return invalid();
 
     const ip = trustedClientIp(request);
     identifierBucket = (await rateLimitKeys([`student-activation:verify:${schoolCode}:${admissionNumber}`]))[0];
@@ -46,11 +46,11 @@ Deno.serve(async (request) => {
     let verifyType: 'email' | 'sms';
     if (channel === 'email') {
       const email = String(record.data.current_data?.official_email ?? '').trim().toLowerCase();
-      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) { await recordRateLimitFailure(admin, buckets); return invalid(); }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { await recordRateLimitFailure(admin, buckets); return invalid(); }
       identity = { email }; verifyType = 'email';
     } else {
       const phone = normalizePhone(record.data.current_data?.official_phone);
-      if (!/^\\+[1-9]\\d{7,14}$/.test(phone)) { await recordRateLimitFailure(admin, buckets); return invalid(); }
+      if (!/^\+[1-9]\d{7,14}$/.test(phone)) { await recordRateLimitFailure(admin, buckets); return invalid(); }
       identity = { phone }; verifyType = 'sms';
     }
 
