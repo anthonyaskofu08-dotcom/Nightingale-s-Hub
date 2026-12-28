@@ -14,8 +14,8 @@ as $$
     else regexp_replace(trim(p_value),'[()[:space:]-]','','g')
   end;
 $$;
-revoke all on function public.normalize_institution_phone(text) from public,anon;
-grant execute on function public.normalize_institution_phone(text) to authenticated,service_role;
+revoke all on function public.normalize_institution_phone(text) from public,anon,authenticated;
+grant execute on function public.normalize_institution_phone(text) to service_role;
 
 CREATE OR REPLACE FUNCTION public.create_institutional_import_chunk(p_actor_id uuid, p_institution_id uuid, p_account_type text, p_import_name text, p_client_import_id uuid, p_chunk_index integer, p_rows jsonb)
  RETURNS jsonb
@@ -585,6 +585,9 @@ using (
         b.institution_id,case when b.account_type='student' then 'students.manage' else 'staff.manage' end))
   )
 );
+
+update public.institution_staff_access set role_title='Receptionist',updated_at=now()
+where access_profile='registrar' and role_title='Academic Registrar';
 
 create or replace function public.activate_institutional_student_from_otp(
   p_record_id uuid,
