@@ -1,6 +1,6 @@
 import { checkRateLimit, normalizeIdentifier, preflight, rateLimitKeys, readJson, recordRateLimitFailure, respond, serviceClient, trustedClientIp } from '../_shared/core.ts';
 
-const generic = () => respond({ accepted: true, message: 'If these details match an authorised student record, a one-time code has been sent to the official contact on file.' });
+const generic = (deliveryChannel?: 'email' | 'phone') => respond({ accepted: true, ...(deliveryChannel ? { deliveryChannel } : {}), message: 'If these details match an authorised student record, a one-time code has been sent to the official contact on file.' });
 
 function normalizePhone(value: unknown): string {
   const raw = String(value ?? '').trim().replace(/[()\s-]/g, '');
@@ -41,23 +41,29 @@ Deno.serve(async (request) => {
       await recordRateLimitFailure(admin, buckets); return generic();
     }
 
-    if (channel === 'email') {
-      const email = String(record.data.current_data?.official_email ?? '').trim().toLowerCase();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-        await recordRateLimitFailure(admin, buckets); return generic();
-      }
-      const sent = await admin.auth.signInWithOtp({ email, options: { shouldCreateUser: true, data: { registration_path: 'institutional_student_activation' } } });
-      if (sent.error) { await recordRateLimitFailure(admin, buckets); return generic(); }
-    } else {
-      const phone = normalizePhone(record.data.current_data?.official_phone);
-      if (!/^\+[1-9]\d{7,14}$/.test(phone)) {
-        await recordRateLimitFailure(admin, buckets); return generic();
-      }
-      const sent = await admin.auth.signInWithOtp({ phone, options: { shouldCreateUser: true, data: { registration_path: 'institutional_student_activation' } } });
-      if (sent.error) { await recordRateLimitFailure(admin, buckets); return generic(); }
+    const email = String(record.data.current_data?.official_email ?? '').trim().toLowerCase();
+    const phone = normalizePhone(record.data.current_data?.official_phone);
+    const hasEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+    const hasPhone = /^\+[1-9]\d{7,14}$/.test(phone);
+    // Prefer the registered email when it exists so an existing independent
+    // Nightingale account is linked instead of creating a second phone-only account.
+    let deliveryChannel: 'email' | 'phone' = channel === 'phone' && !hasEmail ? 'phone' : 'email';
+    if (deliveryChannel === 'email' && !hasEmail && hasPhone) deliveryChannel = 'phone';
+    if ((deliveryChannel === 'email' && !hasEmail) || (deliveryChannel === 'phone' && !hasPhone)) {
+      await recordRateLimitFailure(admin, buckets); return generic();
+    }
+    const sent = deliveryChannel === 'email'
+      ? await admin.auth.signInWithOtp({ email, options: { shouldCreateUser: true, data: { registration_path: 'institutional_student_activation' } } })
+      : await admin.auth.signInWithOtp({ phone, options: { shouldCreateUser: true, data: { registration_path: 'institutional_student_activation' } } });
+    if (sent.error) {
+      if (deliveryChannel === 'email' && hasPhone) {
+        const fallback = await admin.auth.signInWithOtp({ phone, options: { shouldCreateUser: true, data: { registration_path: 'institutional_student_activation' } } });
+        if (!fallback.error) deliveryChannel = 'phone';
+        else { await recordRateLimitFailure(admin, buckets); return generic(); }
+      } else { await recordRateLimitFailure(admin, buckets); return generic(); }
     }
     await recordRateLimitFailure(admin, buckets);
-    return generic();
+    return generic(deliveryChannel);
   } catch {
     if (buckets.length) { try { await recordRateLimitFailure(admin, buckets); } catch { /* Never log student identifiers or codes. */ } }
     return generic();
