@@ -284,10 +284,6 @@ function ApplicationShell({ authenticated = false, userId, displayName, onLogout
     setScreen(next);
     titleRef.current?.focus();
   };
-  const changePortal = (next: Portal) => {
-    setPortal(next);
-    setScreen('overview');
-  };
   const toggleBookmark = (id: string) => {
     setBookmarks((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
     notify(bookmarks.includes(id) ? 'Removed from saved resources.' : 'Added to saved resources.');
@@ -296,7 +292,7 @@ function ApplicationShell({ authenticated = false, userId, displayName, onLogout
   return <div className="app-shell">
     <Sidebar portal={portal} activeScreen={screen} isOpen={menuOpen} mobile={mobile} onNavigate={navigate} onClose={() => setMenuOpen(false)} authenticated={authenticated} displayName={displayName} staffAccessProfiles={staffAccessProfiles}/>
     <main className="main-content" inert={mobile && menuOpen}>
-      <Topbar portal={portal} pathway={pathway} title={labels[screen]} titleRef={titleRef} menuOpen={menuOpen} menuButtonRef={menuButtonRef} onMenuToggle={() => setMenuOpen((value) => !value)} onPortalChange={changePortal} onPathwayChange={setPathway} demoMode={false} onLogout={onLogout} displayName={displayName} academicDetails={academicDetails} onOverview={() => navigate('overview')} onNavigate={navigate}/>
+      <Topbar portal={portal} title={labels[screen]} titleRef={titleRef} menuOpen={menuOpen} menuButtonRef={menuButtonRef} onMenuToggle={() => setMenuOpen((value) => !value)} onLogout={onLogout} displayName={displayName} academicDetails={academicDetails} onOverview={() => navigate('overview')} onNavigate={navigate}/>
       <div className="content">
 
         {screen === 'overview' && <HeroCarousel />}
