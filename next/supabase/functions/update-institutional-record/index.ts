@@ -12,8 +12,13 @@ Deno.serve(async (request) => {
     if (!input || typeof input !== 'object' || Array.isArray(input)) return respond({ error: 'Enter valid record corrections.' }, 400);
     const next = { ...found.data.current_data } as Record<string, unknown>;
     for (const key of ['full_name','year_of_study','subjects']) if (key in input) next[key] = String(input[key] ?? '').trim() || null;
-    if (found.data.account_type === 'student' && found.data.account_user_id && ('official_email' in input || 'official_phone' in input)) {
-      return respond({ error: 'Official contact changes for an activated account require a separately verified contact-update process.' }, 409);
+    if (found.data.account_type === 'student' && found.data.account_user_id) {
+      const requestedEmail = 'official_email' in input ? String(input.official_email ?? '').trim().toLowerCase() : String(found.data.current_data.official_email ?? '');
+      const requestedPhoneRaw = 'official_phone' in input ? String(input.official_phone ?? '').trim() : String(found.data.current_data.official_phone ?? '');
+      const requestedPhone = requestedPhoneRaw ? (requestedPhoneRaw.startsWith('+') ? requestedPhoneRaw : requestedPhoneRaw.startsWith('0') ? '+254' + requestedPhoneRaw.slice(1) : requestedPhoneRaw.startsWith('254') ? '+' + requestedPhoneRaw : requestedPhoneRaw) : '';
+      if (requestedEmail !== String(found.data.current_data.official_email ?? '') || requestedPhone !== String(found.data.current_data.official_phone ?? '')) {
+        return respond({ error: 'Official contact changes for an activated account require a separately verified contact-update process.' }, 409);
+      }
     }
     if ('official_email' in input) {
       const email = String(input.official_email ?? '').trim().toLowerCase();
