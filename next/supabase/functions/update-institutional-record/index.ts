@@ -17,13 +17,13 @@ Deno.serve(async (request) => {
     }
     if ('official_email' in input) {
       const email = String(input.official_email ?? '').trim().toLowerCase();
-      if (email && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return respond({ error: 'Enter a valid official email address.' }, 400);
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return respond({ error: 'Enter a valid official email address.' }, 400);
       next.official_email = email || null;
     }
     if ('official_phone' in input) {
       const raw = String(input.official_phone ?? '').trim();
       const phone = raw ? (raw.startsWith('+') ? raw : raw.startsWith('0') ? '+254' + raw.slice(1) : raw.startsWith('254') ? '+' + raw : raw) : '';
-      if (phone && !/^\\+[1-9]\\d{7,14}$/.test(phone)) return respond({ error: 'Enter a valid phone number, preferably with country code.' }, 400);
+      if (phone && !/^\+[1-9]\d{7,14}$/.test(phone)) return respond({ error: 'Enter a valid phone number, preferably with country code.' }, 400);
       next.official_phone = phone || null;
     }
     if (found.data.account_type === 'student' && !next.official_email && !next.official_phone) return respond({ error: 'Every student record needs an official registered email or phone number.' }, 400);
