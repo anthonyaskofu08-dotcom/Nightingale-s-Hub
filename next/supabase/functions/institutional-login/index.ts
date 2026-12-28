@@ -1,3 +1,4 @@
+import { createClient as createAuthClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { checkRateLimit, clearIdentifierRateLimit, normalizeIdentifier, preflight, rateLimitKeys, readJson, recordRateLimitFailure, respond, serviceClient, syntheticEmail, trustedClientIp } from '../_shared/core.ts';
 
 const failure = () => respond({ error: 'Those account details could not be verified.' }, 400);
@@ -12,8 +13,12 @@ Deno.serve(async (request) => {
     const accountType = body.accountType === 'tutor' ? 'tutor'
       : body.accountType === 'student' ? 'student'
       : body.accountType === 'staff' ? 'staff' : null;
-    const institutionId = String(body.institutionId ?? '');
-    const schoolCode = accountType === 'staff' ? String(body.schoolCode ?? '').trim().toUpperCase().replace(/\s+/g,'') : '';
+    let institutionId = String(body.institutionId ?? '');
+    const schoolCode = accountType === 'staff' || accountType === 'student' ? String(body.schoolCode ?? '').trim().toUpperCase().replace(/\s+/g,'') : '';
+    if (accountType === 'student' && schoolCode) {
+      const school = await admin.from('institutions').select('id').eq('school_code', schoolCode).maybeSingle();
+      institutionId = school.data?.id ?? '';
+    }
     const identifier = normalizeIdentifier(accountType === 'staff' ? body.staffNumber : body.identifier);
     const password = String(body.password ?? '');
     if (!accountType || (accountType === 'student' ? !schoolCode : !institutionId && !schoolCode) || !identifier || !password || password.length > 256) return failure();
@@ -87,18 +92,20 @@ Deno.serve(async (request) => {
       else if (!user.error && user.data.user?.phone && user.data.user.phone_confirmed_at) authIdentity = { phone: user.data.user.phone };
       else eligibleUserId = null;
     }
-    const login = await fetch(`${Deno.env.get('SUPABASE_URL')}/auth/v1/token?grant_type=password`, {
-      method: 'POST',
-      headers: { apikey: Deno.env.get('SUPABASE_ANON_KEY')!, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...authIdentity, password }),
+    const authClient = createAuthClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+      auth: { persistSession: false, autoRefreshToken: false },
     });
-    if (!login.ok || !eligibleUserId) {
+    const { data: login, error: loginError } = await authClient.auth.signInWithPassword({ ...authIdentity, password });
+    if (loginError || !login.session || !eligibleUserId) {
       await recordRateLimitFailure(admin, buckets);
       return failure();
     }
-    const session = await login.json();
     await clearIdentifierRateLimit(admin, identifierBucket);
-    return respond({ access_token: session.access_token, refresh_token: session.refresh_token, expires_at: session.expires_at });
+    return respond({
+      access_token: login.session.access_token,
+      refresh_token: login.session.refresh_token,
+      expires_at: login.session.expires_at,
+    });
   } catch {
     if (buckets.length) { try { await recordRateLimitFailure(admin, buckets); } catch { /* no secrets or credentials are logged */ } }
     return failure();
