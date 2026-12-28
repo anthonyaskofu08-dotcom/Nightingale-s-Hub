@@ -3,10 +3,10 @@ import { checkRateLimit, normalizeIdentifier, preflight, rateLimitKeys, readJson
 const generic = () => respond({ accepted: true, message: 'If these details match an authorised student record, a one-time code has been sent to the official contact on file.' });
 
 function normalizePhone(value: unknown): string {
-  const raw = String(value ?? '').trim().replace(/[()\\s-]/g, '');
+  const raw = String(value ?? '').trim().replace(/[()\s-]/g, '');
   if (!raw) return '';
-  if (/^0[17]\\d{8}$/.test(raw)) return '+254' + raw.slice(1);
-  if (/^254[17]\\d{8}$/.test(raw)) return '+' + raw;
+  if (/^0[17]\d{8}$/.test(raw)) return '+254' + raw.slice(1);
+  if (/^254[17]\d{8}$/.test(raw)) return '+' + raw;
   return raw;
 }
 
@@ -16,7 +16,7 @@ Deno.serve(async (request) => {
   let buckets: string[] = [];
   try {
     const body = await readJson(request, 8 * 1024);
-    const schoolCode = String(body.schoolCode ?? '').trim().toUpperCase().replace(/\\s+/g, '');
+    const schoolCode = String(body.schoolCode ?? '').trim().toUpperCase().replace(/\s+/g, '');
     const admissionNumber = normalizeIdentifier(body.admissionNumber);
     const channel = body.channel === 'phone' ? 'phone' : body.channel === 'email' ? 'email' : null;
     if (!schoolCode || !admissionNumber || !channel) return generic();
@@ -43,14 +43,14 @@ Deno.serve(async (request) => {
 
     if (channel === 'email') {
       const email = String(record.data.current_data?.official_email ?? '').trim().toLowerCase();
-      if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         await recordRateLimitFailure(admin, buckets); return generic();
       }
       const sent = await admin.auth.signInWithOtp({ email, options: { shouldCreateUser: true, data: { registration_path: 'institutional_student_activation' } } });
       if (sent.error) { await recordRateLimitFailure(admin, buckets); return generic(); }
     } else {
       const phone = normalizePhone(record.data.current_data?.official_phone);
-      if (!/^\\+[1-9]\\d{7,14}$/.test(phone)) {
+      if (!/^\+[1-9]\d{7,14}$/.test(phone)) {
         await recordRateLimitFailure(admin, buckets); return generic();
       }
       const sent = await admin.auth.signInWithOtp({ phone, options: { shouldCreateUser: true, data: { registration_path: 'institutional_student_activation' } } });
