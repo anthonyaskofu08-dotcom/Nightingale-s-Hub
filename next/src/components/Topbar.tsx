@@ -74,7 +74,7 @@ export function Topbar({
       active = false;
       window.clearInterval(refresh);
     };
-  }, [portal, demoMode]);
+  }, [portal]);
 
   const openNotification = async (item: NotificationItem) => {
     if (!item.read_at) {
