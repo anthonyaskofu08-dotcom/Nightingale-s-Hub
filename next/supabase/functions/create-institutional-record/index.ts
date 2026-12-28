@@ -22,7 +22,7 @@ Deno.serve(async (request) => {
       programmeId = programme.data.id; levelId = level.data.id;
     }
     const officialEmail = String(body.officialEmail ?? '').trim().toLowerCase();
-    const officialPhoneRaw = String(body.officialPhone ?? '').trim().replace(/[()\\s-]/g, '');
+    const officialPhoneRaw = String(body.officialPhone ?? '').trim().replace(/[()\s-]/g, '');
     const officialPhone = officialPhoneRaw ? (officialPhoneRaw.startsWith('+') ? officialPhoneRaw : officialPhoneRaw.startsWith('0') ? '+254' + officialPhoneRaw.slice(1) : officialPhoneRaw.startsWith('254') ? '+' + officialPhoneRaw : officialPhoneRaw) : '';
     if (accountType === 'student' && !officialEmail && !officialPhone) return respond({ error: 'Add the student’s official registered email or phone number for account activation.' }, 400);
     if (officialEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(officialEmail)) return respond({ error: 'Enter a valid official email address.' }, 400);
