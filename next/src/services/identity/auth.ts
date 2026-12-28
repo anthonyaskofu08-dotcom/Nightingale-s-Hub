@@ -251,10 +251,22 @@ export async function getPendingInstitutionImportBatches(institutionId: string) 
   return (data ?? []).map((row) => row.id as string);
 }
 
-export async function getInstitutionRecords(institutionId: string) {
+export type InstitutionRecord = {
+  id: string;
+  institution_id: string;
+  account_type: string;
+  identifier: string;
+  current_data: Record<string, unknown>;
+  verification_status: string;
+  account_user_id: string | null;
+  access_status: 'pending_activation' | 'active' | 'suspended' | 'revoked';
+  updated_at: string;
+};
+
+export async function getInstitutionRecords(institutionId: string): Promise<InstitutionRecord[]> {
   const { data, error } = await requireSupabase().from('institutional_records').select('id,institution_id,account_type,identifier,current_data,verification_status,account_user_id,access_status,updated_at').eq('institution_id', institutionId).order('updated_at', { ascending: false }).limit(500);
   if (error) throw error;
-  return data ?? [];
+  return (data ?? []) as unknown as InstitutionRecord[];
 }
 
 export async function getInstitutionalInvitations(institutionId: string) {
