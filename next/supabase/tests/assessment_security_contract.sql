@@ -1,4 +1,4 @@
-﻿-- Security contract test for the assessment migration. Run in an isolated local/staging database
+-- Security contract test for the assessment migration. Run in an isolated local/staging database
 -- after applying local migrations. It inserts no records and rolls back its transaction.
 begin;
 
@@ -52,6 +52,15 @@ begin
      or not has_function_privilege('authenticated','public.submit_student_assessment(uuid)','execute')
      or not has_function_privilege('authenticated','public.get_my_assessment_results(uuid)','execute') then
     raise exception 'Required assessment attempt RPC is unavailable';
+  end if;
+  if not has_function_privilege('authenticated','public.get_my_physical_assessment_marks(uuid)','execute') then
+    raise exception 'Tutor physical mark-sheet RPC is unavailable';
+  end if;
+  if has_function_privilege('anon','public.get_my_physical_assessment_marks(uuid)','execute') then
+    raise exception 'Anonymous users can read physical mark sheets';
+  end if;
+  if not (select prosecdef from pg_proc where oid='public.get_my_physical_assessment_marks(uuid)'::regprocedure) then
+    raise exception 'Tutor mark-sheet access must enforce server-side authorization';
   end if;
   if not has_function_privilege('authenticated','public.return_assessment_results(uuid,text)','execute') then
     raise exception 'Authenticated HOD return workflow is unavailable';
