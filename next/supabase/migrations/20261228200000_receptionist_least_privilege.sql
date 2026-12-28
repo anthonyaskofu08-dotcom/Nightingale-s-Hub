@@ -39,7 +39,7 @@ AS $function$
           else false
         end
     );
-$function$
+$function$;
 
 revoke all on function private.has_institution_permission(uuid,text) from public,anon;
 grant execute on function private.has_institution_permission(uuid,text) to authenticated;
@@ -91,7 +91,7 @@ AS $function$
           else false
         end
     );
-$function$
+$function$;
 
 revoke all on function private.has_institution_permission_for_actor(uuid,uuid,text) from public,anon,authenticated;
 grant execute on function private.has_institution_permission_for_actor(uuid,uuid,text) to service_role;
@@ -135,7 +135,7 @@ begin
   );
   return invitation_id;
 end;
-$function$
+$function$;
 
 revoke all on function public.create_institutional_invitation(uuid,uuid,uuid,text,text,timestamptz) from public,anon;
 grant execute on function public.create_institutional_invitation(uuid,uuid,uuid,text,text,timestamptz) to authenticated,service_role;
