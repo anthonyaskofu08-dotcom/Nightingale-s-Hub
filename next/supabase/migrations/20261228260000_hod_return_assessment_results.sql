@@ -164,7 +164,7 @@ begin
   where assessment_id=a.id and status in ('in_progress','needs_marking');
 
   update public.assessments
-  set results_review_status=case when v_incomplete=0 then 'submitted' else 'not_submitted' end
+  set results_review_status=case when v_incomplete=0 then 'submitted' when v_was_returned then 'returned' else 'not_submitted' end
   where id=a.id;
 
   insert into public.assessment_audit_events(assessment_id,actor_id,event_type,details)
