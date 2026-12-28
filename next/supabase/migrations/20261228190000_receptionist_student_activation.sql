@@ -621,7 +621,7 @@ begin
   if rec.account_user_id is not null then
     raise exception 'official student record is already linked';
   end if;
-  if not exists(select 1 from public.institutions where id=rec.institution_id and status in ('published','approved')) then
+  if not exists(select 1 from public.institutions where id=rec.institution_id and status='published') then
     raise exception 'institution is unavailable';
   end if;
   select * into auth_user from auth.users where id=p_user_id;
