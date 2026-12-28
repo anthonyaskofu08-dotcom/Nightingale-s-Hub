@@ -3,3 +3,9 @@ verify_jwt = false
 
 [functions.redeem-institutional-invitation]
 verify_jwt = false
+
+[functions.request-student-activation]
+verify_jwt = false
+
+[functions.complete-student-activation]
+verify_jwt = false

@@ -107,13 +107,28 @@ export async function loginIndependent(email: string, password: string) {
   return data;
 }
 
-export async function loginInstitutional(input: { institutionId: string; identifier: string; accountType: 'student' | 'tutor'; password: string }) {
+export async function loginInstitutional(input: { institutionId?: string; schoolCode?: string; identifier: string; accountType: 'student' | 'tutor'; password: string }) {
   const { data, error } = await requireSupabase().functions.invoke('institutional-login', { body: input });
   if (error) throw error;
   if (!data?.access_token || !data?.refresh_token) throw new Error('Unable to sign in with those details.');
   const { data: sessionData, error: sessionError } = await requireSupabase().auth.setSession({ access_token: data.access_token, refresh_token: data.refresh_token });
   if (sessionError) throw sessionError;
   return sessionData;
+}
+
+export async function requestStudentActivation(input: { schoolCode: string; admissionNumber: string; channel: 'email' | 'phone' }) {
+  const { data, error } = await requireSupabase().functions.invoke('request-student-activation', { body: input });
+  if (error) throw error;
+  return data;
+}
+
+export async function completeStudentActivation(input: { schoolCode: string; admissionNumber: string; channel: 'email' | 'phone'; code: string; password: string }) {
+  const { data, error } = await requireSupabase().functions.invoke('complete-student-activation', { body: input });
+  if (error) throw error;
+  if (!data?.access_token || !data?.refresh_token) throw new Error('The activation code could not be verified.');
+  const { data: sessionData, error: sessionError } = await requireSupabase().auth.setSession({ access_token: data.access_token, refresh_token: data.refresh_token });
+  if (sessionError) throw sessionError;
+  return sessionData.session;
 }
 
 export async function loginSchoolStaff(input: { schoolCode: string; staffNumber: string; password: string }) {

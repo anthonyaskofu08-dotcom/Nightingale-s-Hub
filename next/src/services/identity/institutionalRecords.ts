@@ -6,13 +6,18 @@ export type ImportedInstitutionRecord = {
   academicLevel?: string;
   yearOfStudy?: string;
   subjects?: string;
+  officialEmail?: string;
+  officialPhone?: string;
 };
 
 const aliases: Record<string, keyof ImportedInstitutionRecord> = {
   name: 'fullName', fullname: 'fullName', 'full name': 'fullName', studentname: 'fullName', tutorname: 'fullName',
   adm: 'identifier', admissionnumber: 'identifier', 'admission number': 'identifier', tutorid: 'identifier', 'tutor id': 'identifier', staffid: 'identifier',
   programme: 'programme', program: 'programme', level: 'academicLevel', academiclevel: 'academicLevel', 'academic level': 'academicLevel',
-  year: 'yearOfStudy', yearofstudy: 'yearOfStudy', subjects: 'subjects', subject: 'subjects', accounttype: 'accountType', role: 'accountType',
+  year: 'yearOfStudy', yearofstudy: 'yearOfStudy', subjects: 'subjects', subject: 'subjects',
+  email: 'officialEmail', officialemail: 'officialEmail', 'official email': 'officialEmail', contactemail: 'officialEmail',
+  phone: 'officialPhone', mobile: 'officialPhone', officialphone: 'officialPhone', 'official phone': 'officialPhone', contactphone: 'officialPhone',
+  accounttype: 'accountType', role: 'accountType',
 };
 
 function normalizeHeader(value: unknown) { return String(value ?? '').trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' '); }
@@ -42,6 +47,7 @@ export async function parseInstitutionRegister(file: File, accountType: 'student
     const record = { ...output, accountType } as ImportedInstitutionRecord;
     const identifier = normalizeIdentifier(record.identifier);
     if (!record.fullName || !identifier) throw new Error('Every row must include a name and an ADM number or Tutor ID. Check the column headings and highlighted row data.');
+    if (accountType === 'student' && !record.officialEmail && !record.officialPhone) throw new Error('Every student row must include at least one official email address or phone number for account activation.');
     if (seen.has(identifier)) throw new Error(`Duplicate identifier in the uploaded file: ${record.identifier}`);
     seen.add(identifier);
     return record;

@@ -3,12 +3,11 @@ import { navigation } from '../components/Sidebar';
 import { getStaffAccessAllowedScreens } from './institutionStaffAccess';
 
 describe('institution staff access profiles', () => {
-  it('keeps registrar access focused on student records and account setup', () => {
+  it('keeps receptionist access limited to the student register and activation', () => {
     expect([...getStaffAccessAllowedScreens(['registrar'])]).toEqual([
       'overview',
       'students',
       'records',
-      'invitations',
     ]);
   });
 

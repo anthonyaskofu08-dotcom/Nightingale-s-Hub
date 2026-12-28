@@ -16,7 +16,7 @@ Deno.serve(async (request) => {
     const schoolCode = accountType === 'staff' ? String(body.schoolCode ?? '').trim().toUpperCase().replace(/\s+/g,'') : '';
     const identifier = normalizeIdentifier(accountType === 'staff' ? body.staffNumber : body.identifier);
     const password = String(body.password ?? '');
-    if (!accountType || (!institutionId && !schoolCode) || !identifier || !password || password.length > 256) return failure();
+    if (!accountType || (accountType === 'student' ? !schoolCode : !institutionId && !schoolCode) || !identifier || !password || password.length > 256) return failure();
 
     const ip = trustedClientIp(request);
     const institutionKey = schoolCode || institutionId;
@@ -80,16 +80,17 @@ Deno.serve(async (request) => {
 
     // Always execute the Auth password grant, even for an unknown or inactive ID,
     // to reduce identifier timing differences. Failures remain indistinguishable.
-    let authEmail = syntheticEmail(crypto.randomUUID());
+    let authIdentity: { email: string } | { phone: string } = { email: syntheticEmail(crypto.randomUUID()) };
     if (eligibleUserId) {
       const user = await admin.auth.admin.getUserById(eligibleUserId);
-      if (!user.error && user.data.user?.email && user.data.user.email_confirmed_at) authEmail = user.data.user.email;
+      if (!user.error && user.data.user?.email && user.data.user.email_confirmed_at) authIdentity = { email: user.data.user.email };
+      else if (!user.error && user.data.user?.phone && user.data.user.phone_confirmed_at) authIdentity = { phone: user.data.user.phone };
       else eligibleUserId = null;
     }
     const login = await fetch(`${Deno.env.get('SUPABASE_URL')}/auth/v1/token?grant_type=password`, {
       method: 'POST',
       headers: { apikey: Deno.env.get('SUPABASE_ANON_KEY')!, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: authEmail, password }),
+      body: JSON.stringify({ ...authIdentity, password }),
     });
     if (!login.ok || !eligibleUserId) {
       await recordRateLimitFailure(admin, buckets);
