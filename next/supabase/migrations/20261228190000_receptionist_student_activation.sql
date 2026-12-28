@@ -580,7 +580,7 @@ for select to authenticated
 using (
   exists (
     select 1 from public.institutional_import_batches b
-    where b.id=import_batch_id
+    where b.id=institutional_import_rows.batch_id
       and (public.is_global_admin() or private.has_institution_permission(
         b.institution_id,case when b.account_type='student' then 'students.manage' else 'staff.manage' end))
   )
