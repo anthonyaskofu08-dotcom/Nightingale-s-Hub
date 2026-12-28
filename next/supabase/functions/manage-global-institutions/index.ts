@@ -69,7 +69,7 @@ Deno.serve(async (request) => {
       const createdInstitution = await admin.from('institutions').insert({
         name, institution_type: institutionType, location, official_contact: officialContact,
         status: 'published', updated_at: new Date().toISOString(),
-      }).select('id').single();
+      }).select('id,school_code').single();
       if (createdInstitution.error || !createdInstitution.data) {
         return respond({ error: 'The school record could not be created.' }, 500);
       }
@@ -110,7 +110,7 @@ Deno.serve(async (request) => {
         await admin.from('institutions').delete().eq('id', institutionId);
         return respond({ error: 'The audit record could not be saved. The school setup was rolled back.' }, 500);
       }
-      return respond({ success: true, institutionId, administratorUserId: adminUserId, invitationSent: true });
+      return respond({ success: true, institutionId, schoolCode: createdInstitution.data.school_code, administratorUserId: adminUserId, invitationSent: true });
     }
 
     const institutionId = String(body.institutionId ?? '').trim();
