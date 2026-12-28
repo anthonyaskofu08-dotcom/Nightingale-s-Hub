@@ -561,7 +561,7 @@ begin
   if exists (select 1 from public.role_assignments r where r.user_id=p_user_id and r.status='active' and r.role in ('global_admin','institution_admin','institution_finance','institutional_student')) then raise exception 'This account already has an incompatible institutional role'; end if;
   if exists (select 1 from public.institutional_records other where other.account_user_id=p_user_id and other.id<>rec.id and other.account_type='student') then raise exception 'This account is already linked to another official student record'; end if;
   insert into public.institutional_account_tokens(institution_id,record_id,token_hash,expires_at,created_by)
-  values(rec.institution_id,rec.id,p_token_hash,now()+interval '10 minutes',p_user_id);
+  values(rec.institution_id,rec.id,p_token_hash,now()+interval '10 minutes',coalesce(rec.updated_by,rec.created_by));
   perform public.finalize_institutional_provision(p_token_hash,p_user_id,coalesce(nullif(trim(p_display_name),''),rec.current_data->>'full_name'));
   return true;
 end;
