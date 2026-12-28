@@ -316,7 +316,7 @@ function DemoApp({ authenticated = false, userId, displayName, onLogout, initial
            mode={screen as 'records' | 'invitations' | 'students' | 'lecturers'}
            notify={notify}
            canDelegate={staffAccessProfiles.every((profile) => profile === 'independent_lecturer' || profile === 'institution_lecturer')}
-           canBulkImport={staffAccessProfiles.every((profile) => profile === 'independent_lecturer' || profile === 'institution_lecturer')}
+           canBulkImport={staffAccessProfiles.every((profile) => profile === 'independent_lecturer' || profile === 'institution_lecturer') || staffAccessProfiles.includes('registrar')}
            allowedAccountTypes={staffAccessProfiles.includes('registrar') ? ['student'] : staffAccessProfiles.includes('head_of_department') ? ['tutor'] : ['student','tutor']}
          />}
         {!hasModuleWorkspace(screen) && portal === 'admin' && authenticated && ['overview','profile','programmes','academics'].includes(screen) && <InstitutionAdministration screen={screen} notify={notify} staffAccessProfiles={staffAccessProfiles.filter((profile) => profile !== 'independent_lecturer' && profile !== 'institution_lecturer')}/>}
