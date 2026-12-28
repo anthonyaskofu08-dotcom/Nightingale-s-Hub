@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { isSupabaseConfigured, requireSupabase } from '../../services/supabase/client';
-import { loginIndependent, loginInstitutional, loginSchoolStaff, redeemInstitutionalInvitation, registerIndependentStudent, registerIndependentLecturer, registerIndependentStaff, requestPasswordRecovery, updateRecoveredPassword, signOut } from '../../services/identity/auth';
+import { loginIndependent, loginInstitutional, loginSchoolStaff, redeemInstitutionalInvitation, registerIndependentStudent, registerIndependentLecturer, registerIndependentStaff, requestPasswordRecovery, updateRecoveredPassword, signOut, requestStudentActivation, completeStudentActivation } from '../../services/identity/auth';
 import { linkIndependentAccount, registerInstitutionApplicant } from '../../services/identity/auth';
 import { Button } from '../../components/ui/Primitives';
 
@@ -95,6 +95,9 @@ export default function AuthScreens({ onSession, onDemo, recoveryValid }: Props)
   }
   else if (route === '/login/institution') {
     body = <InstitutionLogin institutions={institutions} busy={busy} error={error} message={message} back={() => go('/')} go={go} submit={submit}/>;
+  }
+  else if (route === '/activate/student') {
+    body = <StudentActivation onSession={onSession} go={go}/>;
   }
   else if (route === '/login/staff') {
     body = <SchoolStaffLogin busy={busy} error={error} message={message} back={() => go('/login/institution')} submit={submit}/>;
@@ -364,27 +367,30 @@ function RegistrationForm(p: {
 function Login(p: { busy: boolean; error: string; message: string; back: () => void; go: (to: string) => void; submit: (event: FormEvent, action: () => Promise<unknown>) => void }) { return <><button className="text-button" onClick={p.back}>Back</button><p className="identity-kicker">ACCOUNT ACCESS</p><h1>Log in</h1><form onSubmit={(e) => p.submit(e, async () => { const f = new FormData(e.currentTarget); return loginIndependent(String(f.get('email')), String(f.get('password'))); })}><Field name="email" label="Email address" type="email" autoComplete="username" required/><Field name="password" label="Password" type="password" autoComplete="current-password" required/><div className="identity-link-row"><a href="/forgot-password" onClick={(e) => { e.preventDefault(); p.go('/forgot-password'); }}>Forgot password?</a><a href="/login/institution" onClick={(e) => { e.preventDefault(); p.go('/login/institution'); }}>Institutional login</a><a href="/login/staff" onClick={(e) => { e.preventDefault(); p.go('/login/staff'); }}>School staff login</a></div><Feedback error={p.error} message={p.message}/><Button variant="primary" type="submit" disabled={p.busy}>{p.busy ? 'Signing in...' : 'Log in'}</Button></form></>; }
 
 function InstitutionLogin(p: { institutions: Choice[]; busy: boolean; error: string; message: string; back: () => void; go: (to: string) => void; submit: (event: FormEvent, action: () => Promise<unknown>) => void }) {
+  const [accountType, setAccountType] = useState<'student' | 'tutor'>('student');
   return <>
     <button className="text-button" onClick={p.back}>Back</button>
     <p className="identity-kicker">INSTITUTIONAL ACCESS</p>
-    <h1>Log in with your ID</h1>
-    <p className="muted">Students use their Admission Number. Institution-employed lecturers and tutors use their Tutor ID.</p>
+    <h1>Log in to your school</h1>
     <form onSubmit={(e) => p.submit(e, async () => {
       const f = new FormData(e.currentTarget);
       return loginInstitutional({
-        institutionId: String(f.get('institution')),
+        ...(accountType === 'student' ? { schoolCode: String(f.get('schoolCode')) } : { institutionId: String(f.get('institution')) }),
         identifier: String(f.get('identifier')),
-        accountType: String(f.get('type')) as 'student' | 'tutor',
+        accountType,
         password: String(f.get('password')),
       });
     })}>
-      <Select name="institution" label="Institution" options={p.institutions} empty="No published institutions are available"/>
-      <Select name="type" label="Account type" options={[{ id: 'student', name: 'Student · Admission Number' }, { id: 'tutor', name: 'Lecturer or tutor · Tutor ID' }]} empty=""/>
-      <Field name="identifier" label="Admission Number or Tutor ID" autoComplete="username" required/>
+      <label className="field-label">Account type<select value={accountType} onChange={(e) => setAccountType(e.target.value as 'student' | 'tutor')}><option value="student">Student · Admission Number</option><option value="tutor">Lecturer or tutor · Tutor ID</option></select></label>
+      {accountType === 'student'
+        ? <Field name="schoolCode" label="School code" autoComplete="organization" required/>
+        : <Select name="institution" label="Institution" options={p.institutions} empty="No published institutions are available"/>}
+      <Field name="identifier" label={accountType === 'student' ? 'Admission Number' : 'Tutor ID'} autoComplete="username" required/>
       <Field name="password" label="Password" type="password" autoComplete="current-password" required/>
       <Feedback error={p.error} message={p.message}/>
-      <Button variant="primary" type="submit" disabled={p.busy || !p.institutions.length}>{p.busy ? 'Signing in...' : 'Log in'}</Button>
+      <Button variant="primary" type="submit" disabled={p.busy || (accountType === 'tutor' && !p.institutions.length)}>{p.busy ? 'Signing in...' : 'Log in'}</Button>
     </form>
+    {accountType === 'student' && <p className="identity-small">First time here? <a href="/activate/student" onClick={(e) => { e.preventDefault(); p.go('/activate/student'); }}>Activate your student account with a one-time code</a>.</p>}
     <p className="identity-small">School staff? <a href="/login/staff" onClick={(e) => { e.preventDefault(); p.go('/login/staff'); }}>Sign in with your school code and staff number</a>.</p>
     <p className="identity-small">Need account recovery? Contact your institution administrator. They cannot see or set your password.</p>
   </>;
@@ -411,6 +417,56 @@ function SchoolStaffLogin(p: { busy: boolean; error: string; message: string; ba
       <Button variant="primary" type="submit" disabled={p.busy}>{p.busy ? 'Signing in...' : 'Log in to school workspace'}</Button>
     </form>
     <p className="identity-small">Your school administrator can confirm your staff number and current responsibilities. Your password remains private.</p>
+  </>;
+}
+
+
+function StudentActivation({ onSession, go }: { onSession: (session: Session) => void; go: (to: string) => void }) {
+  const [schoolCode, setSchoolCode] = useState('');
+  const [admissionNumber, setAdmissionNumber] = useState('');
+  const [channel, setChannel] = useState<'email' | 'phone'>('email');
+  const [code, setCode] = useState('');
+  const [password, setPassword] = useState('');
+  const [step, setStep] = useState<'request' | 'verify'>('request');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  const requestCode = async (event: FormEvent) => {
+    event.preventDefault(); setBusy(true); setError(''); setMessage('');
+    try {
+      await requestStudentActivation({ schoolCode, admissionNumber, channel });
+      setStep('verify');
+      setMessage('If these details match an authorised student record, a one-time code has been sent to the official contact on file.');
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'The code could not be sent. Try again or contact your school.'); }
+    finally { setBusy(false); }
+  };
+  const verify = async (event: FormEvent) => {
+    event.preventDefault(); setBusy(true); setError('');
+    try {
+      const session = await completeStudentActivation({ schoolCode, admissionNumber, channel, code, password });
+      if (!session) throw new Error('Your account was activated. Please log in using your school code and admission number.');
+      onSession(session);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : 'The activation code could not be verified.'); }
+    finally { setBusy(false); }
+  };
+  return <>
+    <button className="text-button" onClick={() => go('/login/institution')}>Back to login</button>
+    <p className="identity-kicker">STUDENT ACCOUNT ACTIVATION</p>
+    <h1>Activate your school account</h1>
+    {step === 'request' ? <form onSubmit={(event) => void requestCode(event)}>
+      <Field name="schoolCode" label="School code" value={schoolCode} onChange={(event) => setSchoolCode(event.target.value.toUpperCase())} required/>
+      <Field name="admissionNumber" label="Admission Number" value={admissionNumber} onChange={(event) => setAdmissionNumber(event.target.value)} required/>
+      <label className="field-label">Send code to<select value={channel} onChange={(event) => setChannel(event.target.value as 'email' | 'phone')}><option value="email">Official registered email</option><option value="phone">Official registered phone</option></select></label>
+      <Feedback error={error} message={message}/>
+      <Button variant="primary" type="submit" disabled={busy}>{busy ? 'Sending code…' : 'Send one-time code'}</Button>
+    </form> : <form onSubmit={(event) => void verify(event)}>
+      <p className="muted">Enter the one-time code sent to the official {channel === 'email' ? 'email address' : 'phone number'} registered by your school. Your name and admission details come from the school's register.</p>
+      <Field name="code" label="One-time code" value={code} onChange={(event) => setCode(event.target.value.trim())} required/>
+      <Field name="password" label="Create your password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} minLength={10} autoComplete="new-password" required/>
+      <Feedback error={error} message={message}/>
+      <Button variant="primary" type="submit" disabled={busy}>{busy ? 'Activating account…' : 'Verify code and activate'}</Button>
+      <Button type="button" disabled={busy} onClick={() => { setStep('request'); setCode(''); setPassword(''); setError(''); setMessage(''); }}>Request another code</Button>
+    </form>}
   </>;
 }
 
