@@ -290,13 +290,13 @@ function ApplicationShell({ authenticated = false, userId, displayName, onLogout
   };
   const toggleBookmark = (id: string) => {
     setBookmarks((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
-    notify(bookmarks.includes(id) ? 'Removed from saved resources in this preview.' : 'Saved for this preview session.');
+    notify(bookmarks.includes(id) ? 'Removed from saved resources.' : 'Added to saved resources.');
   };
 
   return <div className="app-shell">
     <Sidebar portal={portal} activeScreen={screen} isOpen={menuOpen} mobile={mobile} onNavigate={navigate} onClose={() => setMenuOpen(false)} authenticated={authenticated} displayName={displayName} staffAccessProfiles={staffAccessProfiles}/>
     <main className="main-content" inert={mobile && menuOpen}>
-      <Topbar portal={portal} pathway={pathway} title={labels[screen]} titleRef={titleRef} menuOpen={menuOpen} menuButtonRef={menuButtonRef} onMenuToggle={() => setMenuOpen((value) => !value)} onPortalChange={changePortal} onPathwayChange={setPathway} demoMode={!authenticated} onLogout={onLogout} displayName={displayName} academicDetails={academicDetails} onOverview={() => navigate('overview')} onNavigate={navigate}/>
+      <Topbar portal={portal} pathway={pathway} title={labels[screen]} titleRef={titleRef} menuOpen={menuOpen} menuButtonRef={menuButtonRef} onMenuToggle={() => setMenuOpen((value) => !value)} onPortalChange={changePortal} onPathwayChange={setPathway} demoMode={false} onLogout={onLogout} displayName={displayName} academicDetails={academicDetails} onOverview={() => navigate('overview')} onNavigate={navigate}/>
       <div className="content">
 
         {screen === 'overview' && <HeroCarousel />}
@@ -314,7 +314,6 @@ function ApplicationShell({ authenticated = false, userId, displayName, onLogout
          />}
         {!hasModuleWorkspace(screen) && portal === 'admin' && authenticated && ['overview','profile','programmes','academics'].includes(screen) && <InstitutionAdministration screen={screen} notify={notify} staffAccessProfiles={staffAccessProfiles.filter((profile) => profile !== 'independent_lecturer' && profile !== 'institution_lecturer')}/>}
         {!hasModuleWorkspace(screen) && portal === 'global_admin' && authenticated && <GlobalAdminScreens screen={screen} notify={notify}/>}
-        {!hasModuleWorkspace(screen) && portal === 'global_admin' && !authenticated && <section className="panel callout-card"><p className="eyebrow">GLOBAL ADMINISTRATION - PREVIEW</p><h2>Sign in required for platform governance</h2><p className="muted">Global administrator tools operate strictly on authenticated server records and are not simulated in demo mode.</p></section>}
         {!hasModuleWorkspace(screen) && portal === 'admin' && authenticated && !['overview','profile','programmes','students','lecturers','academics','records','invitations'].includes(screen) && <section className="panel callout-card"><h2>Workspace not yet connected</h2><p className="muted">This section is not currently connected to live institutional records. No sample records or simulated changes are shown here.</p></section>}
       </div>
     </main>
