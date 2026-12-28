@@ -203,6 +203,12 @@ export async function verifyInstitutionalRecord(recordId: string) {
   return data;
 }
 
+export async function manageInstitutionalStudentStatus(input: { institutionId: string; recordId: string; action: 'suspend' | 'reinstate' | 'revoke'; reason: string }) {
+  const { data, error } = await requireSupabase().functions.invoke('manage-institutional-student-status', { body: input });
+  if (error) throw error;
+  return data as { success: boolean; accessStatus: 'active' | 'suspended' | 'revoked' };
+}
+
 export async function updateInstitutionalRecord(recordId: string, changes: Record<string, unknown>) {
   const { data, error } = await requireSupabase().functions.invoke('update-institutional-record', { body: { recordId, changes } });
   if (error) throw error;
@@ -246,7 +252,7 @@ export async function getPendingInstitutionImportBatches(institutionId: string) 
 }
 
 export async function getInstitutionRecords(institutionId: string) {
-  const { data, error } = await requireSupabase().from('institutional_records').select('id,institution_id,account_type,identifier,current_data,verification_status,account_user_id,updated_at').eq('institution_id', institutionId).order('updated_at', { ascending: false }).limit(500);
+  const { data, error } = await requireSupabase().from('institutional_records').select('id,institution_id,account_type,identifier,current_data,verification_status,account_user_id,access_status,updated_at').eq('institution_id', institutionId).order('updated_at', { ascending: false }).limit(500);
   if (error) throw error;
   return data ?? [];
 }
