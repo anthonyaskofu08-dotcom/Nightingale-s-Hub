@@ -12,6 +12,21 @@ Deno.serve(async (request) => {
     if (!input || typeof input !== 'object' || Array.isArray(input)) return respond({ error: 'Enter valid record corrections.' }, 400);
     const next = { ...found.data.current_data } as Record<string, unknown>;
     for (const key of ['full_name','year_of_study','subjects']) if (key in input) next[key] = String(input[key] ?? '').trim() || null;
+    if (found.data.account_type === 'student' && found.data.account_user_id && ('official_email' in input || 'official_phone' in input)) {
+      return respond({ error: 'Official contact changes for an activated account require a separately verified contact-update process.' }, 409);
+    }
+    if ('official_email' in input) {
+      const email = String(input.official_email ?? '').trim().toLowerCase();
+      if (email && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) return respond({ error: 'Enter a valid official email address.' }, 400);
+      next.official_email = email || null;
+    }
+    if ('official_phone' in input) {
+      const raw = String(input.official_phone ?? '').trim();
+      const phone = raw ? (raw.startsWith('+') ? raw : raw.startsWith('0') ? '+254' + raw.slice(1) : raw.startsWith('254') ? '+' + raw : raw) : '';
+      if (phone && !/^\\+[1-9]\\d{7,14}$/.test(phone)) return respond({ error: 'Enter a valid phone number, preferably with country code.' }, 400);
+      next.official_phone = phone || null;
+    }
+    if (found.data.account_type === 'student' && !next.official_email && !next.official_phone) return respond({ error: 'Every student record needs an official registered email or phone number.' }, 400);
     if ('programme' in input || 'academic_level' in input) {
       if (found.data.account_type === 'student') {
         const [programme, level] = await Promise.all([
