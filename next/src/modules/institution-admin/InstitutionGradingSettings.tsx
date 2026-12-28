@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Button, Card, EmptyState, Eyebrow } from '../../components/ui/Primitives';
 import InstitutionAssessmentPlanSettings from './InstitutionAssessmentPlanSettings';
@@ -20,8 +20,6 @@ type RoundingMode = 'whole_number' | 'one_decimal' | 'two_decimals';
 const blankBand = (): BandDraft => ({
   minimum: '', maximum: '', grade: '', classification: '', outcome: 'fail',
 });
-const scopeKey = (row: Pick<InstitutionGradingScheme, 'programme_id' | 'learning_level_id'>) =>
-  `${row.programme_id ?? 'institution'}:${row.learning_level_id ?? 'all'}`;
 const today = () => new Date().toISOString().slice(0, 10);
 
 export default function InstitutionGradingSettings({ institutionId }: { institutionId: string }) {
@@ -33,8 +31,6 @@ export default function InstitutionGradingSettings({ institutionId }: { institut
   const [editing, setEditing] = useState<InstitutionGradingScheme | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [schemeName, setSchemeName] = useState('');
-  const [programmeId, setProgrammeId] = useState('');
-  const [learningLevelId, setLearningLevelId] = useState('');
   const [roundingMode, setRoundingMode] = useState<RoundingMode>('two_decimals');
   const [effectiveFrom, setEffectiveFrom] = useState(today);
   const [bands, setBands] = useState<BandDraft[]>([blankBand()]);
@@ -47,39 +43,19 @@ export default function InstitutionGradingSettings({ institutionId }: { institut
       const loaded = await loadInstitutionGradingSettings(institutionId);
       setData(loaded);
       if (loaded.schemes.length === 0) setFormOpen(true);
-    }
-    catch (cause) { setError(cause instanceof Error ? cause.message : 'Grading settings could not be loaded.'); }
-    finally { setLoading(false); }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Grading settings could not be loaded.');
+    } finally { setLoading(false); }
   }, [institutionId]);
 
   useEffect(() => { void reload(); }, [reload]);
 
-  const effectiveSchemeIds = useMemo(() => {
-    const effective = new Map<string, string>();
-    const rows = [...(data?.schemes ?? [])]
-      .filter((scheme) => scheme.effective_from <= today())
-      .sort((a, b) => b.effective_from.localeCompare(a.effective_from) || b.version - a.version);
-    for (const scheme of rows) {
-      const key = scopeKey(scheme);
-      if (!effective.has(key)) effective.set(key, scheme.id);
-    }
-    return new Set(effective.values());
-  }, [data]);
-
-  const latestSchemes = useMemo(() => {
-    const latest = new Map<string, InstitutionGradingScheme>();
-    for (const scheme of [...(data?.schemes ?? [])].sort((a, b) => b.version - a.version)) {
-      const key = scopeKey(scheme);
-      if (!latest.has(key)) latest.set(key, scheme);
-    }
-    return [...latest.values()].sort((a, b) => a.scheme_name.localeCompare(b.scheme_name));
-  }, [data]);
+  const versions = [...(data?.schemes ?? [])].sort((a, b) => b.version - a.version);
+  const currentScheme = versions[0] ?? null;
 
   const startNew = () => {
     setEditing(null);
     setSchemeName('');
-    setProgrammeId('');
-    setLearningLevelId('');
     setRoundingMode('two_decimals');
     setEffectiveFrom(today());
     setBands([blankBand()]);
@@ -91,8 +67,6 @@ export default function InstitutionGradingSettings({ institutionId }: { institut
   const startVersion = (scheme: InstitutionGradingScheme) => {
     setEditing(scheme);
     setSchemeName(scheme.scheme_name);
-    setProgrammeId(scheme.programme_id ?? '');
-    setLearningLevelId(scheme.learning_level_id ?? '');
     setRoundingMode(scheme.rounding_mode);
     setEffectiveFrom(scheme.effective_from > today() ? scheme.effective_from : today());
     setBands([...scheme.institution_grading_bands]
@@ -124,7 +98,8 @@ export default function InstitutionGradingSettings({ institutionId }: { institut
     }));
     if (parsed.some((band) => !band.grade || !Number.isFinite(band.minimum) || !Number.isFinite(band.maximum)
       || band.minimum < 0 || band.maximum > 100 || band.maximum < band.minimum
-      || Math.abs(band.minimum * 100 - Math.round(band.minimum * 100)) > 0.000001 || Math.abs(band.maximum * 100 - Math.round(band.maximum * 100)) > 0.000001)) {
+      || Math.abs(band.minimum * 100 - Math.round(band.minimum * 100)) > 0.000001
+      || Math.abs(band.maximum * 100 - Math.round(band.maximum * 100)) > 0.000001)) {
       throw new Error('Complete every grade band using valid marks from 0 to 100, to two decimal places.');
     }
     parsed.sort((a, b) => a.minimum - b.minimum);
@@ -152,31 +127,23 @@ export default function InstitutionGradingSettings({ institutionId }: { institut
     setError('');
     setMessage('');
     try {
-      if (!schemeName.trim()) throw new Error('Enter a name for this grading scheme.');
-      if (learningLevelId && !programmeId) throw new Error('Choose a programme before choosing a learning level.');
+      if (!schemeName.trim()) throw new Error('Enter a name for this grading scale.');
       const rules = validateBands();
       await saveInstitutionGradingScheme({
         institutionId,
         schemeName: schemeName.trim(),
-        programmeId: programmeId || null,
-        learningLevelId: learningLevelId || null,
         roundingMode,
         effectiveFrom,
         bands: rules,
       });
-      setMessage(editing ? 'A new grading scheme version has been saved.' : 'Grading scheme saved.');
+      setMessage(editing ? 'A new institution-wide grading scale version has been saved.' : 'Institution-wide grading scale saved.');
       setFormOpen(false);
       setEditing(null);
       await reload();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The grading scheme could not be saved.');
-    } finally {
-      setBusy(false);
-    }
+      setError(cause instanceof Error ? cause.message : 'The grading scale could not be saved.');
+    } finally { setBusy(false); }
   };
-
-  const programmeOptions = data?.programmes ?? [];
-  const levelOptions = (data?.levels ?? []).filter((level) => level.programme_id === programmeId);
 
   return <section className="institution-grading-settings">
     <Eyebrow>INSTITUTION ACADEMIC SETTINGS</Eyebrow>
@@ -184,50 +151,48 @@ export default function InstitutionGradingSettings({ institutionId }: { institut
     <div className="section-heading">
       <div>
         <h2>Grading system</h2>
-        <p className="muted">Set the grading rules used by this institution. Each edit creates a new version and preserves earlier versions.</p>
+        <p className="muted">One grading scale applies to every programme, class and unit in this institution. Each edit creates a new version and preserves previously published results.</p>
       </div>
-      <Button variant="primary" onClick={startNew} disabled={loading || busy}>Add grading scheme</Button>
+      <Button variant="primary" onClick={() => currentScheme ? startVersion(currentScheme) : startNew()} disabled={loading || busy}>{currentScheme ? 'Edit grading scale' : 'Configure grading scale'}</Button>
     </div>
     {error && <p className="identity-error" role="alert">{error}</p>}
     {message && <p role="status">{message}</p>}
-    {loading ? <Card><p role="status">Loading grading settings…</p></Card> : latestSchemes.length === 0 ? (
-      <Card><EmptyState title="No grading scheme configured">Create the institution's first grading scheme before publishing academic results.</EmptyState></Card>
-    ) : latestSchemes.map((scheme) => {
-      const effective = scheme.effective_from <= today();
-      const scope = scheme.learning_level_id
-        ? `${programmeOptions.find((item) => item.id === scheme.programme_id)?.name ?? 'Programme'} · ${data?.levels.find((item) => item.id === scheme.learning_level_id)?.name ?? 'Learning level'}`
-        : scheme.programme_id
-          ? programmeOptions.find((item) => item.id === scheme.programme_id)?.name ?? 'Programme'
-          : 'All programmes';
-      return <Card key={scheme.id}>
+    {loading ? <Card><p role="status">Loading grading settings…</p></Card> : !currentScheme ? (
+      <Card><EmptyState title="No grading scale configured">Configure the institution's grading scale before publishing academic results.</EmptyState></Card>
+    ) : <>
+      <Card>
         <div className="section-heading">
           <div>
-            <h3>{scheme.scheme_name}</h3>
-            <p className="muted">{scope} · Version {scheme.version} · Effective {scheme.effective_from}</p>
+            <h3>{currentScheme.scheme_name}</h3>
+            <p className="muted">Institution-wide · Version {currentScheme.version} · Effective {currentScheme.effective_from}</p>
           </div>
-          <span className="status-chip">{effective ? 'Effective' : 'Scheduled'}</span>
+          <span className="status-chip">{currentScheme.effective_from <= today() ? 'Effective' : 'Scheduled'}</span>
         </div>
         <div className="table-wrap"><table>
           <thead><tr><th>Grade</th><th>Mark range</th><th>Classification</th><th>Outcome</th></tr></thead>
-          <tbody>{[...scheme.institution_grading_bands].sort((a, b) => a.sort_order - b.sort_order).map((band) =>
+          <tbody>{[...currentScheme.institution_grading_bands].sort((a, b) => a.sort_order - b.sort_order).map((band) =>
             <tr key={band.id}><td>{band.grade_label}</td><td>{band.minimum_percentage}–{band.maximum_percentage}%</td><td>{band.classification || '—'}</td><td>{band.outcome === 'pass' ? 'Pass' : 'Fail'}</td></tr>
           )}</tbody>
         </table></div>
-        <div className="button-row">
-          <Button onClick={() => startVersion(scheme)} disabled={busy}>Edit grading scheme</Button>
-          <span className="muted">Rounding: {scheme.rounding_mode.replace('_', ' ')}</span>
-        </div>
-      </Card>;
-    })}
+        <p className="muted">Rounding: {currentScheme.rounding_mode.replace('_', ' ')}</p>
+      </Card>
+      {versions.length > 1 && <Card>
+        <h3>Previous versions</h3>
+        {versions.slice(1).map((scheme) =>
+          <div className="list-row" key={scheme.id}>
+            <div><b>{scheme.scheme_name} · Version {scheme.version}</b><small>Effective from {scheme.effective_from} · Saved {new Date(scheme.created_at).toLocaleDateString()}</small></div>
+            <span className="status-chip">Historical version</span>
+          </div>
+        )}
+      </Card>}
+    </>}
     {formOpen && <Card>
       <div className="section-heading">
-        <div><h3>{editing ? `Create version ${editing.version + 1}` : 'Configure grading scheme'}</h3><p className="muted">Enter the exact grading scale used by the school. Nightingale's Hub does not impose default grade boundaries.</p></div>
+        <div><h3>{editing ? `Create version ${editing.version + 1}` : 'Configure grading scale'}</h3><p className="muted">The school defines its own grade labels, classifications and mark ranges. No default grading boundaries are imposed.</p></div>
         <Button type="button" onClick={() => setFormOpen(false)} disabled={busy}>Cancel</Button>
       </div>
       <form onSubmit={(event) => void submit(event)}>
-        <label className="field-label">Scheme name<input value={schemeName} onChange={(event) => setSchemeName(event.target.value)} maxLength={100} required placeholder="e.g. Diploma in Nursing grading" /></label>
-        <label className="field-label">Applies to programme<select value={programmeId} onChange={(event) => { setProgrammeId(event.target.value); setLearningLevelId(''); }}><option value="">All programmes</option>{programmeOptions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-        {programmeId && <label className="field-label">Learning level (optional)<select value={learningLevelId} onChange={(event) => setLearningLevelId(event.target.value)}><option value="">All levels in this programme</option>{levelOptions.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
+        <label className="field-label">Scale name<input value={schemeName} onChange={(event) => setSchemeName(event.target.value)} maxLength={100} required placeholder="e.g. Institutional grading scale" /></label>
         <div className="grid two">
           <label className="field-label">Rounding rule<select value={roundingMode} onChange={(event) => setRoundingMode(event.target.value as RoundingMode)}><option value="whole_number">Nearest whole number</option><option value="one_decimal">One decimal place</option><option value="two_decimals">Two decimal places</option></select></label>
           <label className="field-label">Effective from<input type="date" value={effectiveFrom} onChange={(event) => setEffectiveFrom(event.target.value)} required /></label>
@@ -246,14 +211,8 @@ export default function InstitutionGradingSettings({ institutionId }: { institut
           </div>
         </div>)}
         <p className="muted">Bands must cover 0–100%, without overlaps or gaps. A saved version is retained permanently; later edits create another version.</p>
-        <Button type="submit" variant="primary" disabled={busy}>{busy ? 'Saving…' : 'Save grading scheme'}</Button>
+        <Button type="submit" variant="primary" disabled={busy}>{busy ? 'Saving…' : 'Save grading scale'}</Button>
       </form>
-    </Card>}
-    {data?.schemes && data.schemes.length > latestSchemes.length && <Card>
-      <h3>Previous versions</h3>
-      {data.schemes.filter((scheme) => !latestSchemes.some((latest) => latest.id === scheme.id)).map((scheme) =>
-        <div className="list-row" key={scheme.id}><div><b>{scheme.scheme_name} · Version {scheme.version}</b><small>Effective from {scheme.effective_from} · Saved {new Date(scheme.created_at).toLocaleDateString()}</small></div><span className="status-chip">{effectiveSchemeIds.has(scheme.id) ? "Effective" : "Historical version"}</span></div>
-      )}
     </Card>}
   </section>;
 }
