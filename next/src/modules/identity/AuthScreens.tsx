@@ -434,7 +434,8 @@ function StudentActivation({ onSession, go }: { onSession: (session: Session) =>
   const requestCode = async (event: FormEvent) => {
     event.preventDefault(); setBusy(true); setError(''); setMessage('');
     try {
-      await requestStudentActivation({ schoolCode, admissionNumber, channel });
+      const result = await requestStudentActivation({ schoolCode, admissionNumber, channel });
+      if (result?.deliveryChannel === 'email' || result?.deliveryChannel === 'phone') setChannel(result.deliveryChannel);
       setStep('verify');
       setMessage('If these details match an authorised student record, a one-time code has been sent to the official contact on file.');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'The code could not be sent. Try again or contact your school.'); }
@@ -453,6 +454,7 @@ function StudentActivation({ onSession, go }: { onSession: (session: Session) =>
     <button className="text-button" onClick={() => go('/login/institution')}>Back to login</button>
     <p className="identity-kicker">STUDENT ACCOUNT ACTIVATION</p>
     <h1>Activate your school account</h1>
+    {step === 'request' && <p className="muted">Use your official school-registered contact. If an official email is on file, it is preferred to link an existing Nightingale account and preserve your learning history. Your school controls these contact details.</p>}
     {step === 'request' ? <form onSubmit={(event) => void requestCode(event)}>
       <Field name="schoolCode" label="School code" value={schoolCode} onChange={(event) => setSchoolCode(event.target.value.toUpperCase())} required/>
       <Field name="admissionNumber" label="Admission Number" value={admissionNumber} onChange={(event) => setAdmissionNumber(event.target.value)} required/>
