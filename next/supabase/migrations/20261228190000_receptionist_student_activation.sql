@@ -41,7 +41,9 @@ begin
     row_no:=row_no+1; ident:=trim(coalesce(item->>'identifier','')); norm:=lower(regexp_replace(normalize(ident,NFKC),'[-[:space:]]+','','g')); full_name:=trim(coalesce(item->>'fullName',''));
     reason:=null; existing:=null; programme_key:=null; level_key:=null; official_email:=lower(trim(coalesce(item->>'officialEmail',''))); official_phone:=coalesce(public.normalize_institution_phone(nullif(trim(coalesce(item->>'officialPhone','')),'')),'');
     if coalesce(item->>'accountType',p_account_type)<>p_account_type then reason:='Account type differs from this import batch.';
-    elsif norm='' or length(norm)>100 or full_name='' or length(full_name)>200 then reason:='Name or identifier is missing or too long.';\n    elsif p_account_type='student' and official_email='' and official_phone='' then reason:='Student record needs an official email address or phone number.';\n    elsif official_email<>'' and official_email !~* '^[^[:space:]@]+@[^[:space:]@]+\\.[^[:space:]@]+
+    elsif norm='' or length(norm)>100 or full_name='' or length(full_name)>200 then reason:='Name or identifier is missing or too long.';
+    elsif p_account_type='student' and official_email='' and official_phone='' then reason:='Student record needs an official email address or phone number.';
+    elsif official_email<>'' and official_email !~* '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+
     elsif norm=any(seen) then reason:='Identifier is repeated in this file.';
     elsif length(coalesce(item->>'programme',''))>500 or length(coalesce(item->>'academicLevel',''))>500 or length(coalesce(item->>'yearOfStudy',''))>500 or length(coalesce(item->>'subjects',''))>500 or length(official_email)>254 or length(official_phone)>32 then reason:='A field exceeds its permitted length.';
     end if;
@@ -72,7 +74,8 @@ begin
     into counts from public.institutional_import_rows r where r.batch_id=v_batch_id;
   return counts;
 end $function$
- then reason:='Official email address is invalid.';\n    elsif official_phone<>'' and official_phone !~ '^\\+[1-9][0-9]{7,14}
+ then reason:='Official email address is invalid.';
+    elsif official_phone<>'' and official_phone !~ '^\+[1-9][0-9]{7,14}
     elsif norm=any(seen) then reason:='Identifier is repeated in this file.';
     elsif length(coalesce(item->>'programme',''))>500 or length(coalesce(item->>'academicLevel',''))>500 or length(coalesce(item->>'yearOfStudy',''))>500 or length(coalesce(item->>'subjects',''))>500 then reason:='A field exceeds the 500-character limit.';
     end if;
