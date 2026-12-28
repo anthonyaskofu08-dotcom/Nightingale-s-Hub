@@ -43,7 +43,7 @@ export default function PhysicalMarksWorkspace(){
   },[]);
   const openAssessment=async(item:PhysicalAssessment)=>{
     setBusy(true);setError('');setNotice('');
-    try{const students=await listAllocatedStudents(item.unit_offering_id);const {data,error:queryError}=await requireSupabase().from('assessment_attempts').select('student_id,manual_score,result_status,feedback').eq('assessment_id',item.id);if(queryError)throw queryError;
+    try{const students=await listAllocatedStudents(item.unit_offering_id);const {data,error:queryError}=await requireSupabase().rpc('get_my_physical_assessment_marks',{p_assessment_id:item.id});if(queryError)throw queryError;
       const saved=new Map((data??[]).map((row)=>[row.student_id,row]));
       setRoster(students);setRows(students.map((student)=>{const row=saved.get(student.student_user_id);return {...student,marks:row?.manual_score===null||row?.manual_score===undefined?'':String(row.manual_score),result_status:(row?.result_status??'incomplete') as ResultStatus,feedback:row?.feedback??''};}));
       setOfferingId(item.unit_offering_id);setAssessmentId(item.id);setComponentId(item.assessment_component_id??'');setReturnReason('');if(item.results_review_status==='returned'){const {data:reason,error:reasonError}=await requireSupabase().rpc('get_my_returned_assessment_feedback',{p_assessment_id:item.id});if(reasonError)throw reasonError;setReturnReason(typeof reason==='string'?reason:'');}
