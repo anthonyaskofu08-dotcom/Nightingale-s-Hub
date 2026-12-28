@@ -43,7 +43,7 @@ begin
   );
   return record_id;
 end;
-$function$
+$function$;
 
 revoke all on function public.create_institutional_record(uuid,uuid,text,text,jsonb) from public,anon;
 grant execute on function public.create_institutional_record(uuid,uuid,text,text,jsonb) to authenticated,service_role;
@@ -98,7 +98,7 @@ begin
   );
   return jsonb_build_object('updated',true,'verificationStatus',next_status,'changedFields',fields);
 end;
-$function$
+$function$;
 
 revoke all on function public.update_institutional_record(uuid,uuid,jsonb) from public,anon;
 grant execute on function public.update_institutional_record(uuid,uuid,jsonb) to authenticated,service_role;
