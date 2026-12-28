@@ -31,7 +31,7 @@ Deno.serve(async (request) => {
     if (limit.blocked) return respond({ error: 'Too many attempts. Wait before requesting another code.' }, 429, { 'Retry-After': '60' });
 
     const institution = await admin.from('institutions').select('id,status').eq('school_code', schoolCode).maybeSingle();
-    if (institution.error || !institution.data || !['published','approved'].includes(institution.data.status)) {
+    if (institution.error || !institution.data || institution.data.status !== 'published') {
       await recordRateLimitFailure(admin, buckets); return invalid();
     }
     const record = await admin.from('institutional_records')
