@@ -182,7 +182,7 @@ export async function createInstitutionalRecord(input: Record<string, unknown>) 
 export async function lookupInstitutionalRecord(input: { institutionId: string; accountType: 'student' | 'tutor'; identifier: string }) {
   const { data, error } = await requireSupabase().functions.invoke('lookup-institutional-record', { body: input });
   if (error) throw error;
-  return data as { found: boolean; record?: { id: string; account_type: string; identifier: string; original_data: Record<string, unknown>; current_data: Record<string, unknown>; verified_data: Record<string, unknown> | null; verification_status: string; account_user_id: string | null; updated_at: string } };
+  return data as { found: boolean; record?: { id: string; account_type: string; identifier: string; original_data: Record<string, unknown>; current_data: Record<string, unknown>; verified_data: Record<string, unknown> | null; verification_status: string; account_user_id: string | null; access_status: 'pending_activation' | 'active' | 'suspended' | 'revoked'; updated_at: string } };
 }
 
 export async function getTutorIdSettings(institutionId: string) {
