@@ -153,7 +153,7 @@ export default function InstitutionGradingSettings({ institutionId }: { institut
         <h2>Grading system</h2>
         <p className="muted">One grading scale applies to every programme, class and unit in this institution. Each edit creates a new version and preserves previously published results.</p>
       </div>
-      <Button variant="primary" onClick={startNew} disabled={loading || busy}>{currentScheme ? 'Edit grading scale' : 'Configure grading scale'}</Button>
+      <Button variant="primary" onClick={() => currentScheme ? startVersion(currentScheme) : startNew()} disabled={loading || busy}>{currentScheme ? 'Edit grading scale' : 'Configure grading scale'}</Button>
     </div>
     {error && <p className="identity-error" role="alert">{error}</p>}
     {message && <p role="status">{message}</p>}
