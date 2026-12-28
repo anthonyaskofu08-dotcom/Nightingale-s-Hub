@@ -25,11 +25,11 @@ describe('institution register parsing', () => {
   });
 
   it('rejects duplicate identifiers in a single file', async () => {
-    await expect(parseInstitutionRegister(csvFile('Name,ADM\nAmina,ADM-1\nBrian,adm-1'), 'student')).rejects.toThrow(/duplicate identifier/i);
+    await expect(parseInstitutionRegister(csvFile('Name,ADM,Official Email\nAmina,ADM-1,amina@example.org\nBrian,adm-1,brian@example.org'), 'student')).rejects.toThrow(/duplicate identifier/i);
   });
 
   it('normalizes spacing, hyphens and compatibility characters when checking duplicates', async () => {
-    await expect(parseInstitutionRegister(csvFile('Name,ADM\nAmina,ADM-12\nBrian,ＡＤＭ １２'), 'student')).rejects.toThrow(/duplicate identifier/i);
+    await expect(parseInstitutionRegister(csvFile('Name,ADM,Official Email\nAmina,ADM-12,amina@example.org\nBrian,ＡＤＭ １２,brian@example.org'), 'student')).rejects.toThrow(/duplicate identifier/i);
   });
 
   it('does not claim that PDF registers were processed', async () => {
