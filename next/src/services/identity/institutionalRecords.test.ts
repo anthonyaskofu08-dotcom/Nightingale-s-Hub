@@ -7,12 +7,21 @@ function csvFile(contents: string, name = 'register.csv') {
 
 describe('institution register parsing', () => {
   it('maps supported CSV headers and preserves quoted commas', async () => {
-    const rows = await parseInstitutionRegister(csvFile('Full Name,Admission Number,Programme,Academic Level,Year of Study\n"Amina, Wanjiku",ADM-17,Diploma in Nursing,Year 2,2'), 'student');
-    expect(rows).toEqual([{ accountType: 'student', fullName: 'Amina, Wanjiku', identifier: 'ADM-17', programme: 'Diploma in Nursing', academicLevel: 'Year 2', yearOfStudy: '2' }]);
+    const rows = await parseInstitutionRegister(csvFile('Full Name,Admission Number,Programme,Academic Level,Year of Study,Official Email,Official Phone\n"Amina, Wanjiku",ADM-17,Diploma in Nursing,Year 2,2,amina@example.org,+254712345678'), 'student');
+    expect(rows).toEqual([{ accountType: 'student', fullName: 'Amina, Wanjiku', identifier: 'ADM-17', programme: 'Diploma in Nursing', academicLevel: 'Year 2', yearOfStudy: '2', officialEmail: 'amina@example.org', officialPhone: '+254712345678' }]);
   });
 
   it('rejects a row with a missing institutional identifier', async () => {
     await expect(parseInstitutionRegister(csvFile('Full Name,Admission Number\nAmina,'), 'student')).rejects.toThrow(/name and an ADM number or Tutor ID/i);
+  });
+
+  it('accepts a phone-only official contact for student activation', async () => {
+    const rows = await parseInstitutionRegister(csvFile('Name,ADM,Official Phone\nAmina,ADM-1,0712345678'), 'student');
+    expect(rows[0].officialPhone).toBe('0712345678');
+  });
+
+  it('requires an official email or phone for each student row', async () => {
+    await expect(parseInstitutionRegister(csvFile('Name,ADM\nAmina,ADM-1'), 'student')).rejects.toThrow(/official email address or phone number/i);
   });
 
   it('rejects duplicate identifiers in a single file', async () => {
