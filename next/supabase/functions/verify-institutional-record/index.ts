@@ -8,8 +8,8 @@ Deno.serve(async (request) => {
     if (!found.data) return respond({ error: 'The record could not be found.' }, 404);
     const permission = found.data.account_type === 'student' ? 'students.manage' : 'staff.manage';
     const context = await requireInstitutionPermission(request, found.data.institution_id, permission);
-    const origin = configuredAppOrigin();
-    if (!origin) return respond({ error: 'Account setup links are temporarily unavailable.' }, 503);
+    const origin = found.data.account_type === 'student' ? null : configuredAppOrigin();
+    if (found.data.account_type !== 'student' && !origin) return respond({ error: 'Account setup links are temporarily unavailable.' }, 503);
     if (!['pending','needs_review','verified'].includes(found.data.verification_status)) return respond({ error: 'This record requires a separate verification review.' }, 409);
     const token = found.data.account_user_id || found.data.account_type === 'student' ? '' : randomToken(); const tokenHash = token ? await hashToken(token) : null;
     const expiresAt = new Date(Date.now() + 7 * 86400000).toISOString();
