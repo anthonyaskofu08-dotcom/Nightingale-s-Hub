@@ -43,7 +43,8 @@ begin
     if coalesce(item->>'accountType',p_account_type)<>p_account_type then reason:='Account type differs from this import batch.';
     elsif norm='' or length(norm)>100 or full_name='' or length(full_name)>200 then reason:='Name or identifier is missing or too long.';
     elsif p_account_type='student' and official_email='' and official_phone='' then reason:='Student record needs an official email address or phone number.';
-    elsif official_email<>'' and official_email !~* '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+
+    elsif official_email<>'' and official_email !~* '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' then reason:='Official email address is invalid.';
+    elsif official_phone<>'' and official_phone !~ '^\+[1-9][0-9]{7,14}$' then reason:='Official phone number must use international format.';
     elsif norm=any(seen) then reason:='Identifier is repeated in this file.';
     elsif length(coalesce(item->>'programme',''))>500 or length(coalesce(item->>'academicLevel',''))>500 or length(coalesce(item->>'yearOfStudy',''))>500 or length(coalesce(item->>'subjects',''))>500 or length(official_email)>254 or length(official_phone)>32 then reason:='A field exceeds its permitted length.';
     end if;
