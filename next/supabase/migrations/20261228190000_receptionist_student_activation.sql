@@ -638,8 +638,7 @@ begin
   if exists (
     select 1 from public.role_assignments r
     where r.user_id=p_user_id and r.status='active'
-      and (r.role in ('global_admin','institution_admin','institution_finance')
-        or (r.role='institutional_student' and r.institution_id<>rec.institution_id))
+      and (r.role in ('global_admin','institution_admin','institution_finance','institutional_student'))
   ) then
     raise exception 'This account already has an incompatible institutional role';
   end if;
