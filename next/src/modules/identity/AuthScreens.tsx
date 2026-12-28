@@ -6,7 +6,7 @@ import { loginIndependent, loginInstitutional, loginSchoolStaff, redeemInstituti
 import { linkIndependentAccount, registerInstitutionApplicant } from '../../services/identity/auth';
 import { Button } from '../../components/ui/Primitives';
 
-type Props = { onSession: (session: Session) => void; onDemo: () => void; recoveryValid: boolean };
+type Props = { onSession: (session: Session) => void; recoveryValid: boolean };
 type Choice = {
   id: string;
   name: string;
@@ -118,9 +118,9 @@ export default function AuthScreens({ onSession, onDemo, recoveryValid }: Props)
     body = <Invitation token={token || query.get('token') || ''} setToken={setToken} busy={busy} error={error} message={message} submit={submit}/>;
   }
   else {
-    body = <Welcome go={go} onDemo={onDemo}/>;
+    body = <Welcome go={go}/>;
   }
-  return <main className={styles.page}><header className="identity-brand"><div><b>Nightingale&apos;s Hub</b></div></header>{!isSupabaseConfigured && <div className="identity-notice"><b>Preview configuration</b><br/>Authentication is not connected in this environment. Configure the public Supabase URL and publishable key to enable account services.</div>}<div className={styles.card}>{body}</div><footer className="identity-footer">Secure account access - Student learning platform</footer></main>;
+  return <main className={styles.page}><header className="identity-brand"><div><b>Nightingale&apos;s Hub</b></div></header>{!isSupabaseConfigured && <div className="identity-notice"><b>Account connection unavailable</b><br/>Secure account services are not connected. Please contact the platform administrator.</div>}<div className={styles.card}>{body}</div><footer className="identity-footer">Secure account access - Student learning platform</footer></main>;
 }
 function RegistrationChoice({ go, back }: {
   go: (to: string) => void;
@@ -252,7 +252,7 @@ function IndependentStaffRegistration(p: {
   </>;
 }
 
-function Welcome({ go, onDemo }: { go: (to: string) => void; onDemo: () => void }) {
+function Welcome({ go }: { go: (to: string) => void }) {
   return <>
     <p className="identity-kicker">WELCOME</p>
     <h1>Learning with Ease.</h1>
@@ -284,10 +284,6 @@ function Welcome({ go, onDemo }: { go: (to: string) => void; onDemo: () => void 
         Set up your account
       </a>
     </p>
-
-    <button className="identity-demo" type="button" onClick={onDemo}>
-      Open the existing interactive demo
-    </button>
   </>;
 }
 
