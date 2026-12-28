@@ -55,13 +55,7 @@ Deno.serve(async (request) => {
     const sent = deliveryChannel === 'email'
       ? await admin.auth.signInWithOtp({ email, options: { shouldCreateUser: true, data: { registration_path: 'institutional_student_activation' } } })
       : await admin.auth.signInWithOtp({ phone, options: { shouldCreateUser: true, data: { registration_path: 'institutional_student_activation' } } });
-    if (sent.error) {
-      if (deliveryChannel === 'email' && hasPhone) {
-        const fallback = await admin.auth.signInWithOtp({ phone, options: { shouldCreateUser: true, data: { registration_path: 'institutional_student_activation' } } });
-        if (!fallback.error) deliveryChannel = 'phone';
-        else { await recordRateLimitFailure(admin, buckets); return generic(); }
-      } else { await recordRateLimitFailure(admin, buckets); return generic(); }
-    }
+    if (sent.error) { await recordRateLimitFailure(admin, buckets); return generic(); }
     await recordRateLimitFailure(admin, buckets);
     return generic(deliveryChannel);
   } catch {
