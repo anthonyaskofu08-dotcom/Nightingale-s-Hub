@@ -64,6 +64,13 @@ Deno.serve(async (request) => {
     const userId = String(session?.user?.id ?? '');
     if (!userId || !session?.access_token || !session?.refresh_token) { await recordRateLimitFailure(admin, buckets); return invalid(); }
 
+    const validation = await admin.rpc('validate_institutional_student_activation_from_otp', {
+      p_record_id: record.data.id,
+      p_user_id: userId,
+      p_channel: channel,
+    });
+    if (validation.error || validation.data !== true) { await recordRateLimitFailure(admin, buckets); return invalid(); }
+
     const updated = await admin.auth.admin.updateUserById(userId, {
       password,
       user_metadata: { ...(session.user.user_metadata ?? {}), display_name: String(record.data.current_data?.full_name ?? '').trim(), registration_path: 'institutional_student_activation' },
