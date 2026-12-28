@@ -15,6 +15,6 @@ Deno.serve(async (request) => {
     const { data, error } = await provisioningRecord(admin, institutionId, accountType, identifier);
     if (error) throw new Error('record lookup failed');
     if (!data) return respond({ found: false });
-    return respond({ found: true, record: { id: data.id, account_type: data.account_type, identifier: data.identifier, original_data: data.original_data, current_data: data.current_data, verified_data: data.verified_data, verification_status: data.verification_status, account_user_id: data.account_user_id, updated_at: data.updated_at } });
+    return respond({ found: true, record: { id: data.id, account_type: data.account_type, identifier: data.identifier, original_data: data.original_data, current_data: data.current_data, verified_data: data.verified_data, verification_status: data.verification_status, account_user_id: data.account_user_id, access_status: data.access_status, updated_at: data.updated_at } });
   } catch (error) { return publicError(error); }
 });
