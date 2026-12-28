@@ -3,7 +3,7 @@ import type { ScreenId } from './models';
 export type StaffAccessProfile = 'registrar' | 'head_of_department' | 'examinations_officer' | 'finance_officer' | 'student_affairs_officer' | 'matron' | 'timetable_coordinator' | 'independent_lecturer' | 'institution_lecturer';
 
 export const staffAccessProfileLabels: Record<StaffAccessProfile, string> = {
-  registrar: 'Academic Registrar',
+  registrar: 'Receptionist',
   head_of_department: 'Head of Department',
   examinations_officer: 'Examinations Officer',
   finance_officer: 'Finance Officer',
