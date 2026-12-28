@@ -74,70 +74,7 @@ begin
   select jsonb_build_object('batchId',v_batch_id,'rows',count(*),'new',count(*) filter(where r.review_status='new'),'changed',count(*) filter(where r.review_status='changed'),'unchanged',count(*) filter(where r.review_status='unchanged'),'conflicts',count(*) filter(where r.review_status='conflict'),'reused',false)
     into counts from public.institutional_import_rows r where r.batch_id=v_batch_id;
   return counts;
-end $function$
- then reason:='Official email address is invalid.';
-    elsif official_phone<>'' and official_phone !~ '^\+[1-9][0-9]{7,14}
-    elsif norm=any(seen) then reason:='Identifier is repeated in this file.';
-    elsif length(coalesce(item->>'programme',''))>500 or length(coalesce(item->>'academicLevel',''))>500 or length(coalesce(item->>'yearOfStudy',''))>500 or length(coalesce(item->>'subjects',''))>500 then reason:='A field exceeds the 500-character limit.';
-    end if;
-    seen:=array_append(seen,norm);
-    proposed:=jsonb_build_object('full_name',full_name,'programme',nullif(trim(coalesce(item->>'programme','')),''),'academic_level',nullif(trim(coalesce(item->>'academicLevel','')),''),'year_of_study',nullif(trim(coalesce(item->>'yearOfStudy','')),''),'subjects',nullif(trim(coalesce(item->>'subjects','')),''));
-    if reason is null and p_account_type='student' then
-      select p.id into programme_key from public.programmes p where p.active and lower(p.name)=lower(trim(coalesce(item->>'programme','')));
-      select ll.id into level_key from public.learning_levels ll where ll.active and lower(ll.name)=lower(trim(coalesce(item->>'academicLevel','')));
-      if programme_key is null or level_key is null then reason:='Programme or academic level does not match the active catalogue.';
-      elsif not exists(select 1 from public.institution_programme_offerings o where o.institution_id=p_institution_id and o.programme_id=programme_key and o.status='active') then reason:='Programme is not offered by this institution.';
-      else proposed:=proposed||jsonb_build_object('programme_id',programme_key,'learning_level_id',level_key); end if;
-    end if;
-    if reason is null then
-      select * into existing from public.institutional_records r where r.institution_id=p_institution_id and r.account_type=p_account_type and r.normalized_identifier=norm;
-      if found and existing.account_user_id is not null then reason:='Identifier is already linked to an account and cannot be bulk changed.';
-    end if;
-    end if;
-    if reason is not null then status_value:='conflict';
-    elsif existing.id is null then status_value:='new';
-    elsif existing.current_data is distinct from proposed then status_value:='changed';
-    else status_value:='unchanged'; end if;
-    insert into public.institutional_import_rows(batch_id,row_number,proposed_data,matched_record_id,matched_data,review_status,conflict_reason)
-      values(v_batch_id,row_no+1,proposed||jsonb_build_object('identifier',ident),existing.id,case when existing.id is null then null else existing.current_data end,status_value,reason);
-  end loop;
-  insert into public.audit_events(actor_id,institution_id,action,target_type,target_id,metadata)
-    values(p_actor_id,p_institution_id,'official_register_import_staged','institutional_import_batch',v_batch_id::text,jsonb_build_object('rows',row_no,'account_type',p_account_type,'chunk',p_chunk_index));
-  select jsonb_build_object('batchId',v_batch_id,'rows',count(*),'new',count(*) filter(where r.review_status='new'),'changed',count(*) filter(where r.review_status='changed'),'unchanged',count(*) filter(where r.review_status='unchanged'),'conflicts',count(*) filter(where r.review_status='conflict'),'reused',false)
-    into counts from public.institutional_import_rows r where r.batch_id=v_batch_id;
-  return counts;
-end $function$
- then reason:='Official phone number must use international format.';
-    elsif norm=any(seen) then reason:='Identifier is repeated in this file.';
-    elsif length(coalesce(item->>'programme',''))>500 or length(coalesce(item->>'academicLevel',''))>500 or length(coalesce(item->>'yearOfStudy',''))>500 or length(coalesce(item->>'subjects',''))>500 then reason:='A field exceeds the 500-character limit.';
-    end if;
-    seen:=array_append(seen,norm);
-    proposed:=jsonb_build_object('full_name',full_name,'programme',nullif(trim(coalesce(item->>'programme','')),''),'academic_level',nullif(trim(coalesce(item->>'academicLevel','')),''),'year_of_study',nullif(trim(coalesce(item->>'yearOfStudy','')),''),'subjects',nullif(trim(coalesce(item->>'subjects','')),''));
-    if reason is null and p_account_type='student' then
-      select p.id into programme_key from public.programmes p where p.active and lower(p.name)=lower(trim(coalesce(item->>'programme','')));
-      select ll.id into level_key from public.learning_levels ll where ll.active and lower(ll.name)=lower(trim(coalesce(item->>'academicLevel','')));
-      if programme_key is null or level_key is null then reason:='Programme or academic level does not match the active catalogue.';
-      elsif not exists(select 1 from public.institution_programme_offerings o where o.institution_id=p_institution_id and o.programme_id=programme_key and o.status='active') then reason:='Programme is not offered by this institution.';
-      else proposed:=proposed||jsonb_build_object('programme_id',programme_key,'learning_level_id',level_key); end if;
-    end if;
-    if reason is null then
-      select * into existing from public.institutional_records r where r.institution_id=p_institution_id and r.account_type=p_account_type and r.normalized_identifier=norm;
-      if found and existing.account_user_id is not null then reason:='Identifier is already linked to an account and cannot be bulk changed.';
-    end if;
-    end if;
-    if reason is not null then status_value:='conflict';
-    elsif existing.id is null then status_value:='new';
-    elsif existing.current_data is distinct from proposed then status_value:='changed';
-    else status_value:='unchanged'; end if;
-    insert into public.institutional_import_rows(batch_id,row_number,proposed_data,matched_record_id,matched_data,review_status,conflict_reason)
-      values(v_batch_id,row_no+1,proposed||jsonb_build_object('identifier',ident),existing.id,case when existing.id is null then null else existing.current_data end,status_value,reason);
-  end loop;
-  insert into public.audit_events(actor_id,institution_id,action,target_type,target_id,metadata)
-    values(p_actor_id,p_institution_id,'official_register_import_staged','institutional_import_batch',v_batch_id::text,jsonb_build_object('rows',row_no,'account_type',p_account_type,'chunk',p_chunk_index));
-  select jsonb_build_object('batchId',v_batch_id,'rows',count(*),'new',count(*) filter(where r.review_status='new'),'changed',count(*) filter(where r.review_status='changed'),'unchanged',count(*) filter(where r.review_status='unchanged'),'conflicts',count(*) filter(where r.review_status='conflict'),'reused',false)
-    into counts from public.institutional_import_rows r where r.batch_id=v_batch_id;
-  return counts;
-end $function$
+end $function$;
 
 revoke all on function public.create_institutional_import_chunk(uuid,uuid,text,text,uuid,integer,jsonb) from public,anon;
 grant execute on function public.create_institutional_import_chunk(uuid,uuid,text,text,uuid,integer,jsonb) to authenticated,service_role;
@@ -182,7 +119,7 @@ begin
   insert into public.audit_events(actor_id,institution_id,action,target_type,target_id,metadata)
     values(p_actor_id,b.institution_id,'official_register_import_applied','institutional_import_batch',b.id::text,jsonb_build_object('created',created_count,'updated',updated_count,'skipped',skipped_count));
   return jsonb_build_object('created',created_count,'updated',updated_count,'skipped',skipped_count,'alreadyApplied',false);
-end $function$
+end $function$;
 
 revoke all on function public.apply_institutional_import(uuid,uuid,uuid[]) from public,anon;
 grant execute on function public.apply_institutional_import(uuid,uuid,uuid[]) to authenticated,service_role;
@@ -234,7 +171,7 @@ begin
   values(p_actor_id,rec.institution_id,'linked_official_record_reverified','institutional_record',rec.id::text);
   return jsonb_build_object('verified',true,'setupIssued',false);
 end;
-$function$
+$function$;
 
 revoke all on function public.verify_institutional_record_and_issue_setup(uuid,uuid,text,timestamptz) from public,anon;
 grant execute on function public.verify_institutional_record_and_issue_setup(uuid,uuid,text,timestamptz) to authenticated,service_role;
@@ -485,7 +422,7 @@ begin
 
   return jsonb_build_object('status','revoked','id',affected_id);
 end;
-$function$
+$function$;
 
 revoke all on function private.manage_institution_staff_access(text,uuid,uuid,text,text,uuid) from public,anon;
 grant execute on function private.manage_institution_staff_access(text,uuid,uuid,text,text,uuid) to authenticated;
@@ -564,7 +501,7 @@ begin
       'Prepare the school timetable, schedule classes and coordinate room or online session details.'::text;
   end if;
 end;
-$function$
+$function$;
 
 revoke all on function public.list_available_institution_staff_profiles(uuid) from public,anon;
 grant execute on function public.list_available_institution_staff_profiles(uuid) to authenticated;
@@ -608,49 +545,21 @@ declare
   rec public.institutional_records%rowtype;
   auth_user auth.users%rowtype;
 begin
-  if current_setting('request.jwt.claim.role',true) <> 'service_role' then
-    raise exception 'forbidden';
-  end if;
-  if p_channel not in ('email','phone') or p_token_hash !~ '^[0-9a-f]{64}$' then
-    raise exception 'invalid activation proof';
-  end if;
+  if current_setting('request.jwt.claim.role',true) <> 'service_role' then raise exception 'forbidden'; end if;
+  if p_channel not in ('email','phone') or p_token_hash !~ '^[0-9a-f]{64}$' then raise exception 'invalid activation proof'; end if;
   select * into rec from public.institutional_records where id=p_record_id for update;
-  if not found or rec.account_type<>'student' or rec.verification_status<>'verified' then
-    raise exception 'official student record is not authorised for activation';
-  end if;
-  if rec.account_user_id is not null then
-    raise exception 'official student record is already linked';
-  end if;
-  if not exists(select 1 from public.institutions where id=rec.institution_id and status='published') then
-    raise exception 'institution is unavailable';
-  end if;
+  if not found or rec.account_type<>'student' or rec.verification_status<>'verified' then raise exception 'official student record is not authorised for activation'; end if;
+  if rec.account_user_id is not null then raise exception 'official student record is already linked'; end if;
+  if not exists(select 1 from public.institutions where id=rec.institution_id and status='published') then raise exception 'institution is unavailable'; end if;
   select * into auth_user from auth.users where id=p_user_id;
   if not found then raise exception 'verified account is unavailable'; end if;
-
   if p_channel='email' then
-    if auth_user.email_confirmed_at is null
-      or lower(coalesce(auth_user.email,'')) <> lower(coalesce(rec.current_data->>'official_email','')) then
-      raise exception 'verified email does not match the official student record';
-    end if;
+    if auth_user.email_confirmed_at is null or lower(coalesce(auth_user.email,'')) <> lower(coalesce(rec.current_data->>'official_email','')) then raise exception 'verified email does not match the official student record'; end if;
   else
-    if auth_user.phone_confirmed_at is null
-      or auth_user.phone <> public.normalize_institution_phone(rec.current_data->>'official_phone') then
-      raise exception 'verified phone does not match the official student record';
-    end if;
+    if auth_user.phone_confirmed_at is null or auth_user.phone <> public.normalize_institution_phone(rec.current_data->>'official_phone') then raise exception 'verified phone does not match the official student record'; end if;
   end if;
-
-  if exists (
-    select 1 from public.role_assignments r
-    where r.user_id=p_user_id and r.status='active'
-      and (r.role in ('global_admin','institution_admin','institution_finance','institutional_student'))
-  ) then
-    raise exception 'This account already has an incompatible institutional role';
-  end if;
-  if exists (
-    select 1 from public.institutional_records other
-    where other.account_user_id=p_user_id and other.id<>rec.id and other.account_type='student'
-  ) then raise exception 'This account is already linked to another official student record'; end if;
-
+  if exists (select 1 from public.role_assignments r where r.user_id=p_user_id and r.status='active' and r.role in ('global_admin','institution_admin','institution_finance','institutional_student')) then raise exception 'This account already has an incompatible institutional role'; end if;
+  if exists (select 1 from public.institutional_records other where other.account_user_id=p_user_id and other.id<>rec.id and other.account_type='student') then raise exception 'This account is already linked to another official student record'; end if;
   insert into public.institutional_account_tokens(institution_id,record_id,token_hash,expires_at,created_by)
   values(rec.institution_id,rec.id,p_token_hash,now()+interval '10 minutes',p_user_id);
   perform public.finalize_institutional_provision(p_token_hash,p_user_id,coalesce(nullif(trim(p_display_name),''),rec.current_data->>'full_name'));
