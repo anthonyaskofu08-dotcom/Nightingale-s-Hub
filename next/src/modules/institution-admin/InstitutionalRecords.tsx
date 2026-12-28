@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { ChangeEvent, FormEvent } from 'react';
 import { Button, Card, Eyebrow } from '../../components/ui/Primitives';
 import { allocateTutorId, applyInstitutionImport, createInstitutionalInvitation, createInstitutionalRecord, getInstitutionImportRows, getInstitutionRecords, getInstitutionalInvitations, getPendingInstitutionImportBatches, getTutorIdSettings, importInstitutionRecords, lookupInstitutionalRecord, revokeInstitutionalInvitation, verifyInstitutionalRecord, issueInstitutionalRecoveryLink, getInstitutionAdminInstitutions, updateInstitutionalRecord, syncTutorAuthorizations } from '../../services/identity/auth';
 import { parseInstitutionRegister, type ImportedInstitutionRecord } from '../../services/identity/institutionalRecords';
@@ -149,7 +149,7 @@ export default function InstitutionalRecords({ mode, notify, canDelegate = true,
     <Card><h2>Verified register storage</h2><p>Institution records are retained for future validation and registration. Imported source values, administrator corrections and verified account details are tracked separately. Corrections that change identity or access require additional verification.</p><div className="callout">Register entries do not by themselves create an account or grant access. Existing ADM numbers and Tutor IDs cannot be reassigned through an import.</div></Card></>;
 }
 
-function Field(p: { name: string; label: string; required?: boolean; defaultValue?: string; type?: string; value?: string; onChange?: (event: React.ChangeEvent<HTMLInputElement>) => void }) { return <label className="field-label">{p.label}<input name={p.name} type={p.type ?? 'text'} required={p.required} defaultValue={p.defaultValue} value={p.value} onChange={p.onChange}/></label>; }
+function Field(p: { name: string; label: string; required?: boolean; defaultValue?: string; type?: string; value?: string; onChange?: (event: ChangeEvent<HTMLInputElement>) => void }) { return <label className="field-label">{p.label}<input name={p.name} type={p.type ?? 'text'} required={p.required} defaultValue={p.defaultValue} value={p.value} onChange={p.onChange}/></label>; }
 function AcademicFields({ kind }: { kind: 'student' | 'tutor' }) { return kind === 'student' ? <><Field name="programme" label="Programme" required/><Field name="academicLevel" label="Academic level" required/><Field name="yearOfStudy" label="Year of study"/></> : <><Field name="programme" label="Programme responsibility"/><Field name="subjects" label="Authorised subjects" required/></>; }
 function Feedback(p: { error: string; notice: string }) { return <>{p.error && <div className="identity-error" role="alert">{p.error}</div>}{p.notice && <div className="identity-success" role="status">{p.notice}</div>}</>; }
 
