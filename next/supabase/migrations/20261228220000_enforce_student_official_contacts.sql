@@ -17,54 +17,8 @@ begin
     official_email := lower(trim(coalesce(p_data->>'official_email','')));
     official_phone := coalesce(public.normalize_institution_phone(nullif(trim(coalesce(p_data->>'official_phone','')),'')),'');
     if official_email='' and official_phone='' then raise exception 'official email or phone is required'; end if;
-    if length(official_email)>254 or (official_email<>'' and official_email !~* '^[^[:space:]@]+@[^[:space:]@]+\\.[^[:space:]@]+ (p_data->>'programme_id')::uuid;
-    level_id := (p_data->>'learning_level_id')::uuid;
-    if not exists(
-      select 1 from public.programmes p
-      join public.institution_programme_offerings o on o.programme_id=p.id
-      where p.id=programme_id and p.active and o.institution_id=p_institution_id and o.status='active'
-    ) or not exists(select 1 from public.learning_levels where id=level_id and active) then
-      raise exception 'academic assignment unavailable';
-    end if;
-  end if;
-  insert into public.institutional_records(
-    institution_id,account_type,identifier,original_data,current_data,verification_status,source,created_by,updated_by
-  )
-  values(p_institution_id,p_account_type,trim(p_identifier),p_data,p_data,'pending','manual',p_actor_id,p_actor_id)
-  returning id into record_id;
-  insert into public.audit_events(actor_id,institution_id,action,target_type,target_id,metadata)
-  values(
-    p_actor_id,p_institution_id,'institutional_record_created','institutional_record',record_id::text,
-    jsonb_build_object('account_type',p_account_type,'identifier_suffix',right(trim(p_identifier),3),'source','manual')
-  );
-  return record_id;
-end;
-$function$
-) then raise exception 'invalid official email'; end if;
-    if length(official_phone)>32 or (official_phone<>'' and official_phone !~ '^\\+[1-9][0-9]{7,14} (p_data->>'programme_id')::uuid;
-    level_id := (p_data->>'learning_level_id')::uuid;
-    if not exists(
-      select 1 from public.programmes p
-      join public.institution_programme_offerings o on o.programme_id=p.id
-      where p.id=programme_id and p.active and o.institution_id=p_institution_id and o.status='active'
-    ) or not exists(select 1 from public.learning_levels where id=level_id and active) then
-      raise exception 'academic assignment unavailable';
-    end if;
-  end if;
-  insert into public.institutional_records(
-    institution_id,account_type,identifier,original_data,current_data,verification_status,source,created_by,updated_by
-  )
-  values(p_institution_id,p_account_type,trim(p_identifier),p_data,p_data,'pending','manual',p_actor_id,p_actor_id)
-  returning id into record_id;
-  insert into public.audit_events(actor_id,institution_id,action,target_type,target_id,metadata)
-  values(
-    p_actor_id,p_institution_id,'institutional_record_created','institutional_record',record_id::text,
-    jsonb_build_object('account_type',p_account_type,'identifier_suffix',right(trim(p_identifier),3),'source','manual')
-  );
-  return record_id;
-end;
-$function$
-) then raise exception 'invalid official phone'; end if;
+    if length(official_email)>254 or (official_email<>'' and official_email !~* '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$') then raise exception 'invalid official email'; end if;
+    if length(official_phone)>32 or (official_phone<>'' and official_phone !~ '^\+[1-9][0-9]{7,14}$') then raise exception 'invalid official phone'; end if;
     p_data := jsonb_set(p_data,'{official_email}',coalesce(to_jsonb(nullif(official_email,'')),'null'::jsonb),true);
     p_data := jsonb_set(p_data,'{official_phone}',coalesce(to_jsonb(nullif(official_phone,'')),'null'::jsonb),true);
     programme_id := (p_data->>'programme_id')::uuid;
@@ -113,54 +67,8 @@ begin
     official_email := lower(trim(coalesce(p_next_data->>'official_email','')));
     official_phone := coalesce(public.normalize_institution_phone(nullif(trim(coalesce(p_next_data->>'official_phone','')),'')),'');
     if official_email='' and official_phone='' then raise exception 'official email or phone is required'; end if;
-    if length(official_email)>254 or (official_email<>'' and official_email !~* '^[^[:space:]@]+@[^[:space:]@]+\\.[^[:space:]@]+ case when rec.account_user_id is null then 'pending' else 'needs_review' end;
-  select coalesce(jsonb_agg(key order by key),'[]'::jsonb) into fields
-  from (
-    select keys.key
-    from jsonb_object_keys(rec.current_data || p_next_data) as keys(key)
-    where rec.current_data->keys.key is distinct from p_next_data->keys.key
-  ) changed;
-  if fields='[]'::jsonb then
-    return jsonb_build_object('updated',false,'verificationStatus',rec.verification_status,'changedFields',fields);
-  end if;
-  update public.institutional_records
-     set current_data=p_next_data,verification_status=next_status,updated_by=p_actor_id,updated_at=now()
-   where id=rec.id;
-  insert into public.institutional_record_change_log(record_id,actor_id,changed_fields,previous_data,next_data)
-  values(rec.id,p_actor_id,fields,rec.current_data,p_next_data);
-  insert into public.audit_events(actor_id,institution_id,action,target_type,target_id,metadata)
-  values(
-    p_actor_id,rec.institution_id,'institutional_record_corrected','institutional_record',rec.id::text,
-    jsonb_build_object('fields',fields,'linked_account',rec.account_user_id is not null)
-  );
-  return jsonb_build_object('updated',true,'verificationStatus',next_status,'changedFields',fields);
-end;
-$function$
-) then raise exception 'invalid official email'; end if;
-    if length(official_phone)>32 or (official_phone<>'' and official_phone !~ '^\\+[1-9][0-9]{7,14} case when rec.account_user_id is null then 'pending' else 'needs_review' end;
-  select coalesce(jsonb_agg(key order by key),'[]'::jsonb) into fields
-  from (
-    select keys.key
-    from jsonb_object_keys(rec.current_data || p_next_data) as keys(key)
-    where rec.current_data->keys.key is distinct from p_next_data->keys.key
-  ) changed;
-  if fields='[]'::jsonb then
-    return jsonb_build_object('updated',false,'verificationStatus',rec.verification_status,'changedFields',fields);
-  end if;
-  update public.institutional_records
-     set current_data=p_next_data,verification_status=next_status,updated_by=p_actor_id,updated_at=now()
-   where id=rec.id;
-  insert into public.institutional_record_change_log(record_id,actor_id,changed_fields,previous_data,next_data)
-  values(rec.id,p_actor_id,fields,rec.current_data,p_next_data);
-  insert into public.audit_events(actor_id,institution_id,action,target_type,target_id,metadata)
-  values(
-    p_actor_id,rec.institution_id,'institutional_record_corrected','institutional_record',rec.id::text,
-    jsonb_build_object('fields',fields,'linked_account',rec.account_user_id is not null)
-  );
-  return jsonb_build_object('updated',true,'verificationStatus',next_status,'changedFields',fields);
-end;
-$function$
-) then raise exception 'invalid official phone'; end if;
+    if length(official_email)>254 or (official_email<>'' and official_email !~* '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$') then raise exception 'invalid official email'; end if;
+    if length(official_phone)>32 or (official_phone<>'' and official_phone !~ '^\+[1-9][0-9]{7,14}$') then raise exception 'invalid official phone'; end if;
     if rec.account_user_id is not null and (
       lower(coalesce(rec.current_data->>'official_email','')) is distinct from official_email
       or coalesce(public.normalize_institution_phone(rec.current_data->>'official_phone'),'') is distinct from official_phone
