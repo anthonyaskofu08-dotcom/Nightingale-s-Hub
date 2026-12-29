@@ -52,7 +52,6 @@ export default function WeeklyTimetableEditor({ role, institutionId }: { role: P
   const [isSchoolAdmin, setIsSchoolAdmin] = useState(false);
   const [publishableProgrammes, setPublishableProgrammes] = useState<string[]>([]);
   const [editableProgrammes, setEditableProgrammes] = useState<string[]>([]);
-  const [isInstitutionWideReader, setIsInstitutionWideReader] = useState(false);
 
   const selectedOfferingOptions = useMemo(
     () => offerings.filter((item) => item.programme_id === selectedProgramme && item.academic_term_id === selectedTerm),
@@ -75,7 +74,7 @@ export default function WeeklyTimetableEditor({ role, institutionId }: { role: P
       }
       if (!targetInstitution) {
         setInstitution(null); setTimetables([]); setProgrammes([]); setTerms([]); setOfferings([]); setSelectedId('');
-        setIsSchoolAdmin(false); setPublishableProgrammes([]); setEditableProgrammes([]); setIsInstitutionWideReader(false);
+        setIsSchoolAdmin(false); setPublishableProgrammes([]); setEditableProgrammes([]);
         return;
       }
       const [institutionResult, programmeResult, termResult, offeringResult, timetableResult, permissionResult, appointmentResult, allocationResult, enrolmentResult] = await Promise.all([
@@ -114,7 +113,6 @@ export default function WeeklyTimetableEditor({ role, institutionId }: { role: P
       const uniqueVisibleIds = [...new Set(visibleIds)];
       const visibleProgrammes = allProgrammes.filter((item) => uniqueVisibleIds.includes(item.programme_id));
       setIsSchoolAdmin(isAdmin);
-      setIsInstitutionWideReader(isWideReader);
       setPublishableProgrammes(hodIds);
       setEditableProgrammes(isAdmin ? allProgrammes.map((item) => item.programme_id) : [...new Set([...hodIds, ...allocatedIds])]);
       setInstitution(institutionResult.data as { id: string; name: string } | null);
@@ -292,7 +290,7 @@ export default function WeeklyTimetableEditor({ role, institutionId }: { role: P
               </th>)}</tr></thead>
               <tbody>{draft.days.map((day, dayIndex) => <tr key={dayIndex}>
                 <th>{canEdit ? <div className="timetable-day-edit"><input aria-label="Day name" value={day} maxLength={24} onChange={(event) => updateDraft({ days: draft.days.map((item, i) => i === dayIndex ? event.target.value : item) })}/>{draft.days.length > 1 && <button type="button" className="timetable-remove" onClick={() => removeDay(dayIndex)} aria-label="Remove day">×</button>}</div> : day}</th>
-                {draft.periods.map((period, periodIndex) => {
+                {draft.periods.map((_, periodIndex) => {
                   const covering = draft.entries.find((entry) => entry.dayIndex === dayIndex && entry.periodIndex <= periodIndex && entry.periodIndex + entry.span > periodIndex);
                   if (covering && covering.periodIndex !== periodIndex) return null;
                   const entry = draft.entries.find((item) => item.dayIndex === dayIndex && item.periodIndex === periodIndex);
