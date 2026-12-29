@@ -556,3 +556,47 @@ end;
 $function$;
 revoke all on function public.review_institution_staff_report(uuid,text,text) from public,anon;
 grant execute on function public.review_institution_staff_report(uuid,text,text) to authenticated;
+
+
+create or replace function public.resubmit_institution_staff_report(
+  p_report_id uuid,p_title text,p_reporting_period text,p_report_body text
+) returns void
+language plpgsql security definer
+set search_path=pg_catalog,public,auth
+as $function$
+declare report_row public.institution_staff_reports%rowtype;
+begin
+  select * into report_row from public.institution_staff_reports where id=p_report_id for update;
+  if not found or report_row.submitted_by<>(select auth.uid()) or report_row.status<>'returned' then
+    raise exception 'Only the author can revise a returned report';
+  end if;
+  if length(trim(coalesce(p_title,''))) not between 3 and 180
+    or length(trim(coalesce(p_report_body,''))) not between 30 and 30000 then
+    raise exception 'Enter a report title and at least 30 characters of report content';
+  end if;
+  if not (
+    (report_row.appointment='tutor' and exists(
+      select 1 from public.role_assignments r
+      join public.institution_memberships m on m.institution_id=r.institution_id and m.user_id=r.user_id and m.status='active'
+      where r.user_id=(select auth.uid()) and r.institution_id=report_row.institution_id and r.role='tutor' and r.status='active'
+    ))
+    or exists(
+      select 1 from public.institution_staff_access a
+      join public.institution_memberships m on m.institution_id=a.institution_id and m.user_id=a.user_id and m.status='active'
+      where a.user_id=(select auth.uid()) and a.institution_id=report_row.institution_id
+        and a.access_profile=report_row.appointment and a.status='active'
+    )
+  ) then raise exception 'Your appointment no longer permits this report submission'; end if;
+  update public.institution_staff_reports
+  set title=trim(p_title),reporting_period=left(trim(coalesce(p_reporting_period,'')),120),
+      report_body=trim(p_report_body),status='submitted',reviewer_id=null,reviewer_notes=null,reviewed_at=null,
+      submitted_at=now()
+  where id=p_report_id;
+  insert into public.audit_events(actor_id,institution_id,action,target_type,target_id,metadata)
+  values((select auth.uid()),report_row.institution_id,'institution_staff_report_resubmitted',
+    'institution_staff_reports',p_report_id::text,jsonb_build_object('appointment',report_row.appointment));
+end;
+$function$;
+revoke all on function public.resubmit_institution_staff_report(uuid,text,text,text) from public,anon;
+grant execute on function public.resubmit_institution_staff_report(uuid,text,text,text) to authenticated;
+
