@@ -1,0 +1,63 @@
+import { configuredAppOrigin, preflight, publicError, readJson, requireAdmin, respond } from '../_shared/core.ts';
+
+Deno.serve(async (request) => {
+  const option = preflight(request); if (option) return option;
+  try {
+    const body = await readJson(request, 16 * 1024);
+    const institutionId = String(body.institutionId ?? '');
+    const email = String(body.email ?? '').trim().toLowerCase();
+    const displayName = String(body.displayName ?? '').trim();
+    const category = body.staffCategory === 'teaching' ? 'teaching' : body.staffCategory === 'non_teaching' ? 'non_teaching' : '';
+    const teachingRole = category === 'teaching' && ['tutor','lecturer'].includes(String(body.teachingRole)) ? String(body.teachingRole) : null;
+    const accessProfile = category === 'non_teaching' && ['registrar','head_of_department','examinations_officer','finance_officer','student_affairs_officer','matron','timetable_coordinator'].includes(String(body.accessProfile)) ? String(body.accessProfile) : null;
+    const department = String(body.department ?? '').trim().slice(0,120);
+    const jobTitle = String(body.jobTitle ?? '').trim().slice(0,80);
+    if (!institutionId || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || displayName.length<2 || displayName.length>160 || !category || (category==='teaching' && !teachingRole) || (category==='non_teaching' && !accessProfile)) {
+      return respond({error:'Complete the staff email, name, category and assigned role.'},400);
+    }
+    const {admin,actorId}=await requireAdmin(request,institutionId);
+    const origin=configuredAppOrigin();
+    if(!origin)return respond({error:'Staff invitation email is not configured.'},503);
+
+    let userId:string;
+    let alreadyVerified=false;
+    const existing=await admin.auth.admin.getUserByEmail(email);
+    if(existing.error && !String(existing.error.message??'').toLowerCase().includes('not found')) {
+      return respond({error:'The staff account could not be checked.'},503);
+    }
+    if(existing.data.user) {
+      userId=existing.data.user.id;
+      alreadyVerified=Boolean(existing.data.user.email_confirmed_at);
+      if(!alreadyVerified) return respond({error:'An invitation is already pending for this email. Ask the person to use the latest invitation or wait for it to expire.'},409);
+      const activeRoles=await admin.from('role_assignments').select('role,institution_id').eq('user_id',userId).eq('status','active');
+      if(activeRoles.error)return respond({error:'Existing account permissions could not be checked.'},503);
+      if((activeRoles.data??[]).some((r)=>r.role==='global_admin'||r.role==='institution_admin'||r.role==='institution_finance'||(r.institution_id!==institutionId && ['institution_staff','lecturer','tutor'].includes(r.role)))) {
+        return respond({error:'This email is already linked to an incompatible or another institution account.'},409);
+      }
+    } else {
+      const invited=await admin.auth.admin.inviteUserByEmail(email,{
+        data:{display_name:displayName,registration_path:'institution_staff_invitation'},
+        redirectTo:`${origin}/staff-invitation`,
+      });
+      if(invited.error||!invited.data.user) return respond({error:'The invitation email could not be sent. Check the email address and Auth email configuration.'},502);
+      userId=invited.data.user.id;
+    }
+
+    const expiresAt=new Date(Date.now()+7*86400000).toISOString();
+    const created=await admin.rpc('create_institution_staff_invitation',{
+      p_actor_id:actorId,p_institution_id:institutionId,p_auth_user_id:userId,p_email:email,
+      p_display_name:displayName,p_department:department,p_job_title:jobTitle,
+      p_staff_category:category,p_teaching_role:teachingRole,p_access_profile:accessProfile,p_expires_at:expiresAt,
+    });
+    if(created.error||!created.data?.id) {
+      if(!alreadyVerified) await admin.auth.admin.deleteUser(userId);
+      return respond({error:'The staff invitation could not be saved. No staff access has been granted.'},409);
+    }
+    if(alreadyVerified) {
+      const activated=await admin.rpc('finalize_institution_staff_invitation',{p_auth_user_id:userId});
+      if(activated.error) return respond({error:'The verified account was saved, but its school access could not be activated. Ask the administrator to retry.'},409);
+      return respond({status:'active',staffNumber:activated.data.staff_number});
+    }
+    return respond({status:'invited',staffNumber:created.data.staff_number,expiresAt});
+  } catch(error) { return publicError(error); }
+});
