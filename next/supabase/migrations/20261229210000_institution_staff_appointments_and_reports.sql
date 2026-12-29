@@ -274,27 +274,52 @@ as $function$
           when 'examinations_officer' then required_permission=any(array['institution.read','assessments.read','assessments.manage','records.read','timetable.read'])
           when 'finance_officer' then required_permission=any(array['finance.view','finance.record','finance.reconcile'])
           when 'student_affairs_officer' then required_permission=any(array['institution.read','students.read','announcements.read','announcements.manage','notifications.read'])
-          when 'matron' then required_permission=any(array['institution.read','hostels.read','hostels.manage','reports.read'])
+          when 'matron' then required_permission=any(array['institution.read','hostels.read','hostels.manage'])
           when 'timetable_coordinator' then required_permission=any(array['institution.read','academics.read','timetable.read','timetable.manage'])
           when 'clinical_instructor' then required_permission=any(array['institution.read','academics.read','assessments.read','timetable.read'])
-          when 'clinical_placement_coordinator' then required_permission=any(array['institution.read','reports.read'])
+          when 'clinical_placement_coordinator' then required_permission=any(array['institution.read'])
           when 'skills_lab_instructor' then required_permission=any(array['institution.read','academics.read','timetable.read'])
           when 'research_coordinator' then required_permission=any(array['institution.read','reports.read'])
           when 'quality_assurance_officer' then required_permission=any(array['institution.read','reports.read'])
           when 'ict_technician' then required_permission=any(array['institution.read','reports.read'])
           when 'librarian' then required_permission=any(array['institution.read','library.read','library.manage'])
-          when 'procurement_officer' then required_permission=any(array['institution.read','procurement.read','procurement.manage','reports.read'])
+          when 'procurement_officer' then required_permission=any(array['institution.read','procurement.read','procurement.manage'])
           when 'human_resources_officer' then required_permission=any(array['institution.read','staff.read','staff.manage'])
-          when 'secretary' then required_permission=any(array['institution.read','reports.read'])
+          when 'secretary' then required_permission=any(array['institution.read'])
           when 'stores_officer' then required_permission=any(array['institution.read','stores.read','stores.manage'])
-          when 'maintenance_officer' then required_permission=any(array['institution.read','reports.read'])
-          when 'security_officer' then required_permission=any(array['institution.read','reports.read'])
-          when 'groundskeeper' then required_permission=any(array['institution.read','reports.read'])
-          when 'driver' then required_permission=any(array['institution.read','reports.read'])
+          when 'maintenance_officer' then required_permission=any(array['institution.read'])
+          when 'security_officer' then required_permission=any(array['institution.read'])
+          when 'groundskeeper' then required_permission=any(array['institution.read'])
+          when 'driver' then required_permission=any(array['institution.read'])
           else false
         end
     );
 $function$;
+
+
+-- Assigned Tutors can read submitted/published marks for the unit offerings they teach.
+create policy assessment_attempts_assigned_teaching_read
+  on public.assessment_attempts for select to authenticated
+  using (
+    exists (
+      select 1 from public.assessments a
+      where a.id=assessment_attempts.assessment_id
+        and (
+          (a.unit_offering_id is not null and exists (
+            select 1 from public.lecturer_unit_allocations la
+            where la.institution_id=a.institution_id and la.unit_offering_id=a.unit_offering_id
+              and la.lecturer_id=(select auth.uid()) and la.status='active'
+          ))
+          or
+          (a.unit_offering_id is null and exists (
+            select 1 from public.tutor_authorizations ta
+            where ta.institution_id=a.institution_id and ta.tutor_user_id=(select auth.uid())
+              and ta.status='active' and lower(trim(ta.subject_name))=lower(trim(a.unit_name))
+              and (ta.programme_id is null or ta.programme_id=a.programme_id)
+          ))
+        )
+    )
+  );
 
 -- Tutors can read historical results only for unit offerings assigned to them.
 create policy historical_results_assigned_teaching_read
@@ -334,7 +359,7 @@ create index if not exists institution_staff_reports_institution_date_idx
   on public.institution_staff_reports(institution_id,submitted_at desc);
 alter table public.institution_staff_reports enable row level security;
 revoke all on public.institution_staff_reports from public,anon;
-grant select,insert,update on public.institution_staff_reports to authenticated;
+grant select,insert on public.institution_staff_reports to authenticated;
 create policy institution_staff_reports_submit
   on public.institution_staff_reports for insert to authenticated
   with check (
@@ -353,10 +378,6 @@ create policy institution_staff_reports_read
     or public.is_active_institution_admin(institution_id)
     or private.has_institution_permission(institution_id,'reports.read')
   );
-create policy institution_staff_reports_update_draft
-  on public.institution_staff_reports for update to authenticated
-  using (submitted_by=(select auth.uid()) and status='submitted')
-  with check (submitted_by=(select auth.uid()) and status='submitted');
 
 create or replace function public.review_institution_staff_report(
   p_report_id uuid,p_status text,p_reviewer_notes text default null
