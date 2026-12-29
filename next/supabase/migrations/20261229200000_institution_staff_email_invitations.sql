@@ -25,8 +25,7 @@ create table if not exists public.institution_staff_invitations (
     or
     (staff_category='non_teaching' and teaching_role is null and access_profile is not null)
   ),
-  unique(institution_id,normalized_staff_number)
-);
+ );
 alter table public.institution_staff_directory
   add column if not exists staff_category text not null default 'non_teaching'
     check (staff_category in ('teaching','non_teaching')),
@@ -62,6 +61,7 @@ declare
   staff_no text;
   normalized_no text;
   invitation_id uuid;
+  existing_status text;
 begin
   if p_actor_id is null or not public.is_active_institution_admin_actor(p_actor_id,p_institution_id) then
     raise exception 'Only the institution administrator can invite school staff';
@@ -79,16 +79,27 @@ begin
   if p_access_profile is distinct from 'head_of_department' and p_programme_id is not null then raise exception 'Programme scope is only available for the Head of Department'; end if;
   if p_expires_at<=now() or p_expires_at>now()+interval '1 hour' then raise exception 'Invitation expiry is invalid'; end if;
   if exists(select 1 from public.role_assignments r where r.user_id=p_auth_user_id and r.status='active' and r.role in ('global_admin','institution_admin','institution_finance','independent_student','institutional_student')) then raise exception 'This account cannot be assigned a school staff role'; end if;
-  if exists(select 1 from public.institution_staff_directory d where d.institution_id=p_institution_id and d.user_id=p_auth_user_id)
-     or exists(select 1 from public.institution_staff_invitations i where i.institution_id=p_institution_id and i.normalized_email=lower(trim(p_email)) and i.status='pending' and i.expires_at>now()) then
-    raise exception 'This staff member already has a directory entry or pending invitation';
+  update public.institution_staff_invitations set status='expired'
+    where institution_id=p_institution_id and status='pending' and expires_at<=now();
+  if exists(select 1 from public.institution_staff_invitations i where i.institution_id=p_institution_id and i.normalized_email=lower(trim(p_email)) and i.status='pending' and i.expires_at>now()) then
+    raise exception 'A pending invitation already exists for this email';
   end if;
-  insert into public.institution_staff_counters(institution_id,next_value) values(p_institution_id,1)
-    on conflict(institution_id) do nothing;
-  update public.institution_staff_counters set next_value=next_value+1
-    where institution_id=p_institution_id returning next_value-1 into sequence_value;
-  staff_no:='STF-'||lpad(sequence_value::text,4,'0');
-  normalized_no:='stf'||lpad(sequence_value::text,4,'0');
+  select d.staff_number,d.normalized_staff_number,d.status
+    into staff_no,normalized_no,existing_status
+    from public.institution_staff_directory d
+    where d.institution_id=p_institution_id and d.user_id=p_auth_user_id
+    for update;
+  if existing_status is not null and existing_status<>'inactive' then
+    raise exception 'This staff member is already active in the directory';
+  end if;
+  if staff_no is null then
+    insert into public.institution_staff_counters(institution_id,next_value) values(p_institution_id,1)
+      on conflict(institution_id) do nothing;
+    update public.institution_staff_counters set next_value=next_value+1
+      where institution_id=p_institution_id returning next_value-1 into sequence_value;
+    staff_no:='STF-'||lpad(sequence_value::text,4,'0');
+    normalized_no:='stf'||lpad(sequence_value::text,4,'0');
+  end if;
   insert into public.institution_staff_invitations(
     institution_id,auth_user_id,email,normalized_email,staff_number,normalized_staff_number,
     display_name,department,job_title,staff_category,teaching_role,access_profile,
@@ -103,7 +114,9 @@ begin
   ) values (
     p_institution_id,p_auth_user_id,staff_no,normalized_no,trim(p_display_name),
     left(trim(coalesce(p_department,'')),120),left(trim(coalesce(p_job_title,'')),80),'inactive',p_actor_id,p_staff_category,coalesce(p_teaching_role,p_access_profile)
-  );
+  ) on conflict(institution_id,user_id) do update set
+    full_name=excluded.full_name,department=excluded.department,job_title=excluded.job_title,
+    status='inactive',staff_category=excluded.staff_category,assigned_role=excluded.assigned_role,updated_at=now();
   insert into public.audit_events(actor_id,institution_id,action,target_type,target_id,metadata)
   values(p_actor_id,p_institution_id,'institution_staff_invited','institution_staff_invitations',
     invitation_id::text,jsonb_build_object('email',lower(trim(p_email)),'staff_number',staff_no,'staff_category',p_staff_category,
