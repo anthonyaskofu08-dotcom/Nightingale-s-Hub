@@ -40,6 +40,18 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!session || session.user.user_metadata?.registration_path !== 'institution_staff_invitation' || location.pathname !== '/') return;
+    let active = true;
+    void requireSupabase().from('role_assignments').select('id')
+      .eq('user_id', session.user.id).eq('status', 'active')
+      .in('role', ['institution_staff','tutor','lecturer']).limit(1)
+      .then(({ data, error }) => {
+        if (active && !error && !data?.length) history.replaceState({}, '', '/staff-invitation');
+      });
+    return () => { active = false; };
+  }, [session]);
+
+  useEffect(() => {
     if (passwordRecovery || location.pathname === '/reset-password') { setRoleReady(true); return; }
     if (!session?.user) { setStaffAccessProfiles([]); setRoleReady(true); return; }
     let active = true;
@@ -146,7 +158,8 @@ export default function App() {
     return () => { active = false; };
   }, [session, passwordRecovery]);
 
-  if (location.pathname === '/reset-password') return <AuthScreens recoveryValid={passwordRecovery} onSession={(nextSession) => setSession(nextSession)} />;\n  if (session && location.pathname === '/staff-invitation') return <StaffInvitationSetup onComplete={() => { void signOut().then(() => location.replace('/login/staff')); }} />;
+  if (location.pathname === '/reset-password') return <AuthScreens recoveryValid={passwordRecovery} onSession={(nextSession) => setSession(nextSession)} />;
+  if (session && location.pathname === '/staff-invitation') return <StaffInvitationSetup onComplete={() => { void signOut().then(() => location.replace('/login/staff')); }} />;
   if (session && location.pathname === '/invitation') return <LinkInstitutionInvitation session={session} onLinked={() => location.replace('/')}/>;
   if (session && !roleReady && !accessError) return <main className="identity-page"><p>Loading your secure account permissions...</p></main>;
   if (session && !accessError) return <ApplicationShell key={`${portal}-${pathway}`} authenticated userId={session.user.id} displayName={String(session.user.user_metadata?.display_name ?? session.user.email ?? 'My account')} onLogout={() => { void signOut().catch((error: unknown) => { console.error("[Nightingale] Sign out failed:", error); window.alert("We could not complete sign out. Please check your connection and try again."); }); }} initialPortal={portal} initialPathway={pathway} staffAccessProfiles={staffAccessProfiles}/>;
