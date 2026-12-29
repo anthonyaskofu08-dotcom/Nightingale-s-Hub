@@ -342,7 +342,7 @@ as $function$
       join public.lecturer_unit_allocations la
         on la.institution_id=se.institution_id and la.unit_offering_id=se.unit_offering_id
       where se.institution_id=target_institution and se.student_id=target_student
-        and se.status='enrolled' and la.lecturer_id=(select auth.uid()) and la.status='active'
+        and se.status in ('enrolled','completed') and la.lecturer_id=(select auth.uid()) and la.status='active'
     )
     or exists (
       select 1 from public.historical_academic_results h
