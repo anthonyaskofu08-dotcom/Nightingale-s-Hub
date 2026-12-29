@@ -31,11 +31,18 @@ alter table public.institution_staff_directory
     check (staff_category in ('teaching','non_teaching')),
   add column if not exists assigned_role text;
 
+update public.role_assignments tutor_role
+set status='active',granted_by=coalesce(tutor_role.granted_by,lecturer_role.granted_by)
+from public.role_assignments lecturer_role
+where lecturer_role.user_id=tutor_role.user_id and lecturer_role.institution_id=tutor_role.institution_id
+  and lecturer_role.role='lecturer' and lecturer_role.status='active'
+  and tutor_role.role='tutor';
+
 update public.role_assignments lecturer_role
 set status='revoked'
 where lecturer_role.role='lecturer' and lecturer_role.institution_id is not null and lecturer_role.status='active'
   and exists(select 1 from public.role_assignments tutor_role where tutor_role.user_id=lecturer_role.user_id
-    and tutor_role.institution_id=lecturer_role.institution_id and tutor_role.role='tutor' and tutor_role.status='active');
+    and tutor_role.institution_id=lecturer_role.institution_id and tutor_role.role='tutor');
 
 update public.role_assignments
 set role='tutor'
