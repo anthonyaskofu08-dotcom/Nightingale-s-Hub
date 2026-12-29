@@ -162,8 +162,23 @@ begin
   end if;
 
   if invitation.access_profile='finance_officer' then
-    if to_regprocedure('public.grant_institution_finance_access(uuid,uuid,text[])') is null then raise exception 'Finance permissions are not configured'; end if;
-    perform public.grant_institution_finance_access(invitation.institution_id,p_auth_user_id,array['view','record','reconcile']);
+    update public.role_assignments set status='active',granted_by=invitation.invited_by
+      where user_id=p_auth_user_id and role='institution_finance' and institution_id=invitation.institution_id;
+    if not found then
+      insert into public.role_assignments(user_id,role,institution_id,status,granted_by)
+      values(p_auth_user_id,'institution_finance',invitation.institution_id,'active',invitation.invited_by);
+    end if;
+    foreach permission_name in array array['view','record','reconcile'] loop
+      update public.institution_finance_permissions set granted_by=invitation.invited_by,granted_at=now(),revoked_at=null
+        where institution_id=invitation.institution_id and user_id=p_auth_user_id and permission=permission_name;
+      if not found then
+        insert into public.institution_finance_permissions(institution_id,user_id,permission,granted_by)
+        values(invitation.institution_id,p_auth_user_id,permission_name,invitation.invited_by);
+      end if;
+    end loop;
+    insert into public.audit_events(actor_id,institution_id,action,target_type,target_id,metadata)
+    values(invitation.invited_by,invitation.institution_id,'finance.access_granted','user',p_auth_user_id::text,
+      jsonb_build_object('permissions',to_jsonb(array['view','record','reconcile'])));
   end if;
 
   update public.institution_staff_directory set status='active',updated_at=now()
