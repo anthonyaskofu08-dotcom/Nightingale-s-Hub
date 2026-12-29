@@ -74,7 +74,8 @@ export default function WeeklyTimetableEditor({ role, institutionId }: { role: P
         if (ids.length === 1) targetInstitution = ids[0];
       }
       if (!targetInstitution) {
-        setInstitution(null); setTimetables([]); setProgrammes([]); setTerms([]); setOfferings([]);
+        setInstitution(null); setTimetables([]); setProgrammes([]); setTerms([]); setOfferings([]); setSelectedId('');
+        setIsSchoolAdmin(false); setPublishableProgrammes([]); setEditableProgrammes([]); setIsInstitutionWideReader(false);
         return;
       }
       const [institutionResult, programmeResult, termResult, offeringResult, timetableResult, permissionResult, appointmentResult, allocationResult, enrolmentResult] = await Promise.all([
@@ -125,11 +126,11 @@ export default function WeeklyTimetableEditor({ role, institutionId }: { role: P
         periods: safeArray<Period>(row.periods, []), entries: safeArray<Entry>(row.entries, []),
       })) as unknown as Timetable[];
       setTimetables(rows);
-      if (!selectedId && rows.length) setSelectedId(rows[0].id);
+      setSelectedId((current) => current || rows[0]?.id || '');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Timetables could not be loaded.');
     } finally { setLoading(false); }
-  }, [institutionId, selectedId]);
+  }, [institutionId]);
 
   useEffect(() => { void reload(); }, [reload]);
 
