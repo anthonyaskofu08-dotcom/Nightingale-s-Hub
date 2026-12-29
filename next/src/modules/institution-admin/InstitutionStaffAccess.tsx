@@ -114,6 +114,7 @@ export default function InstitutionStaffAccess({ institutionId, notify }: Props)
   };
 
   const revokeResponsibility = async (row:StaffResponsibility) => {
+    if(!window.confirm('Remove '+row.role_title+' from this staff member?'))return;
     setBusy(true);setError('');
     try {
       await manageInstitutionStaffAppointment({action:'revoke',institutionId,userId:row.user_id,appointment:row.access_profile});
@@ -124,14 +125,15 @@ export default function InstitutionStaffAccess({ institutionId, notify }: Props)
   };
 
   const revoke = async (item:InstitutionStaffInvitation) => {
+    if(!window.confirm('Revoke the pending invitation for '+item.email+'?'))return;
     setBusy(true);setError('');
     try { await revokeInstitutionStaffInvitation(institutionId,item.id);notify('Staff invitation revoked.');await reload(); }
     catch(cause) { setError(cause instanceof Error ? cause.message : 'Invitation could not be revoked.'); }
     finally {setBusy(false);}
   };
 
-  const teachingStaff=directory.filter((item)=>item.staff_category==='teaching'&&item.status!=='inactive');
-  const nonTeachingStaff=directory.filter((item)=>item.staff_category==='non_teaching'&&item.status!=='inactive');
+  const teachingStaff=directory.filter((item)=>item.staff_category==='teaching'&&item.status==='active');
+  const nonTeachingStaff=directory.filter((item)=>item.staff_category==='non_teaching'&&item.status==='active');
   const pendingTeaching=invitations.filter((item)=>item.staff_category==='teaching'&&item.status==='pending');
   const pendingNonTeaching=invitations.filter((item)=>item.staff_category==='non_teaching'&&item.status==='pending');
   const choices=staffCategory==='teaching'?teachingAppointments:nonTeachingRoles;
