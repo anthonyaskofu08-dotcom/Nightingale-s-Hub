@@ -43,7 +43,7 @@ Deno.serve(async (request) => {
       userId=invited.data.user.id;
     }
 
-    const expiresAt=new Date(Date.now()+7*86400000).toISOString();
+    const expiresAt=new Date(Date.now()+60*60*1000).toISOString();
     const created=await admin.rpc('create_institution_staff_invitation',{
       p_actor_id:actorId,p_institution_id:institutionId,p_auth_user_id:userId,p_email:email,
       p_display_name:displayName,p_department:department,p_job_title:jobTitle,
