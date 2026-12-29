@@ -53,6 +53,36 @@ set staff_category='teaching', assigned_role='tutor'
 where exists(select 1 from public.role_assignments r where r.user_id=d.user_id and r.institution_id=d.institution_id and r.role in ('lecturer','tutor') and r.status='active');
 
 update public.institution_staff_directory d
+set staff_category='teaching',assigned_role='tutor',updated_at=now()
+where exists(
+  select 1 from public.institution_staff_access a
+  where a.institution_id=d.institution_id and a.user_id=d.user_id and a.status='active'
+    and a.access_profile in ('head_of_department','examinations_officer','timetable_coordinator')
+);
+
+insert into public.institution_memberships(institution_id,user_id,status)
+select distinct d.institution_id,d.user_id,'active'
+from public.institution_staff_directory d
+join public.institution_staff_access a on a.institution_id=d.institution_id and a.user_id=d.user_id and a.status='active'
+where d.staff_category='teaching'
+on conflict(institution_id,user_id) do update set status='active';
+
+update public.role_assignments r
+set status='active',granted_by=coalesce(r.granted_by,d.created_by)
+from public.institution_staff_directory d
+where d.institution_id=r.institution_id and d.user_id=r.user_id
+  and d.staff_category='teaching' and r.role='tutor' and r.status<>'active';
+
+insert into public.role_assignments(user_id,role,institution_id,status,granted_by)
+select distinct d.user_id,'tutor',d.institution_id,'active',coalesce(d.created_by,a.granted_by)
+from public.institution_staff_directory d
+join public.institution_staff_access a on a.institution_id=d.institution_id and a.user_id=d.user_id and a.status='active'
+where d.staff_category='teaching'
+  and a.access_profile in ('head_of_department','examinations_officer','timetable_coordinator')
+  and not exists(select 1 from public.role_assignments r where r.user_id=d.user_id and r.institution_id=d.institution_id and r.role='tutor')
+on conflict do nothing;
+
+update public.institution_staff_directory d
 set staff_category='non_teaching',assigned_role=a.access_profile
 from public.institution_staff_access a
 where a.institution_id=d.institution_id and a.user_id=d.user_id and a.status='active'
