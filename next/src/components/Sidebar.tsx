@@ -142,7 +142,7 @@ export function Sidebar({
   const uniqueItems = candidateItems.filter(([id], index, items) =>
     items.findIndex(([candidate]) => candidate === id) === index
   );
-  const visibleItems = portal === 'admin' && restrictedProfiles.length > 0
+  const visibleItems = (portal === 'admin' && restrictedProfiles.length > 0) || (portal === 'lecturer' && staffAccessProfiles.includes('institution_lecturer'))
     ? uniqueItems.filter(([id]) => staffScreens.has(id))
     : uniqueItems;
   const fallback = accountDefaults[portal];
