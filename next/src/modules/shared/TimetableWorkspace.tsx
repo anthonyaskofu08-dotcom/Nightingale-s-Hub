@@ -24,6 +24,7 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
   const [sessions, setSessions] = useState<Session[]>([]);
   const [independentClasses, setIndependentClasses] = useState<IndependentClass[]>([]);
   const [isIndependentLecturer, setIsIndependentLecturer] = useState(false);
+  const [canManage, setCanManage] = useState(false);
   const [currentUserId, setCurrentUserId] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -34,7 +35,6 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [schemaNotice, setSchemaNotice] = useState('');
-  const canManage = role === 'admin' || role === 'global_admin' || role === 'lecturer';
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -42,8 +42,34 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
     setSchemaNotice('');
     try {
       const client = requireSupabase();
+      const { data: auth, error: authError } = await client.auth.getUser();
+      if (authError) throw authError;
+      const userId = auth.user?.id ?? '';
+      setCurrentUserId(userId);
+
+      let roleRows: {role:string;institution_id:string|null}[] = [];
+      let timetableAppointments: {institution_id:string}[] = [];
+      if (userId && (role === 'admin' || role === 'lecturer')) {
+        const [roleResult, appointmentResult] = await Promise.all([
+          client.from('role_assignments').select('role,institution_id').eq('user_id',userId).eq('status','active'),
+          client.from('institution_staff_access').select('institution_id').eq('user_id',userId).eq('access_profile','timetable_coordinator').eq('status','active'),
+        ]);
+        if (roleResult.error) throw roleResult.error;
+        if (appointmentResult.error) throw appointmentResult.error;
+        roleRows = (roleResult.data ?? []) as {role:string;institution_id:string|null}[];
+        timetableAppointments = (appointmentResult.data ?? []) as {institution_id:string}[];
+      }
+      const isInstitutionAdmin = roleRows.some((row) => row.role === 'institution_admin');
+      const isInstitutionTutor = roleRows.some((row) => (row.role === 'tutor' || row.role === 'lecturer') && Boolean(row.institution_id));
+      const hasTimetableAppointment = timetableAppointments.length > 0;
+      const independent = roleRows.some((row) => row.role === 'independent_lecturer' && row.institution_id === null);
+      const institutionWideManager = role === 'global_admin' || isInstitutionAdmin || hasTimetableAppointment;
+      setIsIndependentLecturer(independent);
+      setCanManage(institutionWideManager || isInstitutionTutor || (role === 'lecturer' && independent));
+
       let unitRows: Offering[] = [];
-      if (role === 'lecturer') {
+      const useTutorScope = role === 'lecturer' || (role === 'admin' && !institutionWideManager && isInstitutionTutor);
+      if (useTutorScope) {
         try {
           unitRows = (await listMyTeachingUnits()).map((row) => ({ ...row.institution_unit_offerings, unit_offering_id: row.unit_offering_id }));
         } catch (cause) {
@@ -57,7 +83,7 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
           if (!missingSchema(cause as { code?: string })) throw cause;
           setSchemaNotice('Your institution timetable is waiting for the academic database setup.');
         }
-      } else {
+      } else if (institutionWideManager) {
         const { data, error: unitsError } = await client.from('institution_unit_offerings')
           .select('id,institution_id,unit_offering_id:id,academic_units(code,name),institution_academic_terms(academic_year,semester)')
           .eq('status','active')
@@ -69,30 +95,15 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
       }
       setOfferings(unitRows);
 
-      if (role === 'lecturer' || role === 'admin' || role === 'student') {
-        const { data: auth, error: authError } = await client.auth.getUser();
-        if (authError) throw authError;
-        if (auth.user) {
-          setCurrentUserId(auth.user.id);
-          let independent = false;
-          if (role === 'lecturer' || role === 'admin') {
-            const { data: independentRole, error: roleError } = await client.from('role_assignments')
-              .select('id').eq('user_id',auth.user.id).eq('role','independent_lecturer')
-              .eq('status','active').is('institution_id',null).maybeSingle();
-            if (roleError) throw roleError;
-            independent = Boolean(independentRole);
-          }
-          setIsIndependentLecturer(independent);
-          const { data: classes, error: classesError } = await client.from('independent_lecturer_classes')
-            .select('id,owner_id,title,description,starts_at,ends_at,invite_emails,status')
-            .gte('ends_at', new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString())
-            .order('starts_at',{ascending:false});
-          if (classesError && !missingSchema(classesError)) throw classesError;
-          setIndependentClasses((classes ?? []) as IndependentClass[]);
-          if (classesError) setSchemaNotice('Independent class scheduling is waiting for its database setup.');
-        }
+      if (userId && (role === 'lecturer' || role === 'admin') && independent) {
+        const { data: classes, error: classesError } = await client.from('independent_lecturer_classes')
+          .select('id,owner_id,title,description,starts_at,ends_at,invite_emails,status')
+          .gte('ends_at', new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString())
+          .order('starts_at',{ascending:false});
+        if (classesError && !missingSchema(classesError)) throw classesError;
+        setIndependentClasses((classes ?? []) as IndependentClass[]);
+        if (classesError) setSchemaNotice('Independent class scheduling is waiting for its database setup.');
       } else {
-        setIsIndependentLecturer(false);
         setIndependentClasses([]);
       }
 
@@ -103,6 +114,7 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
       if (sessionsError && !missingSchema(sessionsError) && sessionsError.code !== '42501') throw sessionsError;
       setSessions((data ?? []) as unknown as Session[]);
       if (sessionsError && !schemaNotice) setSchemaNotice('Institution class sessions are waiting for the timetable database setup.');
+
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Timetable could not be loaded.');
     } finally {
