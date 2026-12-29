@@ -22,16 +22,13 @@ Deno.serve(async (request) => {
 
     let userId:string;
     let alreadyVerified=false;
-    let existingUser:{id:string;email_confirmed_at:string|null}|null=null;
-    for(let page=1;page<=50;page++){
-      const listed=await admin.auth.admin.listUsers({page,perPage:1000});
-      if(listed.error)return respond({error:'The staff account could not be checked.'},503);
-      const match=listed.data.users.find((candidate)=>candidate.email?.toLowerCase()===email);
-      if(match){existingUser={id:match.id,email_confirmed_at:match.email_confirmed_at??null};break;}
-      if(listed.data.users.length<1000)break;
-    }
+    const existing=await admin.rpc('lookup_auth_user_by_email',{
+      p_actor_id:actorId,p_institution_id:institutionId,p_email:email,
+    });
+    if(existing.error)return respond({error:'The staff account could not be checked.'},503);
+    const existingUser=(existing.data??[])[0] as {user_id:string;email_confirmed_at:string|null}|undefined;
     if(existingUser) {
-      userId=existingUser.id;
+      userId=existingUser.user_id;
       alreadyVerified=Boolean(existingUser.email_confirmed_at);
       if(!alreadyVerified) return respond({error:'An invitation is already pending for this email. Ask the person to use the latest invitation or wait for it to expire.'},409);
       const activeRoles=await admin.from('role_assignments').select('role,institution_id').eq('user_id',userId).eq('status','active');
