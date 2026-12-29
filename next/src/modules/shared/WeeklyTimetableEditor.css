@@ -19,6 +19,7 @@
 .timetable-cell-content small { color: var(--text-muted, #667085); }
 .timetable-remove { border: 0; background: transparent; color: var(--text-muted, #667085); cursor: pointer; font-size: 1rem; line-height: 1.2; align-self: flex-end; }
 .timetable-print-header { display: none; }
+.timetable-print-cell { display: none; }
 @media (max-width: 760px) {
   .timetable-toolbar { grid-template-columns: 1fr; }
   .timetable-section-heading { flex-direction: column; }
@@ -37,4 +38,5 @@
   .timetable-grid input, .timetable-grid select, .timetable-remove,
   .timetable-actions, .timetable-toolbar, .timetable-title { display: none !important; }
   .timetable-cell-content { min-height: 12mm; }
+  .timetable-print-cell { display: grid !important; }
 }
