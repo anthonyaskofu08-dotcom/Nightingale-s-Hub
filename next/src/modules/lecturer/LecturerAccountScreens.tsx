@@ -49,6 +49,7 @@ export default function LecturerAccountScreens({screen,displayName}:{screen:Scre
   useEffect(()=>{
     if(!['students-activity','student-records'].includes(screen)||!selectedOffering){setRoster([]);setUnitResults([]);setHistoricalResults([]);setAssessmentResults([]);return;}
     let active=true;setRosterLoading(true);
+    if(screen==='student-records'){setUnitResults([]);setHistoricalResults([]);setAssessmentResults([]);}
     void listAllocatedStudents(selectedOffering).then(async rows=>{
       if(!active)return;setRoster(rows);
       if(screen==='student-records'&&rows.length){
