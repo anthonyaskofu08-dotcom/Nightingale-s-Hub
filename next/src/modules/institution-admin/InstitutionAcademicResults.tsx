@@ -33,7 +33,7 @@ export default function InstitutionAcademicResults(){
    const studentRows=studentIds.length?await client.from('institutional_records').select('account_user_id,identifier,current_data').eq('institution_id',institutionId).eq('account_type','student').in('account_user_id',studentIds):{data:[],error:null};
    if(studentRows.error)throw studentRows.error;
    setHistorical((history.data??[]) as HistoricalResult[]);setUnitResults((unitResultRows.data??[]) as unknown as UnitResult[]);setAssessments((assessmentRows.data??[]) as Assessment[]);setAttempts((attemptsResult.data??[]) as Attempt[]);
-   setStudents(Object.fromEntries((studentRows.data??[]).map(row=>[row.account_user_id as string,row as Student])));
+   setStudents(Object.fromEntries((studentRows.data??[]).map(row=>[row.account_user_id as string,row as unknown as Student])));
   }catch(cause){setError(cause instanceof Error?cause.message:'Academic results could not be loaded.');}
   finally{setLoading(false);}
  },[institutionId]);
