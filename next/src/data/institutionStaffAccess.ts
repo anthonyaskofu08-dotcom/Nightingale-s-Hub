@@ -2,7 +2,7 @@ import type { ScreenId } from './models';
 
 export type StaffAccessProfile =
   | 'registrar' | 'head_of_department' | 'examinations_officer' | 'finance_officer'
-  | 'student_affairs_officer' | 'matron' | 'timetable_coordinator'
+  | 'student_affairs_officer' | 'matron'
   | 'principal' | 'deputy_principal' | 'clinical_instructor' | 'clinical_placement_coordinator'
   | 'skills_lab_instructor' | 'research_coordinator' | 'quality_assurance_officer' | 'ict_technician'
   | 'librarian' | 'procurement_officer' | 'human_resources_officer' | 'secretary' | 'stores_officer'
@@ -16,7 +16,6 @@ export const staffAccessProfileLabels: Record<StaffAccessProfile, string> = {
   finance_officer: 'Accountant',
   student_affairs_officer: 'Student Affairs Officer',
   matron: 'Matron',
-  timetable_coordinator: 'Timetable Coordinator',
   principal: 'Principal',
   deputy_principal: 'Deputy Principal',
   clinical_instructor: 'Clinical Instructor',
@@ -40,12 +39,11 @@ export const staffAccessProfileLabels: Record<StaffAccessProfile, string> = {
 
 export const staffAccessProfileScreens: Record<StaffAccessProfile, ScreenId[]> = {
   registrar: ['overview', 'students', 'records', 'staff-reports'],
-  head_of_department: ['overview', 'academics', 'staff-reports'],
+  head_of_department: ['overview', 'academics', 'timetable', 'staff-reports'],
   examinations_officer: ['overview', 'assessment-prep', 'records', 'timetable', 'staff-reports'],
   finance_officer: ['finance', 'staff-reports'],
   student_affairs_officer: ['overview', 'students', 'announcements', 'notifications', 'staff-reports'],
   matron: ['overview', 'hostels', 'staff-reports'],
-  timetable_coordinator: ['overview', 'timetable', 'staff-reports'],
   principal: ['overview', 'results-oversight', 'finance', 'staff-reports'],
   deputy_principal: ['overview', 'results-oversight', 'staff-reports'],
   clinical_instructor: ['overview', 'subjects', 'timetable', 'staff-reports'],
