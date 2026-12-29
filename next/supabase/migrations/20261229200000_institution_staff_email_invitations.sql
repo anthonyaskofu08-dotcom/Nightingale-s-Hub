@@ -189,10 +189,14 @@ begin
     ) values(
       invitation.institution_id,p_auth_user_id,invitation.access_profile,
       coalesce(nullif(invitation.job_title,''),case invitation.access_profile
-        when 'registrar' then 'Receptionist' when 'head_of_department' then 'Head of Department'
-        when 'examinations_officer' then 'Examinations Officer' when 'finance_officer' then 'Accountant'
+        when 'registrar' then 'Registrar / Receptionist' when 'finance_officer' then 'Accountant'
         when 'student_affairs_officer' then 'Student Affairs Officer' when 'matron' then 'Matron'
-        when 'timetable_coordinator' then 'Timetable Coordinator' end),
+        when 'librarian' then 'Librarian' when 'ict_technician' then 'ICT Technician'
+        when 'procurement_officer' then 'Procurement Officer' when 'human_resources_officer' then 'Human Resource Officer'
+        when 'secretary' then 'Secretary' when 'stores_officer' then 'Stores Officer'
+        when 'maintenance_officer' then 'Maintenance Officer' when 'security_officer' then 'Security Officer'
+        when 'groundskeeper' then 'Groundskeeper' when 'driver' then 'Driver'
+        else initcap(replace(invitation.access_profile,'_',' ')) end),
       invitation.programme_id,'active',invitation.invited_by,now()
     ) on conflict(institution_id,user_id,access_profile) do update
       set status='active',revoked_at=null,granted_by=excluded.granted_by,updated_at=now();
