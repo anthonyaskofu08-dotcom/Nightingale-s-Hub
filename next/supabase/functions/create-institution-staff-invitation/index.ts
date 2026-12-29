@@ -8,8 +8,9 @@ Deno.serve(async (request) => {
     const email = String(body.email ?? '').trim().toLowerCase();
     const displayName = String(body.displayName ?? '').trim();
     const category = body.staffCategory === 'teaching' ? 'teaching' : body.staffCategory === 'non_teaching' ? 'non_teaching' : '';
-    const teachingRole = category === 'teaching' && ['tutor','lecturer'].includes(String(body.teachingRole)) ? String(body.teachingRole) : null;
-    const accessProfile = category === 'non_teaching' && ['registrar','head_of_department','examinations_officer','finance_officer','student_affairs_officer','matron','timetable_coordinator'].includes(String(body.accessProfile)) ? String(body.accessProfile) : null;
+    const teachingRole = category === 'teaching' ? 'tutor' : null;
+    const accessProfile = category === 'non_teaching' && ['registrar','finance_officer','student_affairs_officer','matron','librarian','ict_technician','procurement_officer','human_resources_officer','secretary','stores_officer','maintenance_officer','security_officer','groundskeeper','driver'].includes(String(body.accessProfile)) ? String(body.accessProfile) : null;
+    const appointments = Array.isArray(body.appointments) ? body.appointments.slice(0,12) : [];
     const department = String(body.department ?? '').trim().slice(0,120);
     const jobTitle = String(body.jobTitle ?? '').trim().slice(0,80);
     const programmeId = String(body.programmeId ?? '').trim() || null;
@@ -67,9 +68,18 @@ Deno.serve(async (request) => {
       if(!alreadyVerified) await admin.auth.admin.deleteUser(userId);
       return respond({error:'The staff invitation could not be saved. No staff access has been granted.'},409);
     }
+    const appointmentRows = await admin.rpc('set_institution_staff_invitation_appointments', {
+      p_invitation_id: created.data.id, p_appointments: appointments,
+    });
+    if(appointmentRows.error) {
+      await admin.rpc('revoke_institution_staff_invitation',{p_actor_id:actorId,p_invitation_id:created.data.id});
+      return respond({error:'The staff appointments could not be saved. The invitation has been revoked; review the selected appointments and try again.'},400);
+    }
     if(alreadyVerified) {
       const activated=await admin.rpc('finalize_institution_staff_invitation',{p_auth_user_id:userId});
       if(activated.error) return respond({error:'The verified account was saved, but its school access could not be activated. Ask the administrator to retry.'},409);
+      const applied=await admin.rpc('apply_institution_staff_invitation_appointments',{p_auth_user_id:userId});
+      if(applied.error) return respond({error:'The staff account is active, but its additional appointments could not be applied. Ask the administrator to review the staff record.'},409);
       return respond({status:'active',staffNumber:activated.data.staff_number});
     }
     return respond({status:'invited',staffNumber:created.data.staff_number,expiresAt});
