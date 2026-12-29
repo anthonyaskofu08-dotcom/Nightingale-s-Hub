@@ -13,7 +13,6 @@ Deno.serve(async (request) => {
     if(source.error||!source.data||source.data.status!=='pending')return respond({error:'Only a pending invitation can be revoked.'},404);
     const result=await admin.rpc('revoke_institution_staff_invitation',{p_actor_id:actorId,p_invitation_id:invitationId});
     if(result.error)return respond({error:'The staff invitation could not be revoked.'},409);
-    await admin.auth.admin.updateUserById(source.data.auth_user_id,{ban_duration:'876000h'});
     return respond({revoked:true});
   } catch(error){return publicError(error);}
 });
