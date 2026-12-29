@@ -240,6 +240,12 @@ begin
       raise exception 'A timetable cell contains text that is too long';
     end if;
     entry_offering:=nullif(entry_item->>'unitOfferingId','')::uuid;
+    if entry_offering is null
+      and not public.is_active_institution_admin(p_institution_id)
+      and not exists(select 1 from public.institution_staff_access h where h.user_id=actor and h.institution_id=p_institution_id and h.access_profile='head_of_department' and h.programme_id=p_programme_id and h.status='active')
+      and (length(trim(coalesce(entry_item->>'title',''))) > 0 or length(trim(coalesce(entry_item->>'classGroup',''))) > 0) then
+      raise exception 'Select one of your allocated unit offerings for each teaching activity';
+    end if;
     if entry_offering is not null and not exists(
       select 1 from public.institution_unit_offerings o
       where o.id=entry_offering and o.institution_id=p_institution_id
@@ -313,6 +319,7 @@ begin
     raise exception 'Only the School Administrator or assigned Head of Department can publish this timetable';
   end if;
   if item.status<>'draft' then raise exception 'Only a saved draft can be published'; end if;
+  if jsonb_array_length(item.entries)=0 then raise exception 'Add at least one timetable entry before publishing'; end if;
   update public.institution_weekly_timetables
   set status='published',published_by=(select auth.uid()),published_at=now(),updated_at=now(),updated_by=(select auth.uid())
   where id=p_timetable_id;
