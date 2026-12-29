@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Button, Card, EmptyState } from '../../components/ui/Primitives';
 import { requireSupabase } from '../../services/supabase/client';
+import type { Portal } from '../../data/models';
+import './WeeklyTimetableEditor.css';
 
-type Portal = 'admin' | 'lecturer' | 'student' | 'global_admin';
 type Period = { start: string; end: string };
 type Entry = { dayIndex: number; periodIndex: number; span: number; title: string; classGroup: string; unitOfferingId: string | null };
 type Timetable = {
