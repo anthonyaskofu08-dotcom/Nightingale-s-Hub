@@ -303,7 +303,7 @@ as $function$
           when 'registrar' then required_permission=any(array['institution.read','students.read','students.manage','records.read','records.manage'])
           when 'principal' then required_permission=any(array['institution.read','students.read','academics.read','assessments.read','reports.read'])
           when 'deputy_principal' then required_permission=any(array['institution.read','students.read','academics.read','assessments.read','reports.read'])
-          when 'head_of_department' then required_permission=any(array['institution.read','academics.read','academics.manage','staff.read','staff.manage','assessments.read','assessments.manage','timetable.read','timetable.manage','invitations.manage'])
+          when 'head_of_department' then required_permission='institution.read'
           when 'examinations_officer' then required_permission=any(array['institution.read','assessments.read','assessments.manage','records.read','timetable.read'])
           when 'finance_officer' then required_permission=any(array['finance.view','finance.record','finance.reconcile'])
           when 'student_affairs_officer' then required_permission=any(array['institution.read','students.read','announcements.read','announcements.manage','notifications.read'])
@@ -393,7 +393,11 @@ create policy student_unit_results_assigned_teaching_read
 
 create policy student_unit_results_institution_read
   on public.student_unit_result_snapshots for select to authenticated
-  using (private.has_institution_permission(institution_id,'academics.read'));
+  using (exists(
+    select 1 from public.institution_unit_offerings o
+    where o.id=student_unit_result_snapshots.unit_offering_id
+      and private.has_institution_programme_permission(institution_id,o.programme_id,'academics.read')
+  ));
 
 -- A flexible essay-style reporting channel for duties that should not be forced into rigid modules.
 create table if not exists public.institution_staff_reports (
