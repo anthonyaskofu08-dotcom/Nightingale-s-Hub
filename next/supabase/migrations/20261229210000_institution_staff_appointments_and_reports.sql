@@ -415,6 +415,10 @@ create policy institution_staff_reports_submit
   on public.institution_staff_reports for insert to authenticated
   with check (
     submitted_by=(select auth.uid())
+    and (
+      (appointment='tutor' and exists(select 1 from public.role_assignments r where r.user_id=(select auth.uid()) and r.institution_id=institution_staff_reports.institution_id and r.role in ('tutor','lecturer') and r.status='active'))
+      or exists(select 1 from public.institution_staff_access a where a.user_id=(select auth.uid()) and a.institution_id=institution_staff_reports.institution_id and a.access_profile=institution_staff_reports.appointment and a.status='active')
+    )
     and exists (
       select 1 from public.institution_memberships m
       join public.role_assignments r on r.user_id=m.user_id and r.institution_id=m.institution_id and r.status='active'
@@ -443,7 +447,7 @@ begin
     public.is_active_institution_admin(report_row.institution_id)
     or private.has_institution_permission(report_row.institution_id,'reports.read')
   ) then raise exception 'You are not authorised to review this report'; end if;
-  if p_status not in ('reviewed','returned') then raise exception 'Choose reviewed or returned'; end if;
+  if p_status is null or p_status not in ('reviewed','returned') then raise exception 'Choose reviewed or returned'; end if;
   if report_row.status<>'submitted' then raise exception 'Only submitted reports can be reviewed'; end if;
   update public.institution_staff_reports set status=p_status,reviewer_id=auth.uid(),
     reviewer_notes=left(trim(coalesce(p_reviewer_notes,'')),5000),reviewed_at=now()
