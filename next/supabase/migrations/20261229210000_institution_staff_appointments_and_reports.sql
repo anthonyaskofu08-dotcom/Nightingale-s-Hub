@@ -56,7 +56,7 @@ declare
   title text;
   inserted_count integer:=0;
 begin
-  if coalesce(auth.role(),'')<>'service_role' then
+  if coalesce(auth.jwt()->>'role','')<>'service_role' then
     raise exception 'Service access is required';
   end if;
   select * into invitation from public.institution_staff_invitations where id=p_invitation_id for update;
@@ -172,6 +172,7 @@ declare
   actor uuid:=auth.uid();
   clean_title text;
   result_id uuid;
+  staff_category text;
 begin
   if actor is null or not public.is_active_institution_admin(p_institution_id) then
     raise exception 'Only the School Administrator can manage staff appointments';
@@ -185,6 +186,15 @@ begin
     'procurement_officer','human_resources_officer','secretary','stores_officer',
     'maintenance_officer','security_officer','groundskeeper','driver'
   ) then raise exception 'Unsupported appointment'; end if;
+  select d.staff_category into staff_category from public.institution_staff_directory d
+    where d.institution_id=p_institution_id and d.user_id=p_user_id and d.status='active';
+  if staff_category is null then raise exception 'Choose an active staff member at this institution'; end if;
+  if staff_category='teaching' and p_appointment in ('registrar','finance_officer','student_affairs_officer','matron','librarian','procurement_officer','human_resources_officer','secretary','stores_officer','maintenance_officer','security_officer','groundskeeper','driver') then
+    raise exception 'Choose a teaching appointment for teaching staff';
+  end if;
+  if staff_category='non_teaching' and p_appointment in ('principal','deputy_principal','head_of_department','examinations_officer','timetable_coordinator','clinical_instructor','clinical_placement_coordinator','skills_lab_instructor','research_coordinator','quality_assurance_officer') then
+    raise exception 'Choose a non-teaching appointment for non-teaching staff';
+  end if;
   if p_programme_id is not null and p_appointment<>'head_of_department' then
     raise exception 'Programme scope is only available for the Head of Department';
   end if;
@@ -244,9 +254,23 @@ begin
       where institution_id=p_institution_id and user_id=p_user_id and permission='view' and revoked_at is null;
   end if;
   if p_appointment='finance_officer' then
-    perform public.revoke_institution_finance_access(p_institution_id,p_user_id,array['view','record','edit_draft','approve','post','reverse','reconcile']);
+    if exists(select 1 from public.institution_staff_access a where a.institution_id=p_institution_id and a.user_id=p_user_id and a.access_profile='principal' and a.status='active') then
+      perform public.revoke_institution_finance_access(p_institution_id,p_user_id,array['record','edit_draft','approve','post','reverse','reconcile']);
+    else
+      perform public.revoke_institution_finance_access(p_institution_id,p_user_id,array['view','record','edit_draft','approve','post','reverse','reconcile']);
+    end if;
     update public.role_assignments set status='revoked'
       where institution_id=p_institution_id and user_id=p_user_id and role='institution_finance' and status='active';
+  end if;
+  if staff_category='non_teaching' and not exists(
+    select 1 from public.institution_staff_access a where a.institution_id=p_institution_id and a.user_id=p_user_id and a.status='active'
+  ) then
+    update public.institution_staff_directory set status='inactive',updated_at=now()
+      where institution_id=p_institution_id and user_id=p_user_id;
+    update public.role_assignments set status='revoked'
+      where institution_id=p_institution_id and user_id=p_user_id and role='institution_staff' and status='active';
+    update public.institution_memberships set status='ended'
+      where institution_id=p_institution_id and user_id=p_user_id and status='active';
   end if;
   insert into public.audit_events(actor_id,institution_id,action,target_type,target_id,metadata)
   values(actor,p_institution_id,'institution_staff_appointment_revoked','institution_staff_access',result_id::text,
