@@ -370,6 +370,26 @@ $function$;
 revoke all on function private.is_tutor_assigned_to_student(uuid,uuid) from public,anon;
 grant execute on function private.is_tutor_assigned_to_student(uuid,uuid) to authenticated;
 
+
+create or replace function private.is_tutor_assigned_to_assessment(target_institution uuid,target_assessment uuid)
+returns boolean
+language sql stable security definer
+set search_path=pg_catalog,public,auth,private
+as $function$
+  select exists(
+    select 1 from public.assessment_attempts x
+    where x.assessment_id=target_assessment
+      and private.is_tutor_assigned_to_student(target_institution,x.student_id)
+  );
+$function$;
+revoke all on function private.is_tutor_assigned_to_assessment(uuid,uuid) from public,anon;
+grant execute on function private.is_tutor_assigned_to_assessment(uuid,uuid) to authenticated;
+
+create policy assessments_assigned_students_read
+  on public.assessments for select to authenticated
+  using (private.is_tutor_assigned_to_assessment(institution_id,id));
+
+
 -- Assigned Tutors can read submitted/published marks for the unit offerings they teach.
 create policy assessment_attempts_assigned_teaching_read
   on public.assessment_attempts for select to authenticated
