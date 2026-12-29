@@ -3,6 +3,7 @@ import { Button, Card, EmptyState } from '../../components/ui/Primitives';
 import { requireSupabase } from '../../services/supabase/client';
 import type { Portal } from '../../data/models';
 import './WeeklyTimetableEditor.css';
+import { validateTimetableGrid } from './timetableGrid';
 
 type Period = { start: string; end: string };
 type Entry = { dayIndex: number; periodIndex: number; span: number; title: string; classGroup: string; unitOfferingId: string | null };
@@ -48,6 +49,8 @@ export default function WeeklyTimetableEditor({ role, institutionId }: { role: P
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [editing, setEditing] = useState(false);
+  const [isSchoolAdmin, setIsSchoolAdmin] = useState(false);
+  const [publishableProgrammes, setPublishableProgrammes] = useState<string[]>([]);
 
   const selectedOfferingOptions = useMemo(
     () => offerings.filter((item) => item.programme_id === selectedProgramme && item.academic_term_id === selectedTerm),
@@ -58,10 +61,10 @@ export default function WeeklyTimetableEditor({ role, institutionId }: { role: P
     setLoading(true); setError('');
     try {
       const client = requireSupabase();
+      const { data: auth, error: authError } = await client.auth.getUser();
+      if (authError) throw authError;
       let targetInstitution = institutionId ?? '';
       if (!targetInstitution) {
-        const { data: auth, error: authError } = await client.auth.getUser();
-        if (authError) throw authError;
         const { data: roles, error: roleError } = await client.from('role_assignments')
           .select('institution_id').eq('user_id', auth.user?.id ?? '').eq('status', 'active').not('institution_id', 'is', null);
         if (roleError) throw roleError;
@@ -72,18 +75,24 @@ export default function WeeklyTimetableEditor({ role, institutionId }: { role: P
         setInstitution(null); setTimetables([]); setProgrammes([]); setTerms([]); setOfferings([]);
         return;
       }
-      const [institutionResult, programmeResult, termResult, offeringResult, timetableResult] = await Promise.all([
+      const [institutionResult, programmeResult, termResult, offeringResult, timetableResult, permissionResult, appointmentResult] = await Promise.all([
         client.from('institutions').select('id,name').eq('id', targetInstitution).maybeSingle(),
         client.from('institution_programme_offerings').select('programme_id,programmes(name)').eq('institution_id', targetInstitution).eq('status', 'active'),
         client.from('institution_academic_terms').select('id,academic_year,semester').eq('institution_id', targetInstitution).order('starts_on', { ascending: false }),
         client.from('institution_unit_offerings').select('id,programme_id,academic_term_id,class_name,academic_units(code,name)').eq('institution_id', targetInstitution).eq('status', 'active'),
         client.from('institution_weekly_timetables').select('id,institution_id,programme_id,academic_term_id,title,days,periods,entries,status,published_at,created_by,programmes(name),institution_academic_terms(academic_year,semester)').eq('institution_id', targetInstitution).order('updated_at', { ascending: false }),
+        client.from('role_assignments').select('role').eq('user_id', auth.user?.id ?? '').eq('institution_id', targetInstitution).eq('status', 'active'),
+        client.from('institution_staff_access').select('programme_id').eq('user_id', auth.user?.id ?? '').eq('institution_id', targetInstitution).eq('access_profile', 'head_of_department').eq('status', 'active'),
       ]);
       if (institutionResult.error) throw institutionResult.error;
       if (programmeResult.error) throw programmeResult.error;
       if (termResult.error) throw termResult.error;
       if (offeringResult.error) throw offeringResult.error;
       if (timetableResult.error) throw timetableResult.error;
+      if (permissionResult.error) throw permissionResult.error;
+      if (appointmentResult.error) throw appointmentResult.error;
+      setIsSchoolAdmin((permissionResult.data ?? []).some((row) => row.role === 'institution_admin'));
+      setPublishableProgrammes((appointmentResult.data ?? []).map((row) => row.programme_id).filter((id): id is string => Boolean(id)));
       setInstitution(institutionResult.data as { id: string; name: string } | null);
       setProgrammes((programmeResult.data ?? []) as unknown as Programme[]);
       setTerms((termResult.data ?? []) as Term[]);
@@ -153,6 +162,8 @@ export default function WeeklyTimetableEditor({ role, institutionId }: { role: P
     setBusy(true); setError(''); setNotice('');
     try {
       if (!institution?.id || !selectedProgramme || !selectedTerm) throw new Error('Choose a programme and academic term.');
+      const validationError = validateTimetableGrid(draft.days, draft.periods, draft.entries);
+      if (validationError) throw new Error(validationError);
       const result = await requireSupabase().rpc('save_institution_weekly_timetable_draft', {
         p_timetable_id: selectedId || null, p_institution_id: institution.id,
         p_programme_id: selectedProgramme, p_academic_term_id: selectedTerm,
@@ -181,7 +192,7 @@ export default function WeeklyTimetableEditor({ role, institutionId }: { role: P
   const selected = timetables.find((item) => item.id === selectedId);
   const canStart = (role === 'admin' || role === 'lecturer') && Boolean(institution?.id);
   const canEdit = editing && (selected?.status === 'draft' || !selectedId);
-  const canPublish = Boolean(selectedId && selected?.status === 'draft');
+  const canPublish = Boolean(selectedId && selected?.status === 'draft' && (isSchoolAdmin || publishableProgrammes.includes(selected.programme_id)));
 
   return <Card>
     <div className="section-heading timetable-section-heading">
@@ -233,7 +244,7 @@ export default function WeeklyTimetableEditor({ role, institutionId }: { role: P
             <Button onClick={addPeriod} variant="secondary" disabled={draft.periods.length >= 16}>Add time interval</Button>
             <Button onClick={() => void saveDraft()} variant="primary" disabled={busy}>{busy ? 'Saving…' : 'Save draft'}</Button>
           </>}
-          {canPublish && (role === 'admin' || role === 'lecturer') && <Button onClick={() => void publish()} disabled={busy} variant="primary">Publish timetable</Button>}
+          {canPublish && <Button onClick={() => void publish()} disabled={busy} variant="primary">Publish timetable</Button>}
         </div>
         <div className="timetable-print-area">
           <header className="timetable-print-header">
