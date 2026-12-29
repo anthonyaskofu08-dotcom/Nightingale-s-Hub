@@ -213,7 +213,7 @@ export default function WeeklyTimetableEditor({ role, institutionId }: { role: P
   }
 
   const selected = timetables.find((item) => item.id === selectedId);
-  const canStart = (role === 'admin' || role === 'lecturer') && Boolean(institution?.id) && (isSchoolAdmin || editableProgrammes.length > 0) && !isInstitutionWideReader;
+  const canStart = (role === 'admin' || role === 'lecturer') && Boolean(institution?.id) && (isSchoolAdmin || editableProgrammes.length > 0);
   const canEdit = editing && (selected?.status === 'draft' || !selectedId) && (isSchoolAdmin || editableProgrammes.includes(selectedProgramme));
   const canPublish = Boolean(selectedId && selected?.status === 'draft' && (isSchoolAdmin || publishableProgrammes.includes(selected.programme_id)));
 
