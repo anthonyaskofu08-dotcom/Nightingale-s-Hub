@@ -316,7 +316,6 @@ as $function$
           when 'finance_officer' then required_permission=any(array['finance.view','finance.record','finance.reconcile'])
           when 'student_affairs_officer' then required_permission=any(array['institution.read','students.read','announcements.read','announcements.manage','notifications.read'])
           when 'matron' then required_permission=any(array['institution.read','hostels.read','hostels.manage'])
-          when 'timetable_coordinator' then required_permission=any(array['institution.read','academics.read','timetable.read','timetable.manage'])
           when 'clinical_instructor' then required_permission=any(array['institution.read','academics.read','assessments.read'])
           when 'clinical_placement_coordinator' then required_permission=any(array['institution.read'])
           when 'skills_lab_instructor' then required_permission=any(array['institution.read','academics.read'])
