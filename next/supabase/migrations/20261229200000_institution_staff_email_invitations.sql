@@ -77,7 +77,7 @@ begin
   if p_staff_category='non_teaching' and p_access_profile not in ('registrar','head_of_department','examinations_officer','finance_officer','student_affairs_officer','matron','timetable_coordinator') then raise exception 'Choose a valid non-teaching role'; end if;
   if p_staff_category='non_teaching' and p_access_profile='head_of_department' and (p_programme_id is null or not exists(select 1 from public.institution_programme_offerings o where o.institution_id=p_institution_id and o.programme_id=p_programme_id and o.status='active')) then raise exception 'Choose an active programme for the Head of Department'; end if;
   if p_access_profile is distinct from 'head_of_department' and p_programme_id is not null then raise exception 'Programme scope is only available for the Head of Department'; end if;
-  if p_expires_at<=now() or p_expires_at>now()+interval '8 days' then raise exception 'Invitation expiry is invalid'; end if;
+  if p_expires_at<=now() or p_expires_at>now()+interval '1 hour' then raise exception 'Invitation expiry is invalid'; end if;
   if exists(select 1 from public.role_assignments r where r.user_id=p_auth_user_id and r.status='active' and r.role in ('global_admin','institution_admin','institution_finance','independent_student','institutional_student')) then raise exception 'This account cannot be assigned a school staff role'; end if;
   if exists(select 1 from public.institution_staff_directory d where d.institution_id=p_institution_id and d.user_id=p_auth_user_id)
      or exists(select 1 from public.institution_staff_invitations i where i.institution_id=p_institution_id and i.normalized_email=lower(trim(p_email)) and i.status='pending' and i.expires_at>now()) then
