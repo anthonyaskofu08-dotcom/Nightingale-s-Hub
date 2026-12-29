@@ -12,9 +12,9 @@ describe('institution staff access profiles', () => {
     ]);
   });
 
-  it('limits department heads to their HOD results and reporting duties', () => {
+  it('gives department heads programme-scoped academic and timetable access', () => {
     const allowed = getStaffAccessAllowedScreens(['head_of_department']);
-    expect([...allowed]).toEqual(['overview', 'academics', 'staff-reports']);
+    expect([...allowed]).toEqual(['overview', 'academics', 'timetable', 'staff-reports']);
     expect(allowed.has('programmes')).toBe(false);
     expect(allowed.has('lecturers')).toBe(false);
     expect(allowed.has('records')).toBe(false);
