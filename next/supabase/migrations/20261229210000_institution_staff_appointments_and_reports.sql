@@ -96,7 +96,11 @@ begin
     ) then raise exception 'Choose a non-teaching appointment for non-teaching staff'; end if;
     if appointment_key=invitation.access_profile then continue; end if;
     insert into public.institution_staff_invitation_appointments(invitation_id,appointment,role_title,programme_id)
-    values(p_invitation_id,appointment_key,coalesce(nullif(title,''),initcap(replace(appointment_key,'_',' '))),programme);
+    values(p_invitation_id,appointment_key,coalesce(nullif(title,''),case appointment_key
+      when 'head_of_department' then 'Head of Department' when 'ict_technician' then 'ICT Technician'
+      when 'skills_lab_instructor' then 'Skills Laboratory Instructor' when 'human_resources_officer' then 'Human Resource Officer'
+      when 'finance_officer' then 'Accountant' when 'registrar' then 'Registrar / Receptionist'
+      else initcap(replace(appointment_key,'_',' ')) end),programme);
     inserted_count:=inserted_count+1;
   end loop;
   return inserted_count;
@@ -212,7 +216,11 @@ begin
       where d.institution_id=p_institution_id and d.user_id=p_user_id and d.status='active'
         and r.role in ('institution_staff','tutor','lecturer')
     ) then raise exception 'Choose an active staff member at this institution'; end if;
-    clean_title:=coalesce(nullif(left(trim(coalesce(p_role_title,'')),80),''),initcap(replace(p_appointment,'_',' ')));
+    clean_title:=coalesce(nullif(left(trim(coalesce(p_role_title,'')),80),''),case p_appointment
+      when 'head_of_department' then 'Head of Department' when 'ict_technician' then 'ICT Technician'
+      when 'skills_lab_instructor' then 'Skills Laboratory Instructor' when 'human_resources_officer' then 'Human Resource Officer'
+      when 'finance_officer' then 'Accountant' when 'registrar' then 'Registrar / Receptionist'
+      else initcap(replace(p_appointment,'_',' ')) end);
     insert into public.institution_staff_access(
       institution_id,user_id,access_profile,role_title,programme_id,status,granted_by,revoked_at,updated_at
     ) values(p_institution_id,p_user_id,p_appointment,clean_title,p_programme_id,'active',actor,null,now())
