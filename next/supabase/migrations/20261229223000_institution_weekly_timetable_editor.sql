@@ -291,7 +291,7 @@ begin
     where id=p_timetable_id and institution_id=p_institution_id
       and programme_id=p_programme_id and academic_term_id=p_academic_term_id
       and status='draft'
-      and (created_by=actor or private.can_publish_institution_timetable(institution_id,programme_id));
+      and (created_by=actor or private.can_publish_institution_timetable(institution_id,programme_id))
     returning id into saved_id;
     if saved_id is null then raise exception 'This draft is no longer editable by your account'; end if;
   end if;
