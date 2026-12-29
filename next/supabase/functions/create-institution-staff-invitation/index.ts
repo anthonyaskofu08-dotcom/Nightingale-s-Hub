@@ -30,11 +30,23 @@ Deno.serve(async (request) => {
     if(existingUser) {
       userId=existingUser.user_id;
       alreadyVerified=Boolean(existingUser.email_confirmed_at);
-      if(!alreadyVerified) return respond({error:'An invitation is already pending for this email. Ask the person to use the latest invitation or wait for it to expire.'},409);
-      const activeRoles=await admin.from('role_assignments').select('role,institution_id').eq('user_id',userId).eq('status','active');
-      if(activeRoles.error)return respond({error:'Existing account permissions could not be checked.'},503);
-      if((activeRoles.data??[]).some((r)=>r.role==='global_admin'||r.role==='institution_admin'||r.role==='institution_finance'||r.role==='independent_student'||r.role==='institutional_student'||(r.institution_id!==institutionId && ['institution_staff','lecturer','tutor'].includes(r.role)))) {
-        return respond({error:'This email is already linked to an incompatible or another institution account.'},409);
+      if(!alreadyVerified) {
+        const pending=await admin.from('institution_staff_invitations').select('id')
+          .eq('institution_id',institutionId).eq('auth_user_id',userId).eq('status','pending')
+          .gt('expires_at',new Date().toISOString()).maybeSingle();
+        if(pending.error)return respond({error:'The pending staff invitation could not be checked.'},503);
+        if(pending.data)return respond({error:'A staff invitation is already active for this email.'},409);
+        const resent=await admin.auth.admin.inviteUserByEmail(email,{
+          data:{display_name:displayName,registration_path:'institution_staff_invitation'},
+          redirectTo:origin,
+        });
+        if(resent.error||!resent.data.user)return respond({error:'The verification invitation could not be resent. Check the Auth email configuration.'},502);
+      } else {
+        const activeRoles=await admin.from('role_assignments').select('role,institution_id').eq('user_id',userId).eq('status','active');
+        if(activeRoles.error)return respond({error:'Existing account permissions could not be checked.'},503);
+        if((activeRoles.data??[]).some((r)=>r.role==='global_admin'||r.role==='institution_admin'||r.role==='institution_finance'||r.role==='independent_student'||r.role==='institutional_student'||(r.institution_id!==institutionId && ['institution_staff','lecturer','tutor'].includes(r.role)))) {
+          return respond({error:'This email is already linked to an incompatible or another institution account.'},409);
+        }
       }
     } else {
       const invited=await admin.auth.admin.inviteUserByEmail(email,{
