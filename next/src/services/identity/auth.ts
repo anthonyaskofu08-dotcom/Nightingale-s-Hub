@@ -305,7 +305,7 @@ export type InstitutionStaffAccess = {
   id: string;
   institution_id: string;
   user_id: string;
-  access_profile: 'registrar' | 'head_of_department' | 'examinations_officer' | 'finance_officer' | 'student_affairs_officer' | 'matron' | 'timetable_coordinator' | 'principal' | 'deputy_principal' | 'clinical_instructor' | 'clinical_placement_coordinator' | 'skills_lab_instructor' | 'research_coordinator' | 'quality_assurance_officer' | 'ict_technician' | 'librarian' | 'procurement_officer' | 'human_resources_officer' | 'secretary' | 'stores_officer' | 'maintenance_officer' | 'security_officer' | 'groundskeeper' | 'driver';
+  access_profile: 'registrar' | 'head_of_department' | 'examinations_officer' | 'finance_officer' | 'student_affairs_officer' | 'matron' | 'principal' | 'deputy_principal' | 'clinical_instructor' | 'clinical_placement_coordinator' | 'skills_lab_instructor' | 'research_coordinator' | 'quality_assurance_officer' | 'ict_technician' | 'librarian' | 'procurement_officer' | 'human_resources_officer' | 'secretary' | 'stores_officer' | 'maintenance_officer' | 'security_officer' | 'groundskeeper' | 'driver';
   role_title: string;
   staff_number?: string | null;
   programme_id: string | null;
