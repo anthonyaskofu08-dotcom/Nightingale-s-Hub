@@ -8,22 +8,18 @@ describe('institution staff access profiles', () => {
       'overview',
       'students',
       'records',
+      'staff-reports',
     ]);
   });
 
-  it('limits department heads to academic and teaching operations', () => {
+  it('limits department heads to their HOD results and reporting duties', () => {
     const allowed = getStaffAccessAllowedScreens(['head_of_department']);
-    expect(allowed.has('programmes')).toBe(true);
-    expect(allowed.has('lecturers')).toBe(true);
-    expect(allowed.has('records')).toBe(true);
-    expect(allowed.has('invitations')).toBe(true);
-    expect(allowed.has('assignment-support')).toBe(true);
-    expect(allowed.has('academics')).toBe(true);
-    expect(allowed.has('timetable')).toBe(true);
-    expect(allowed.has('assessment-prep')).toBe(true);
+    expect([...allowed]).toEqual(['overview', 'academics', 'staff-reports']);
+    expect(allowed.has('programmes')).toBe(false);
+    expect(allowed.has('lecturers')).toBe(false);
+    expect(allowed.has('records')).toBe(false);
+    expect(allowed.has('invitations')).toBe(false);
     expect(allowed.has('finance')).toBe(false);
-    expect(allowed.has('users')).toBe(false);
-    expect(allowed.has('institutions')).toBe(false);
   });
 
   it('keeps student affairs focused on student visibility and school communications', () => {
@@ -36,12 +32,12 @@ describe('institution staff access profiles', () => {
   });
 
   it('limits timetable coordinators to school scheduling', () => {
-    expect([...getStaffAccessAllowedScreens(['timetable_coordinator'])]).toEqual(['overview', 'timetable']);
+    expect([...getStaffAccessAllowedScreens(['timetable_coordinator'])]).toEqual(['overview', 'timetable', 'staff-reports']);
   });
 
   it('keeps finance delegation in the finance workspace only', () => {
     const allowed = getStaffAccessAllowedScreens(['finance_officer']);
-    expect([...allowed]).toEqual(['overview', 'finance']);
+    expect([...allowed]).toEqual(['overview', 'finance', 'staff-reports']);
     expect(allowed.has('students')).toBe(false);
     expect(allowed.has('records')).toBe(false);
   });
@@ -57,7 +53,7 @@ describe('institution staff access profiles', () => {
 
   it('limits the matron to hostel operations', () => {
     const allowed = getStaffAccessAllowedScreens(['matron']);
-    expect([...allowed]).toEqual(['overview', 'hostels']);
+    expect([...allowed]).toEqual(['overview', 'hostels', 'staff-reports']);
     expect(allowed.has('students')).toBe(false);
     expect(allowed.has('records')).toBe(false);
     expect(allowed.has('finance')).toBe(false);
@@ -71,6 +67,21 @@ describe('institution staff access profiles', () => {
       expect(allowed.has('content-management')).toBe(false);
       expect(allowed.has('finance')).toBe(false);
     }
+  });
+
+  it('gives every institutional Tutor the shared teaching workspace and read-only student records', () => {
+    const allowed = getStaffAccessAllowedScreens(['institution_lecturer']);
+    expect(allowed.has('student-records')).toBe(true);
+    expect(allowed.has('assessment-prep')).toBe(true);
+    expect(allowed.has('staff-reports')).toBe(true);
+  });
+
+  it('gives Principals institution-wide read-only oversight destinations', () => {
+    const allowed = getStaffAccessAllowedScreens(['principal']);
+    expect(allowed.has('results-oversight')).toBe(true);
+    expect(allowed.has('finance')).toBe(true);
+    expect(allowed.has('staff-reports')).toBe(true);
+    expect(allowed.has('students')).toBe(false);
   });
 
   it('keeps each full portal menu free of duplicate destinations', () => {
