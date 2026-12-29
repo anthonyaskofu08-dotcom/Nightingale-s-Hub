@@ -101,7 +101,7 @@ const accountDefaults: Record<
   lecturer: {
     initials: 'TU',
     name: 'Teaching account',
-    role: 'Lecturer or tutor',
+    role: 'Tutor',
   },
   admin: {
     initials: 'IA',
@@ -163,7 +163,7 @@ export function Sidebar({
     : authenticated
       ? {
           student: 'Student',
-          lecturer: 'Lecturer or tutor',
+          lecturer: 'Tutor',
           admin: 'Institution administrator',
           finance: 'Institution finance officer',
           global_admin: 'Global administrator',
