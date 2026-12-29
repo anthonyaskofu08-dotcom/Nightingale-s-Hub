@@ -84,15 +84,13 @@ export default function AuthScreens({ onSession, recoveryValid }: Props) {
   else if (route === '/register/independent') {
     body = <RegistrationForm programmes={programmes} levels={levels} catalogueError={catalogueError} busy={busy} error={error} message={message} back={() => go('/register')} submit={submit}/>;
   }
-  else if (route === '/register/tutor') {
-    body = <TutorRegistrationNotice go={go} back={() => go('/register')} />;
+  else if (route === '/register/tutor' || route === '/register/staff') {
+    body = <InstitutionStaffRegistrationNotice go={go} back={() => go('/register')} />;
   }
   else if (route === '/register/lecturer') {
     body = <IndependentLecturerRegistration busy={busy} error={error} message={message} back={() => go('/register')} submit={submit} />;
   }
-  else if (route === '/register/staff') {
-    body = <IndependentStaffRegistration busy={busy} error={error} message={message} back={() => go('/register')} submit={submit} />;
-  }
+
   else if (route === '/login/institution') {
     body = <InstitutionLogin institutions={institutions} busy={busy} error={error} message={message} back={() => go('/')} go={go} submit={submit}/>;
   }
@@ -174,6 +172,15 @@ function TutorRegistrationNotice({ go, back }: { go: (to: string) => void; back:
   </>;
 }
 
+
+function InstitutionStaffRegistrationNotice({go,back}:{go:(to:string)=>void;back:()=>void}) {
+  return <>
+    <button className="text-button" onClick={back}>Back</button>
+    <h1>School staff access</h1>
+    <p className="muted">Your School Administrator sends your invitation to your email address.</p>
+    <Button variant="primary" onClick={()=>go('/login/staff')}>School staff login</Button>
+  </>;
+}
 
 function IndependentLecturerRegistration(p: {
   busy: boolean;
