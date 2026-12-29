@@ -114,6 +114,9 @@ export default function AuthScreens({ onSession, recoveryValid }: Props) {
   else if (route === '/register/institution') {
     body = <InstitutionRegistration back={() => go('/register')} busy={busy} error={error} message={message} submit={submit}/>;
   }
+  else if (route === '/staff-invitation') {
+    body = <><p className="identity-kicker">STAFF INVITATION</p><h1>Open your invitation email</h1><p className="muted">Use the secure link sent to your email address to verify your account and finish setting your password.</p><Button variant="primary" onClick={() => go('/login/staff')}>School staff login</Button></>;
+  }
   else if (route === '/invitation') {
     body = <Invitation token={token || query.get('token') || ''} setToken={setToken} busy={busy} error={error} message={message} submit={submit}/>;
   }
@@ -453,6 +456,42 @@ function StudentActivation({ onSession, go }: { onSession: (session: Session) =>
 }
 
 function Invitation(p: { token: string; setToken: (value: string) => void; busy: boolean; error: string; message: string; submit: (event: FormEvent, action: () => Promise<unknown>) => void }) { return <><p className="identity-kicker">INSTITUTION INVITATION</p><h1>Set up your account</h1><p className="muted">Your official name, institution, programme and account type come from the verified institution record. Use the identifier assigned to you.</p><div className="callout">Already have an independent Nightingale&apos;s Hub account? Log in first, then reopen this invitation while signed in to link your institutional record to your existing account and keep your learning history.</div><form onSubmit={(e) => p.submit(e, async () => { const f = new FormData(e.currentTarget); return redeemInstitutionalInvitation({ token: String(f.get('token')), identifier: String(f.get('identifier')), password: String(f.get('password')) }); })}><Field name="token" label="Invitation token" value={p.token} onChange={(e) => p.setToken(e.target.value)} required/><Field name="identifier" label="Admission Number or Tutor ID" required/><Field name="password" label="Create your password" type="password" minLength={10} autoComplete="new-password" required/><Feedback error={p.error} message={p.message}/><Button variant="primary" type="submit" disabled={p.busy}>{p.busy ? 'Verifying invitation...' : 'Verify and create account'}</Button></form></>; }
+
+export function StaffInvitationSetup({ onComplete }: { onComplete: () => void }) {
+  const [details,setDetails]=useState<{staffNumber:string;staffCategory:string;role:string;schoolCode:string;institutionName:string}|null>(null);
+  const [password,setPassword]=useState('');
+  const [confirmation,setConfirmation]=useState('');
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  useEffect(()=>{
+    let active=true;
+    void requireSupabase().functions.invoke('complete-institution-staff-invitation',{body:{action:'details'}})
+      .then(({data,error:invokeError})=>{
+        if(!active)return;
+        if(invokeError||data?.error)throw new Error(data?.error??'Your staff invitation could not be loaded.');
+        setDetails(data);
+      }).catch((cause:unknown)=>{if(active)setError(cause instanceof Error?cause.message:'Your staff invitation could not be loaded.');});
+    return ()=>{active=false;};
+  },[]);
+  const submit=async(event:FormEvent)=>{
+    event.preventDefault();setBusy(true);setError('');
+    try{
+      if(password.length<10)throw new Error('Use a password with at least 10 characters.');
+      if(password!==confirmation)throw new Error('The passwords do not match.');
+      const {error:passwordError}=await requireSupabase().auth.updateUser({password});
+      if(passwordError)throw passwordError;
+      const {data,error:activationError}=await requireSupabase().functions.invoke('complete-institution-staff-invitation',{body:{action:'activate'}});
+      if(activationError||data?.error)throw new Error(data?.error??'Your staff access could not be activated.');
+      onComplete();
+    }catch(cause){setError(cause instanceof Error?cause.message:'Your staff account could not be completed.');}
+    finally{setBusy(false);}
+  };
+  return <main className="identity-page"><header className="identity-brand"><div><b>Nightingale&apos;s Hub</b></div></header><div className="identity-card">
+    <p className="identity-kicker">SCHOOL STAFF ACCOUNT</p><h1>Set your password</h1>
+    {details&&<div className="callout"><b>{details.institutionName}</b><p>{details.staffCategory==='teaching'?'Teaching Staff':'Non-Teaching Staff'} · {details.role.replaceAll('_',' ')}</p><p>School code: <b>{details.schoolCode}</b></p><p>Staff number: <b>{details.staffNumber}</b></p></div>}
+    <form onSubmit={(event)=>void submit(event)}><Field name="password" label="Create password" type="password" value={password} onChange={(event)=>setPassword(event.target.value)} minLength={10} autoComplete="new-password" required/><Field name="confirmPassword" label="Confirm password" type="password" value={confirmation} onChange={(event)=>setConfirmation(event.target.value)} minLength={10} autoComplete="new-password" required/><Feedback error={error} message=""/><Button variant="primary" type="submit" disabled={busy||!details}>{busy?'Activating account…':'Verify and activate account'}</Button></form>
+  </div></main>;
+}
 
 export function LinkInstitutionInvitation({ session, onLinked }: { session: Session; onLinked: () => void }) {
   const [identifier, setIdentifier] = useState(''); const [busy, setBusy] = useState(false); const [error, setError] = useState('');
