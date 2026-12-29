@@ -137,7 +137,7 @@ function RegistrationChoice({ go, back }: {
         Student Account
       </Button>
       <Button onClick={() => go('/register/lecturer')}>
-        Tutor / Lecturer Account
+        Independent Tutor / Lecturer Account
       </Button>
       <Button onClick={() => go('/register/institution')}>
         Create a School Account
