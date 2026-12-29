@@ -57,7 +57,7 @@ set staff_category='teaching',assigned_role='tutor',updated_at=now()
 where exists(
   select 1 from public.institution_staff_access a
   where a.institution_id=d.institution_id and a.user_id=d.user_id and a.status='active'
-    and a.access_profile in ('head_of_department','examinations_officer','timetable_coordinator')
+    and a.access_profile in ('head_of_department','examinations_officer')
 );
 
 insert into public.institution_memberships(institution_id,user_id,status)
@@ -73,14 +73,14 @@ from public.institution_staff_directory d
 where d.institution_id=r.institution_id and d.user_id=r.user_id
   and d.staff_category='teaching' and r.role='tutor' and r.status<>'active'
   and exists(select 1 from public.institution_staff_access a where a.institution_id=d.institution_id and a.user_id=d.user_id
-    and a.status='active' and a.access_profile in ('head_of_department','examinations_officer','timetable_coordinator'));
+    and a.status='active' and a.access_profile in ('head_of_department','examinations_officer'));
 
 insert into public.role_assignments(user_id,role,institution_id,status,granted_by)
 select distinct d.user_id,'tutor',d.institution_id,'active',coalesce(d.created_by,a.granted_by)
 from public.institution_staff_directory d
 join public.institution_staff_access a on a.institution_id=d.institution_id and a.user_id=d.user_id and a.status='active'
 where d.staff_category='teaching'
-  and a.access_profile in ('head_of_department','examinations_officer','timetable_coordinator')
+  and a.access_profile in ('head_of_department','examinations_officer')
   and not exists(select 1 from public.role_assignments r where r.user_id=d.user_id and r.institution_id=d.institution_id and r.role='tutor')
 on conflict do nothing;
 
