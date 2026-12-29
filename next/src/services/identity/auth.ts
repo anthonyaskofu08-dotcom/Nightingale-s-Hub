@@ -344,6 +344,8 @@ export type InstitutionStaffDirectoryEntry = {
   job_title: string;
   status: 'active' | 'inactive' | 'suspended';
   responsibilities: string[];
+  staff_category: 'teaching' | 'non_teaching';
+  assigned_role: string | null;
 };
 
 export async function getInstitutionStaffDirectory(institutionId: string) {
@@ -410,6 +412,51 @@ export async function manageInstitutionStaffAccess(input: {
     p_programme_id: input.programmeId ?? null,
   });
   if (error) throw error;
+  return data;
+}
+
+export type InstitutionStaffInvitation = {
+  id: string;
+  email: string;
+  staff_number: string;
+  staff_category: 'teaching' | 'non_teaching';
+  teaching_role: 'tutor' | 'lecturer' | null;
+  access_profile: InstitutionStaffAccess['access_profile'] | null;
+  status: 'pending' | 'accepted' | 'revoked' | 'expired';
+  expires_at: string;
+  created_at: string;
+};
+
+export async function createInstitutionStaffInvitation(input: {
+  institutionId: string;
+  email: string;
+  displayName: string;
+  staffCategory: 'teaching' | 'non_teaching';
+  teachingRole?: 'tutor' | 'lecturer';
+  accessProfile?: InstitutionStaffAccess['access_profile'];
+  department?: string;
+  jobTitle?: string;
+}) {
+  const { data, error } = await requireSupabase().functions.invoke('create-institution-staff-invitation', { body: input });
+  if (error) throw error;
+  if (data?.error) throw new Error(data.error);
+  return data as { status: 'invited' | 'active'; staffNumber: string; expiresAt?: string };
+}
+
+export async function getInstitutionStaffInvitations(institutionId: string) {
+  const { data, error } = await requireSupabase().from('institution_staff_invitations')
+    .select('id,email,staff_number,staff_category,teaching_role,access_profile,status,expires_at,created_at')
+    .eq('institution_id', institutionId).order('created_at', { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as InstitutionStaffInvitation[];
+}
+
+export async function revokeInstitutionStaffInvitation(institutionId: string, invitationId: string) {
+  const { data, error } = await requireSupabase().functions.invoke('revoke-institution-staff-invitation', {
+    body: { institutionId, invitationId },
+  });
+  if (error) throw error;
+  if (data?.error) throw new Error(data.error);
   return data;
 }
 
