@@ -1,6 +1,9 @@
 -- Flexible weekly timetable editor and secure publication workflow.
 -- Prepared for review only. This migration is not applied to the hosted database.
 
+alter table public.institution_academic_terms
+  add constraint institution_academic_terms_id_institution_unique unique (id,institution_id);
+
 create table if not exists public.institution_weekly_timetables (
   id uuid primary key default gen_random_uuid(),
   institution_id uuid not null references public.institutions(id) on delete cascade,
