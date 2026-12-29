@@ -1,4 +1,4 @@
-import { preflight, publicError, respond, serviceClient, userClient } from '../_shared/core.ts';
+import { preflight, publicError, readJson, respond, serviceClient, userClient } from '../_shared/core.ts';
 
 Deno.serve(async (request) => {
   const option=preflight(request); if(option)return option;
@@ -7,8 +7,8 @@ Deno.serve(async (request) => {
     const {data:auth,error}=await user.auth.getUser();
     if(error||!auth.user||!auth.user.email||!auth.user.email_confirmed_at) return respond({error:'Verify your invitation email before continuing.'},401);
     const admin=serviceClient();
-    const actionUrl=new URL(request.url);
-    const action=actionUrl.searchParams.get('action')??'activate';
+    const body=await readJson(request, 4096);
+    const action=body.action==='details'?'details':'activate';
     if(action==='details') {
       const pending=await admin.from('institution_staff_invitations')
         .select('staff_number,staff_category,teaching_role,access_profile,institution_id,expires_at,status,institutions(school_code,name)')
