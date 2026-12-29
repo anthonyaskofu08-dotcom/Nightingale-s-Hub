@@ -6,7 +6,7 @@ import { hasModuleWorkspace } from './ModuleWorkspace';
 const existingScreens = new Set<ScreenId>([
   'overview', 'catalogue', 'learning', 'saved', 'materials', 'workspace',
   'activity', 'profile', 'assignments', 'subjects', 'resources', 'upload',
-  'students-activity', 'programmes', 'students', 'lecturers', 'codes',
+  'students-activity', 'student-records', 'programmes', 'students', 'lecturers', 'codes',
   'academics', 'records', 'invitations', 'registrations', 'catalogue-admin',
   'content-management', 'recovery-cases', 'users', 'institutions',
   'platform-analytics',
@@ -29,12 +29,16 @@ describe('portal navigation', () => {
     expect(navigation.lecturer.items.map(([screen]) => screen)).toEqual([
       'overview',
       'subjects',
+      'students-activity',
+      'student-records',
+      'assessment-prep',
       'timetable',
       'catalogue',
       'resources',
       'assignment-support',
       'shorts',
       'subscription',
+      'staff-reports',
       'profile',
     ]);
     expect(navigation.lecturer.items.some(([screen]) => screen === 'resources')).toBe(true);
@@ -43,6 +47,8 @@ describe('portal navigation', () => {
   it('keeps institution administration focused on school operations and people access', () => {
     expect(navigation.admin.items.map(([screen]) => screen)).toEqual([
       'overview',
+      'results-oversight',
+      'staff-reports',
       'programmes',
       'academics',
       'students',
