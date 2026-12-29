@@ -338,6 +338,64 @@ as $function$
 $function$;
 
 
+
+-- HOD permissions are programme-scoped; other appointments retain their institution-wide permission map.
+create or replace function private.has_institution_programme_permission(
+  target_institution uuid,target_programme uuid,required_permission text
+) returns boolean
+language sql stable security definer
+set search_path=pg_catalog,public,auth,private
+as $function$
+  select public.is_active_institution_admin(target_institution)
+    or private.has_institution_permission(target_institution,required_permission)
+    or exists(
+      select 1 from public.institution_staff_access h
+      where h.user_id=(select auth.uid()) and h.institution_id=target_institution
+        and h.access_profile='head_of_department' and h.status='active'
+        and (h.programme_id is null or h.programme_id=target_programme)
+        and required_permission in ('academics.read','academics.manage','assessments.read','assessments.manage')
+    );
+$function$;
+revoke all on function private.has_institution_programme_permission(uuid,uuid,text) from public,anon;
+grant execute on function private.has_institution_programme_permission(uuid,uuid,text) to authenticated;
+
+drop policy if exists assessments_delegated_read on public.assessments;
+create policy assessments_delegated_read on public.assessments for select to authenticated
+  using (is_global_admin() or private.has_institution_programme_permission(institution_id,programme_id,'assessments.read'));
+
+drop policy if exists assessments_delegated_insert on public.assessments;
+create policy assessments_delegated_insert on public.assessments for insert to authenticated
+  with check (created_by=(select auth.uid()) and (is_global_admin() or private.has_institution_programme_permission(institution_id,programme_id,'assessments.manage')));
+
+drop policy if exists assessments_delegated_update on public.assessments;
+create policy assessments_delegated_update on public.assessments for update to authenticated
+  using (is_global_admin() or private.has_institution_programme_permission(institution_id,programme_id,'assessments.manage'))
+  with check (is_global_admin() or private.has_institution_programme_permission(institution_id,programme_id,'assessments.manage'));
+
+drop policy if exists assessments_delegated_delete on public.assessments;
+create policy assessments_delegated_delete on public.assessments for delete to authenticated
+  using (status='draft' and (is_global_admin() or private.has_institution_programme_permission(institution_id,programme_id,'assessments.manage')));
+
+drop policy if exists assessment_attempts_delegated_read on public.assessment_attempts;
+create policy assessment_attempts_delegated_read on public.assessment_attempts for select to authenticated
+  using (exists(
+    select 1 from public.assessments a
+    where a.id=assessment_attempts.assessment_id
+      and (is_global_admin() or private.has_institution_programme_permission(a.institution_id,a.programme_id,'assessments.read'))
+  ));
+
+drop policy if exists historical_results_read_scoped on public.historical_academic_results;
+create policy historical_results_read_scoped on public.historical_academic_results for select to authenticated
+  using (
+    student_id=(select auth.uid()) or is_global_admin()
+    or private.has_institution_permission(institution_id,'students.read')
+    or (unit_offering_id is not null and exists(
+      select 1 from public.institution_unit_offerings o
+      where o.id=historical_academic_results.unit_offering_id
+        and private.has_institution_programme_permission(institution_id,o.programme_id,'academics.read')
+    ))
+  );
+
 -- Resolve student visibility from actual teaching allocations without trusting client-supplied user IDs.
 create or replace function private.is_tutor_assigned_to_student(target_institution uuid,target_student uuid)
 returns boolean
