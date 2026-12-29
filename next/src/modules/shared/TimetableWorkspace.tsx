@@ -97,7 +97,7 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
       }
       setOfferings(unitRows);
 
-      if (userId && (role === 'lecturer' || role === 'admin') && independent) {
+      if (userId && (role === 'lecturer' || role === 'admin' || role === 'student')) {
         const { data: classes, error: classesError } = await client.from('independent_lecturer_classes')
           .select('id,owner_id,title,description,starts_at,ends_at,invite_emails,status')
           .gte('ends_at', new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString())
