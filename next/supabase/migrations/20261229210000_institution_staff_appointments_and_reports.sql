@@ -4,6 +4,10 @@
 alter table public.institution_staff_access
   drop constraint if exists institution_staff_access_access_profile_check;
 
+update public.institution_staff_access
+set status='revoked',revoked_at=coalesce(revoked_at,now()),updated_at=now()
+where access_profile='timetable_coordinator' and status='active';
+
 alter table public.institution_staff_access
   add constraint institution_staff_access_access_profile_check check (access_profile = any(array[
     'registrar','head_of_department','examinations_officer','finance_officer',
@@ -12,7 +16,7 @@ alter table public.institution_staff_access
     'skills_lab_instructor','research_coordinator','quality_assurance_officer','ict_technician',
     'librarian','procurement_officer','human_resources_officer','secretary','stores_officer',
     'maintenance_officer','security_officer','groundskeeper','driver'
-  ]));
+  ]) or (access_profile='timetable_coordinator' and status='revoked'));
 
 -- Pending invitations can carry several appointments without creating duplicate staff identities.
 create table if not exists public.institution_staff_invitation_appointments (
