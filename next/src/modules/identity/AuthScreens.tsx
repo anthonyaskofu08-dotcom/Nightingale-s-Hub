@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { isSupabaseConfigured, requireSupabase } from '../../services/supabase/client';
-import { loginIndependent, loginInstitutional, loginSchoolStaff, redeemInstitutionalInvitation, registerIndependentStudent, registerIndependentLecturer, registerIndependentStaff, requestPasswordRecovery, updateRecoveredPassword, signOut, requestStudentActivation, completeStudentActivation } from '../../services/identity/auth';
+import { loginIndependent, loginInstitutional, loginSchoolStaff, redeemInstitutionalInvitation, registerIndependentStudent, registerIndependentLecturer, requestPasswordRecovery, updateRecoveredPassword, signOut, requestStudentActivation, completeStudentActivation } from '../../services/identity/auth';
 import { linkIndependentAccount, registerInstitutionApplicant } from '../../services/identity/auth';
 import { Button } from '../../components/ui/Primitives';
 
@@ -150,29 +150,6 @@ function RegistrationChoice({ go, back }: {
   </>;
 }
 
-function TutorRegistrationNotice({ go, back }: { go: (to: string) => void; back: () => void }) {
-  return <>
-    <button className="text-button" onClick={back}>Back</button>
-    <p className="identity-kicker">LECTURER AND TUTOR ACCESS</p>
-    <h1>Institution-employed lecturer access</h1>
-    <p className="muted">
-      If you teach for a college or university, your institution issues your Tutor ID and invitation. Independent lecturers can create their own account without an institutional invitation.
-    </p>
-    <div className="callout">
-      If your institution administrator has sent you an invitation link or token, use it below to verify your Tutor ID and set your password.
-    </div>
-    <div className="identity-actions">
-      <Button variant="primary" onClick={() => go('/invitation')}>
-        Set up account with invitation
-      </Button>
-      <Button onClick={() => go('/login/institution')}>
-        Log in with Tutor ID
-      </Button>
-    </div>
-  </>;
-}
-
-
 function InstitutionStaffRegistrationNotice({go,back}:{go:(to:string)=>void;back:()=>void}) {
   return <>
     <button className="text-button" onClick={back}>Back</button>
@@ -211,38 +188,6 @@ function IndependentLecturerRegistration(p: {
       </Button>
     </form>
     <p className="identity-small">Employed by an institution? Use the institution-issued Tutor ID and invitation instead.</p>
-  </>;
-}
-
-function IndependentStaffRegistration(p: {
-  busy: boolean;
-  error: string;
-  message: string;
-  back: () => void;
-  submit: (event: FormEvent, action: () => Promise<unknown>, success?: string) => void;
-}) {
-  return <>
-    <button className="text-button" onClick={p.back}>Back</button>
-    <p className="identity-kicker">INDEPENDENT SCHOOL STAFF</p>
-    <h1>Create your school staff account</h1>
-    <p className="muted">Create your own secure account. It does not give you school administration access until an institution administrator assigns you a responsibility.</p>
-    <form onSubmit={(event) => p.submit(event, async () => {
-      const form = new FormData(event.currentTarget);
-      return registerIndependentStaff({
-        name: String(form.get('name')),
-        email: String(form.get('email')),
-        password: String(form.get('password')),
-      });
-    }, 'Check your email to verify your staff account. Your institution administrator can then assign your school responsibilities.')}>
-      <Field name="name" label="Full name" autoComplete="name" required />
-      <Field name="email" label="Email address" type="email" autoComplete="email" required />
-      <Field name="password" label="Password" type="password" autoComplete="new-password" minLength={10} required />
-      <Feedback error={p.error} message={p.message} />
-      <Button variant="primary" type="submit" disabled={p.busy}>
-        {p.busy ? 'Creating account...' : 'Create school staff account'}
-      </Button>
-    </form>
-    <p className="identity-small">If you teach independently, choose Independent Lecturer Account. Institution-employed lecturers and tutors should use their institution-issued Tutor ID and invitation.</p>
   </>;
 }
 
