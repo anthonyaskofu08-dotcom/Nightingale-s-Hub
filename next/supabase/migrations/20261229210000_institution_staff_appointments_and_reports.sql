@@ -279,9 +279,9 @@ as $function$
           when 'clinical_instructor' then required_permission=any(array['institution.read','academics.read','assessments.read','timetable.read'])
           when 'clinical_placement_coordinator' then required_permission=any(array['institution.read'])
           when 'skills_lab_instructor' then required_permission=any(array['institution.read','academics.read','timetable.read'])
-          when 'research_coordinator' then required_permission=any(array['institution.read','reports.read'])
-          when 'quality_assurance_officer' then required_permission=any(array['institution.read','reports.read'])
-          when 'ict_technician' then required_permission=any(array['institution.read','reports.read'])
+          when 'research_coordinator' then required_permission=any(array['institution.read'])
+          when 'quality_assurance_officer' then required_permission=any(array['institution.read'])
+          when 'ict_technician' then required_permission=any(array['institution.read'])
           when 'librarian' then required_permission=any(array['institution.read','library.read','library.manage'])
           when 'procurement_officer' then required_permission=any(array['institution.read','procurement.read','procurement.manage'])
           when 'human_resources_officer' then required_permission=any(array['institution.read','staff.read','staff.manage'])
@@ -321,6 +321,41 @@ create policy assessment_attempts_assigned_teaching_read
     )
   );
 
+
+-- Resolve student visibility from actual teaching allocations without trusting client-supplied user IDs.
+create or replace function private.is_tutor_assigned_to_student(target_institution uuid,target_student uuid)
+returns boolean
+language sql stable security definer
+set search_path=pg_catalog,public,auth,private
+as $function$
+  select (select auth.uid()) is not null and (
+    exists (
+      select 1 from public.student_unit_enrolments se
+      join public.lecturer_unit_allocations la
+        on la.institution_id=se.institution_id and la.unit_offering_id=se.unit_offering_id
+      where se.institution_id=target_institution and se.student_id=target_student
+        and se.status='enrolled' and la.lecturer_id=(select auth.uid()) and la.status='active'
+    )
+    or exists (
+      select 1 from public.historical_academic_results h
+      join public.tutor_authorizations ta
+        on ta.institution_id=h.institution_id
+       and lower(trim(ta.subject_name))=lower(trim(h.unit_name))
+      where h.institution_id=target_institution and h.student_id=target_student
+        and ta.tutor_user_id=(select auth.uid()) and ta.status='active'
+    )
+  );
+$function$;
+revoke all on function private.is_tutor_assigned_to_student(uuid,uuid) from public,anon;
+grant execute on function private.is_tutor_assigned_to_student(uuid,uuid) to authenticated;
+
+create policy institutional_records_assigned_tutor_read
+  on public.institutional_records for select to authenticated
+  using (
+    account_type='student' and account_user_id is not null
+    and private.is_tutor_assigned_to_student(institution_id,account_user_id)
+  );
+
 -- Tutors can read historical results only for unit offerings assigned to them.
 create policy historical_results_assigned_teaching_read
   on public.historical_academic_results for select to authenticated
@@ -358,7 +393,7 @@ create table if not exists public.institution_staff_reports (
 create index if not exists institution_staff_reports_institution_date_idx
   on public.institution_staff_reports(institution_id,submitted_at desc);
 alter table public.institution_staff_reports enable row level security;
-revoke all on public.institution_staff_reports from public,anon;
+revoke all on public.institution_staff_reports from public,anon,authenticated;
 grant select,insert on public.institution_staff_reports to authenticated;
 create policy institution_staff_reports_submit
   on public.institution_staff_reports for insert to authenticated
