@@ -10,6 +10,7 @@ export default function InstitutionStaffReports(){
   const [institutionId,setInstitutionId]=useState('');
   const [appointments,setAppointments]=useState<{access_profile:string;role_title:string}[]>([]);
   const [canReview,setCanReview]=useState(false);
+  const [isTutor,setIsTutor]=useState(false);
   const [reports,setReports]=useState<Report[]>([]);
   const [error,setError]=useState('');
   const [notice,setNotice]=useState('');
@@ -26,7 +27,8 @@ export default function InstitutionStaffReports(){
     setAppointments(active.map(row=>({access_profile:row.access_profile,role_title:row.role_title})));
     const roles=await requireSupabase().from('role_assignments').select('role').eq('user_id',user.data.user?.id??'').eq('status','active');
     if(roles.error)throw roles.error;
-    setCanReview(roles.data.some(row=>row.role==='institution_admin')||active.some(row=>['principal','deputy_principal','head_of_department'].includes(row.access_profile)));
+    setCanReview(roles.data.some(row=>row.role==='institution_admin')||active.some(row=>['principal','deputy_principal'].includes(row.access_profile)));
+    setIsTutor(roles.data.some(row=>row.role==='tutor'));
   },[institutionId]);
 
   useEffect(()=>{void reload().catch(cause=>setError(cause instanceof Error?cause.message:'Staff reporting access could not be loaded.'));},[reload]);
@@ -65,7 +67,7 @@ export default function InstitutionStaffReports(){
     finally{setBusy(false);}
   };
 
-  const options=appointments.length?appointments:[{access_profile:'tutor',role_title:'Tutor'}];
+  const options=[...(isTutor?[{access_profile:'tutor',role_title:'Tutor'}]:[]),...appointments];
   return <div className="module-workspace">
     <h1>Institutional Reports</h1>
     {error&&<p role="alert" className="identity-error">{error}</p>}{notice&&<p role="status" className="identity-success">{notice}</p>}
