@@ -31,9 +31,18 @@ alter table public.institution_staff_directory
     check (staff_category in ('teaching','non_teaching')),
   add column if not exists assigned_role text;
 
+update public.role_assignments lecturer_role
+set status='revoked'
+where lecturer_role.role='lecturer' and lecturer_role.institution_id is not null and lecturer_role.status='active'
+  and exists(select 1 from public.role_assignments tutor_role where tutor_role.user_id=lecturer_role.user_id
+    and tutor_role.institution_id=lecturer_role.institution_id and tutor_role.role='tutor' and tutor_role.status='active');
+
+update public.role_assignments
+set role='tutor'
+where role='lecturer' and institution_id is not null and status='active';
+
 update public.institution_staff_directory d
-set staff_category='teaching',
-    assigned_role=case when exists(select 1 from public.role_assignments r where r.user_id=d.user_id and r.institution_id=d.institution_id and r.role='lecturer' and r.status='active') then 'lecturer' else 'tutor' end
+set staff_category='teaching', assigned_role='tutor'
 where exists(select 1 from public.role_assignments r where r.user_id=d.user_id and r.institution_id=d.institution_id and r.role in ('lecturer','tutor') and r.status='active');
 
 update public.institution_staff_directory d
