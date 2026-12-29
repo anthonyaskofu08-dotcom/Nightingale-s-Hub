@@ -5,6 +5,7 @@ import { requireSupabase } from '../../services/supabase/client';
 import { listMyStudentUnits, listMyTeachingUnits } from '../../services/supabase/institutionAcademic';
 import LiveClassroom from './LiveClassroom';
 import ClassAttendancePanel from './ClassAttendancePanel';
+import WeeklyTimetableEditor from './WeeklyTimetableEditor';
 
 type Offering = { id: string; institution_id: string; unit_offering_id: string; academic_units: { code: string; name: string }; institution_academic_terms: { academic_year: string; semester: string } };
 type Session = { id: string; institution_id: string; unit_offering_id: string; title: string; starts_at: string; ends_at: string; location: string; meeting_url: string; notes: string; status: 'scheduled'|'cancelled'; institution_unit_offerings: { academic_units: { code: string; name: string }; institution_academic_terms: { academic_year: string; semester: string } } };
@@ -48,23 +49,16 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
       setCurrentUserId(userId);
 
       let roleRows: {role:string;institution_id:string|null}[] = [];
-      let timetableAppointments: {institution_id:string}[] = [];
       if (userId && (role === 'admin' || role === 'lecturer')) {
-        const [roleResult, appointmentResult] = await Promise.all([
-          client.from('role_assignments').select('role,institution_id').eq('user_id',userId).eq('status','active'),
-          client.from('institution_staff_access').select('institution_id').eq('user_id',userId).eq('access_profile','timetable_coordinator').eq('status','active'),
-        ]);
-        if (roleResult.error) throw roleResult.error;
-        if (appointmentResult.error) throw appointmentResult.error;
-        roleRows = (roleResult.data ?? []) as {role:string;institution_id:string|null}[];
-        timetableAppointments = (appointmentResult.data ?? []) as {institution_id:string}[];
+        const { data: roleData, error: roleError } = await client.from('role_assignments').select('role,institution_id').eq('user_id',userId).eq('status','active');
+        if (roleError) throw roleError;
+        roleRows = (roleData ?? []) as {role:string;institution_id:string|null}[];
       }
       const isInstitutionAdmin = roleRows.some((row) => row.role === 'institution_admin');
       const isInstitutionTutor = roleRows.some((row) => (row.role === 'tutor' || row.role === 'lecturer') && Boolean(row.institution_id));
-      const hasTimetableAppointment = timetableAppointments.length > 0;
-      const managedInstitutionIds = [...new Set([...roleRows.filter((row) => row.role === 'institution_admin').map((row) => row.institution_id), ...timetableAppointments.map((row) => row.institution_id)].filter((id): id is string => Boolean(id)))];
+      const managedInstitutionIds = [...new Set(roleRows.filter((row) => row.role === 'institution_admin').map((row) => row.institution_id).filter((id): id is string => Boolean(id)))];
       const independent = roleRows.some((row) => row.role === 'independent_lecturer' && row.institution_id === null);
-      const institutionWideManager = role === 'global_admin' || isInstitutionAdmin || hasTimetableAppointment;
+      const institutionWideManager = role === 'global_admin' || isInstitutionAdmin;
       setIsIndependentLecturer(independent);
       setCanManage(institutionWideManager || isInstitutionTutor || independent);
 
@@ -279,6 +273,8 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
             })}
         </Card>
       )}
+
+      {role !== 'finance' && <WeeklyTimetableEditor role={role} institutionId={institutionId}/>}
 
       {canManage && <Card>
         <h2>Schedule an institution class</h2>
