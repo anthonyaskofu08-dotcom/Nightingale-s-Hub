@@ -8,7 +8,7 @@ type Assessment={id:string;title:string;unit_name:string;academic_year:string|nu
 type Attempt={id:string;assessment_id:string;student_id:string;auto_score:number|null;manual_score:number|null;grade_label:string|null;grade_classification:string|null;result_status:string;result_published_at:string|null};
 type Student={account_user_id:string;identifier:string;current_data:Record<string,unknown>};
 type UnitResult={id:string;student_id:string;unit_offering_id:string;weighted_percentage:number;grade_label:string;classification:string;outcome:string;published_at:string;institution_unit_offerings:{class_name:string;year_of_study:number;academic_units:{code:string;name:string}}|null};
-const fullName=(data:Record<string,unknown>,fallback:string)=>String(data.full_name??[data.first_name,data.middle_name,data.last_name].filter(Boolean).join(' ')??fallback);
+const fullName=(data:Record<string,unknown>,fallback:string)=>String(data.full_name||[data.first_name,data.middle_name,data.last_name].filter(Boolean).join(' ')||fallback);
 const amount=(value:number|null)=>value===null?'—':Number(value).toLocaleString(undefined,{maximumFractionDigits:2});
 
 export default function InstitutionAcademicResults(){
