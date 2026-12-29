@@ -64,7 +64,7 @@ export const staffAccessProfileScreens: Record<StaffAccessProfile, ScreenId[]> =
   groundskeeper: ['overview', 'staff-reports'],
   driver: ['overview', 'staff-reports'],
   independent_lecturer: ['overview', 'subjects', 'timetable', 'catalogue', 'assignment-support', 'shorts', 'profile'],
-  institution_lecturer: ['overview', 'subjects', 'timetable', 'catalogue', 'assignment-support', 'shorts', 'profile', 'staff-reports'],
+  institution_lecturer: ['overview', 'subjects', 'students-activity', 'student-records', 'timetable', 'catalogue', 'resources', 'assignment-support', 'shorts', 'subscription', 'profile', 'staff-reports'],
 };
 
 export function getStaffAccessAllowedScreens(profiles: readonly string[]) {
