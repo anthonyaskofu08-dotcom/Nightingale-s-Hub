@@ -80,7 +80,7 @@ export default function InstitutionStaffReports(){
       <Button type="submit" variant="primary" disabled={busy||!institutionId}>{busy?'Submitting…':'Submit report'}</Button>
     </form></Card>
     <Card><h2>{canReview?'Institutional report submissions':'My submitted reports'}</h2>
-      {reports.length===0?<EmptyState title="No reports submitted"/>:reports.map(report=><article className="panel" key={report.id}>
+      {reports.length===0?<EmptyState title="No reports submitted">There are no reports to display.</EmptyState>:reports.map(report=><article className="panel" key={report.id}>
         <div className="section-heading"><div><h3>{report.title}</h3><p className="muted">{report.appointment.replaceAll('_',' ')} · {report.reporting_period||'No period specified'}</p></div><span className="status-chip">{report.status}</span></div>
         <p>{report.report_body}</p>{report.reviewer_notes&&<p className="muted">Review: {report.reviewer_notes}</p>}
         <small>{new Date(report.submitted_at).toLocaleString()}</small>
