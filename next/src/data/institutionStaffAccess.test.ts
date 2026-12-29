@@ -20,6 +20,7 @@ describe('institution staff access profiles', () => {
     expect(allowed.has('records')).toBe(false);
     expect(allowed.has('invitations')).toBe(false);
     expect(allowed.has('finance')).toBe(false);
+    expect(allowed.has('timetable')).toBe(true);
   });
 
   it('keeps student affairs focused on student visibility and school communications', () => {
@@ -29,10 +30,6 @@ describe('institution staff access profiles', () => {
     expect(allowed.has('notifications')).toBe(true);
     expect(allowed.has('records')).toBe(false);
     expect(allowed.has('invitations')).toBe(false);
-  });
-
-  it('limits timetable coordinators to school scheduling', () => {
-    expect([...getStaffAccessAllowedScreens(['timetable_coordinator'])]).toEqual(['overview', 'timetable', 'staff-reports']);
   });
 
   it('keeps finance delegation in the finance workspace only', () => {
@@ -60,7 +57,7 @@ describe('institution staff access profiles', () => {
   });
 
   it('does not grant platform administration to any delegated school profile', () => {
-    for (const profile of ['registrar', 'head_of_department', 'examinations_officer', 'student_affairs_officer', 'matron', 'timetable_coordinator']) {
+    for (const profile of ['registrar', 'head_of_department', 'examinations_officer', 'student_affairs_officer', 'matron']) {
       const allowed = getStaffAccessAllowedScreens([profile]);
       expect(allowed.has('users')).toBe(false);
       expect(allowed.has('institutions')).toBe(false);
