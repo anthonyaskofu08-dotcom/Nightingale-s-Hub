@@ -321,18 +321,6 @@ as $function$
 $function$;
 
 
--- Assigned Tutors can read submitted/published marks for the unit offerings they teach.
-create policy assessment_attempts_assigned_teaching_read
-  on public.assessment_attempts for select to authenticated
-  using (
-    exists (
-      select 1 from public.assessments a
-      where a.id=assessment_attempts.assessment_id
-        and private.is_tutor_assigned_to_student(a.institution_id,assessment_attempts.student_id)
-    )
-  );
-
-
 -- Resolve student visibility from actual teaching allocations without trusting client-supplied user IDs.
 create or replace function private.is_tutor_assigned_to_student(target_institution uuid,target_student uuid)
 returns boolean
@@ -359,6 +347,19 @@ as $function$
 $function$;
 revoke all on function private.is_tutor_assigned_to_student(uuid,uuid) from public,anon;
 grant execute on function private.is_tutor_assigned_to_student(uuid,uuid) to authenticated;
+
+-- Assigned Tutors can read submitted/published marks for the unit offerings they teach.
+create policy assessment_attempts_assigned_teaching_read
+  on public.assessment_attempts for select to authenticated
+  using (
+    exists (
+      select 1 from public.assessments a
+      where a.id=assessment_attempts.assessment_id
+        and private.is_tutor_assigned_to_student(a.institution_id,assessment_attempts.student_id)
+    )
+  );
+
+
 
 create policy institutional_records_assigned_tutor_read
   on public.institutional_records for select to authenticated
