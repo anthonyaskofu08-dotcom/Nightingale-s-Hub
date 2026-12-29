@@ -1,0 +1,181 @@
+-- Email-first institutional staff invitations. Existing independent lecturer accounts remain separate.
+create table if not exists public.institution_staff_invitations (
+  id uuid primary key default gen_random_uuid(),
+  institution_id uuid not null references public.institutions(id) on delete cascade,
+  auth_user_id uuid not null references auth.users(id) on delete cascade,
+  email text not null,
+  normalized_email text not null,
+  staff_number text not null,
+  normalized_staff_number text not null,
+  display_name text not null,
+  department text not null default '',
+  job_title text not null default '',
+  staff_category text not null check (staff_category in ('teaching','non_teaching')),
+  teaching_role text check (teaching_role in ('tutor','lecturer')),
+  access_profile text check (access_profile in ('registrar','head_of_department','examinations_officer','finance_officer','student_affairs_officer','matron','timetable_coordinator')),
+  status text not null default 'pending' check (status in ('pending','accepted','revoked','expired')),
+  invited_by uuid not null references auth.users(id),
+  expires_at timestamptz not null,
+  accepted_at timestamptz,
+  revoked_at timestamptz,
+  created_at timestamptz not null default now(),
+  check (
+    (staff_category='teaching' and teaching_role is not null and access_profile is null)
+    or
+    (staff_category='non_teaching' and teaching_role is null and access_profile is not null)
+  ),
+  unique(institution_id,normalized_email),
+  unique(institution_id,normalized_staff_number)
+);
+create index if not exists institution_staff_invitations_pending_idx
+  on public.institution_staff_invitations(institution_id,status,created_at desc);
+alter table public.institution_staff_invitations enable row level security;
+revoke all on public.institution_staff_invitations from public,anon,authenticated;
+grant select on public.institution_staff_invitations to authenticated;
+create policy institution_staff_invitations_admin_read
+  on public.institution_staff_invitations for select to authenticated
+  using (public.is_active_institution_admin(institution_id) or public.is_global_admin());
+
+create or replace function public.create_institution_staff_invitation(
+  p_actor_id uuid,p_institution_id uuid,p_auth_user_id uuid,p_email text,
+  p_display_name text,p_department text,p_job_title text,p_staff_category text,
+  p_teaching_role text,p_access_profile text,p_expires_at timestamptz
+) returns jsonb
+language plpgsql security definer
+set search_path=pg_catalog,public,auth
+as $function$
+declare
+  institution_status text;
+  sequence_value bigint;
+  staff_no text;
+  normalized_no text;
+  invitation_id uuid;
+begin
+  if p_actor_id is null or not public.is_active_institution_admin_actor(p_actor_id,p_institution_id) then
+    raise exception 'Only the institution administrator can invite school staff';
+  end if;
+  select status into institution_status from public.institutions where id=p_institution_id;
+  if institution_status not in ('approved','published') then raise exception 'Institution is not active'; end if;
+  if p_auth_user_id is null or lower(trim(coalesce(p_email,''))) !~ '^[^@[:space:]]+@[^@[:space:]]+[.][^@[:space:]]+$' then
+    raise exception 'A valid staff email is required';
+  end if;
+  if length(trim(coalesce(p_display_name,'')))<2 or length(trim(p_display_name))>160 then raise exception 'Enter the staff member full name'; end if;
+  if p_staff_category not in ('teaching','non_teaching') then raise exception 'Choose a staff category'; end if;
+  if p_staff_category='teaching' and p_teaching_role not in ('tutor','lecturer') then raise exception 'Choose Tutor or Lecturer'; end if;
+  if p_staff_category='non_teaching' and p_access_profile not in ('registrar','head_of_department','examinations_officer','finance_officer','student_affairs_officer','matron','timetable_coordinator') then raise exception 'Choose a valid non-teaching role'; end if;
+  if p_expires_at<=now() or p_expires_at>now()+interval '8 days' then raise exception 'Invitation expiry is invalid'; end if;
+  if exists(select 1 from public.institution_staff_directory d where d.institution_id=p_institution_id and d.user_id=p_auth_user_id)
+     or exists(select 1 from public.institution_staff_invitations i where i.institution_id=p_institution_id and i.normalized_email=lower(trim(p_email)) and i.status='pending' and i.expires_at>now()) then
+    raise exception 'This staff member already has a directory entry or pending invitation';
+  end if;
+  insert into public.institution_staff_counters(institution_id,next_value) values(p_institution_id,1)
+    on conflict(institution_id) do nothing;
+  update public.institution_staff_counters set next_value=next_value+1
+    where institution_id=p_institution_id returning next_value-1 into sequence_value;
+  staff_no:='STF-'||lpad(sequence_value::text,4,'0');
+  normalized_no:='stf'||lpad(sequence_value::text,4,'0');
+  insert into public.institution_staff_invitations(
+    institution_id,auth_user_id,email,normalized_email,staff_number,normalized_staff_number,
+    display_name,department,job_title,staff_category,teaching_role,access_profile,
+    invited_by,expires_at
+  ) values (
+    p_institution_id,p_auth_user_id,lower(trim(p_email)),lower(trim(p_email)),staff_no,normalized_no,
+    trim(p_display_name),left(trim(coalesce(p_department,'')),120),left(trim(coalesce(p_job_title,'')),80),
+    p_staff_category,p_teaching_role,p_access_profile,p_actor_id,p_expires_at
+  ) returning id into invitation_id;
+  insert into public.institution_staff_directory(
+    institution_id,user_id,staff_number,normalized_staff_number,full_name,department,job_title,status,created_by
+  ) values (
+    p_institution_id,p_auth_user_id,staff_no,normalized_no,trim(p_display_name),
+    left(trim(coalesce(p_department,'')),120),left(trim(coalesce(p_job_title,'')),80),'inactive',p_actor_id
+  );
+  insert into public.audit_events(actor_id,institution_id,action,target_type,target_id,metadata)
+  values(p_actor_id,p_institution_id,'institution_staff_invited','institution_staff_invitations',
+    invitation_id::text,jsonb_build_object('email',lower(trim(p_email)),'staff_number',staff_no,'staff_category',p_staff_category,
+      'teaching_role',p_teaching_role,'access_profile',p_access_profile));
+  return jsonb_build_object('id',invitation_id,'staff_number',staff_no);
+end;
+$function$;
+revoke all on function public.create_institution_staff_invitation(uuid,uuid,uuid,text,text,text,text,text,text,text,timestamptz) from public,anon,authenticated;
+grant execute on function public.create_institution_staff_invitation(uuid,uuid,uuid,text,text,text,text,text,text,text,timestamptz) to service_role;
+
+create or replace function public.finalize_institution_staff_invitation(p_auth_user_id uuid)
+returns jsonb
+language plpgsql security definer
+set search_path=pg_catalog,public,auth
+as $function$
+declare
+  auth_email text;
+  confirmed_at timestamptz;
+  invitation public.institution_staff_invitations%rowtype;
+  role_name text;
+begin
+  select lower(email),email_confirmed_at into auth_email,confirmed_at from auth.users where id=p_auth_user_id;
+  if auth_email is null or confirmed_at is null then raise exception 'Verify your email before activating school access'; end if;
+  select * into invitation from public.institution_staff_invitations
+  where auth_user_id=p_auth_user_id and normalized_email=auth_email and status='pending'
+    and expires_at>now() and revoked_at is null
+  order by created_at desc limit 1 for update;
+  if not found then raise exception 'No valid pending school staff invitation was found'; end if;
+
+  insert into public.institution_memberships(institution_id,user_id,status)
+  values(invitation.institution_id,p_auth_user_id,'active')
+  on conflict(institution_id,user_id) do update set status='active';
+
+  role_name:=case when invitation.staff_category='teaching' then invitation.teaching_role else 'institution_staff' end;
+  insert into public.role_assignments(user_id,role,institution_id,status,granted_by)
+  values(p_auth_user_id,role_name,invitation.institution_id,'active',invitation.invited_by)
+  on conflict do nothing;
+
+  if invitation.staff_category='non_teaching' then
+    insert into public.institution_staff_access(
+      institution_id,user_id,access_profile,role_title,programme_id,status,granted_by,updated_at
+    ) values(
+      invitation.institution_id,p_auth_user_id,invitation.access_profile,
+      coalesce(nullif(invitation.job_title,''),case invitation.access_profile
+        when 'registrar' then 'Receptionist' when 'head_of_department' then 'Head of Department'
+        when 'examinations_officer' then 'Examinations Officer' when 'finance_officer' then 'Finance Officer'
+        when 'student_affairs_officer' then 'Student Affairs Officer' when 'matron' then 'Matron'
+        when 'timetable_coordinator' then 'Timetable Coordinator' end),
+      null,'active',invitation.invited_by,now()
+    ) on conflict(institution_id,user_id,access_profile) do update
+      set status='active',revoked_at=null,granted_by=excluded.granted_by,updated_at=now();
+  end if;
+
+  update public.institution_staff_directory set status='active',updated_at=now()
+    where institution_id=invitation.institution_id and user_id=p_auth_user_id;
+  update public.institution_staff_invitations set status='accepted',accepted_at=now()
+    where id=invitation.id;
+  insert into public.audit_events(actor_id,institution_id,action,target_type,target_id,metadata)
+  values(p_auth_user_id,invitation.institution_id,'institution_staff_invitation_accepted',
+    'institution_staff_invitations',invitation.id::text,
+    jsonb_build_object('staff_number',invitation.staff_number,'staff_category',invitation.staff_category,'role',role_name));
+  return jsonb_build_object('staff_number',invitation.staff_number,'institution_id',invitation.institution_id,'role',role_name);
+end;
+$function$;
+revoke all on function public.finalize_institution_staff_invitation(uuid) from public,anon,authenticated;
+grant execute on function public.finalize_institution_staff_invitation(uuid) to service_role;
+
+create or replace function public.revoke_institution_staff_invitation(p_actor_id uuid,p_invitation_id uuid)
+returns boolean
+language plpgsql security definer
+set search_path=pg_catalog,public,auth
+as $function$
+declare invitation public.institution_staff_invitations%rowtype;
+begin
+  select * into invitation from public.institution_staff_invitations where id=p_invitation_id for update;
+  if not found or not public.is_active_institution_admin_actor(p_actor_id,invitation.institution_id) then
+    raise exception 'Invitation access could not be verified';
+  end if;
+  if invitation.status<>'pending' then raise exception 'Only pending invitations can be revoked'; end if;
+  update public.institution_staff_invitations set status='revoked',revoked_at=now() where id=p_invitation_id;
+  update public.institution_staff_directory set status='inactive',updated_at=now()
+    where institution_id=invitation.institution_id and user_id=invitation.auth_user_id;
+  insert into public.audit_events(actor_id,institution_id,action,target_type,target_id,metadata)
+  values(p_actor_id,invitation.institution_id,'institution_staff_invitation_revoked',
+    'institution_staff_invitations',p_invitation_id::text,jsonb_build_object('staff_number',invitation.staff_number));
+  return true;
+end;
+$function$;
+revoke all on function public.revoke_institution_staff_invitation(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.revoke_institution_staff_invitation(uuid,uuid) to service_role;
