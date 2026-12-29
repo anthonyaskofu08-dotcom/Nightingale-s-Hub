@@ -336,7 +336,12 @@ returns boolean
 language sql stable security definer
 set search_path=pg_catalog,public,auth,private
 as $function$
-  select (select auth.uid()) is not null and (
+  select (select auth.uid()) is not null and exists (
+    select 1 from public.institution_memberships m
+    join public.role_assignments r on r.institution_id=m.institution_id and r.user_id=m.user_id and r.status='active'
+    where m.user_id=(select auth.uid()) and m.institution_id=target_institution and m.status='active'
+      and r.role in ('tutor','lecturer')
+  ) and (
     exists (
       select 1 from public.student_unit_enrolments se
       join public.lecturer_unit_allocations la
