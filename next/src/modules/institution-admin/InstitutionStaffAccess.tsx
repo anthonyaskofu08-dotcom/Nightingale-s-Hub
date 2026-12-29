@@ -2,298 +2,184 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Button, Card } from '../../components/ui/Primitives';
 import { requireSupabase } from '../../services/supabase/client';
 import {
-  allocateInstitutionStaffNumber,
-  getAvailableInstitutionStaffProfiles,
+  createInstitutionStaffInvitation,
   getInstitutionStaffAccess,
+  manageInstitutionStaffAppointment,
   getInstitutionStaffDirectory,
-  lookupAssignableInstitutionStaff,
-  manageInstitutionStaffAccess,
-  type AvailableStaffAccessProfile,
-  type InstitutionStaffAccess,
+  getInstitutionStaffInvitations,
+  revokeInstitutionStaffInvitation,
+  type InstitutionStaffAccess as StaffResponsibility,
   type InstitutionStaffDirectoryEntry,
+  type InstitutionStaffInvitation,
 } from '../../services/identity/auth';
 
-type AssignableStaffAccount = {
-  user_id: string;
-  email: string;
-  display_name: string;
-  account_role: string;
-};
+type Props = { institutionId: string; notify: (message: string) => void };
+type Programme = { id: string; name: string };
+type Appointment = StaffResponsibility['access_profile'];
 
-type Props = {
-  institutionId: string;
-  notify: (message: string) => void;
-};
+const nonTeachingRoles: [Appointment,string][] = [
+  ['registrar','Registrar / Receptionist'], ['finance_officer','Accountant'],
+  ['librarian','Librarian'], ['ict_technician','ICT Technician'],
+  ['student_affairs_officer','Student Affairs Officer'], ['matron','Matron'],
+  ['procurement_officer','Procurement Officer'], ['human_resources_officer','Human Resource Officer'],
+  ['secretary','Secretary'], ['stores_officer','Stores Officer'],
+  ['maintenance_officer','Maintenance Officer'], ['security_officer','Security Officer'],
+  ['groundskeeper','Groundskeeper'], ['driver','Driver'],
+];
+
+const teachingAppointments: [Appointment,string][] = [
+  ['principal','Principal'], ['deputy_principal','Deputy Principal'],
+  ['head_of_department','Head of Department'], ['examinations_officer','Examinations Officer'],
+  ['clinical_instructor','Clinical Instructor'],
+  ['clinical_placement_coordinator','Clinical Placement Coordinator'],
+  ['skills_lab_instructor','Skills Laboratory Instructor'], ['research_coordinator','Research Coordinator'],
+  ['quality_assurance_officer','Quality Assurance Officer'], ['ict_technician','ICT Technician'],
+];
 
 export default function InstitutionStaffAccess({ institutionId, notify }: Props) {
-  const [accessRows, setAccessRows] = useState<InstitutionStaffAccess[]>([]);
-  const [directoryRows, setDirectoryRows] = useState<InstitutionStaffDirectoryEntry[]>([]);
-  const [availableProfiles, setAvailableProfiles] = useState<AvailableStaffAccessProfile[]>([]);
+  const [directory, setDirectory] = useState<InstitutionStaffDirectoryEntry[]>([]);
+  const [accessRows, setAccessRows] = useState<StaffResponsibility[]>([]);
+  const [invitations, setInvitations] = useState<InstitutionStaffInvitation[]>([]);
+  const [programmes, setProgrammes] = useState<Programme[]>([]);
+  const [staffCategory, setStaffCategory] = useState<'teaching'|'non_teaching'>('teaching');
+  const [accessProfile, setAccessProfile] = useState<Appointment>('registrar');
+  const [selectedAppointments, setSelectedAppointments] = useState<Appointment[]>([]);
+  const [programmeId, setProgrammeId] = useState('');
   const [email, setEmail] = useState('');
-  const [account, setAccount] = useState<AssignableStaffAccount | null>(null);
-  const [profile, setProfile] = useState<InstitutionStaffAccess['access_profile']>('registrar');
-  const [roleTitle, setRoleTitle] = useState('');
-  const [programmeOptions, setProgrammeOptions] = useState<{id:string;name:string}[]>([]);
-  const [selectedProgrammeId, setSelectedProgrammeId] = useState('');
-  const [jobTitle, setJobTitle] = useState('');
+  const [displayName, setDisplayName] = useState('');
   const [department, setDepartment] = useState('');
+  const [jobTitle, setJobTitle] = useState('');
+  const [assignedAppointment, setAssignedAppointment] = useState<Record<string,string>>({});
+  const [assignedProgramme, setAssignedProgramme] = useState<Record<string,string>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   const reload = async () => {
-    const [roles, directory] = await Promise.all([
-      getInstitutionStaffAccess(institutionId),
+    const [staff, responsibilities, pending, programmeResult] = await Promise.all([
       getInstitutionStaffDirectory(institutionId),
+      getInstitutionStaffAccess(institutionId),
+      getInstitutionStaffInvitations(institutionId),
+      requireSupabase().from('institution_programme_offerings').select('programme_id,programmes(name)').eq('institution_id',institutionId).eq('status','active'),
     ]);
-    setAccessRows(roles);
-    setDirectoryRows(directory);
+    setDirectory(staff);
+    setAccessRows(responsibilities);
+    setInvitations(pending);
+    if (programmeResult.error) throw programmeResult.error;
+    setProgrammes((programmeResult.data ?? []).flatMap((row) => {
+      const linked = row.programmes as {name:string}|{name:string}[]|null;
+      const name = Array.isArray(linked) ? linked[0]?.name : linked?.name;
+      return name ? [{id:row.programme_id,name}] : [];
+    }));
   };
 
   useEffect(() => {
-    let active = true;
-    void Promise.all([
-      getInstitutionStaffAccess(institutionId),
-      getInstitutionStaffDirectory(institutionId),
-      getAvailableInstitutionStaffProfiles(institutionId),
-      requireSupabase().from('institution_programme_offerings').select('programme_id,programmes(name)').eq('institution_id',institutionId).eq('status','active'),
-    ])
-      .then(([roles, directory, options, programmeResult]) => {
-        if (!active) return;
-        setAccessRows(roles);
-        setDirectoryRows(directory);
-        setAvailableProfiles(options);
-        if(programmeResult.error)throw programmeResult.error;
-        const programmeNames=new Map<string,string>();
-        for(const row of programmeResult.data??[]){const name=Array.isArray(row.programmes)?row.programmes[0]?.name:(row.programmes as {name?:string}|null)?.name;if(name)programmeNames.set(row.programme_id,name);}
-        setProgrammeOptions([...programmeNames].map(([id,name])=>({id,name})));
-        if (!options.some((item) => item.access_profile === profile) && options[0]) {
-          setProfile(options[0].access_profile);
-        }
-      })
-      .catch((cause: unknown) => {
-        if (!active) return;
-        const detail = cause as { code?: string };
-        setError(detail?.code === 'PGRST202' || detail?.code === 'PGRST205' || detail?.code === '42P01'
-          ? 'The school staff directory and delegation tools are waiting for their database migration.'
-          : cause instanceof Error ? cause.message : 'The school staff directory could not be loaded.');
-      });
-    return () => { active = false; };
-  }, [institutionId]);
+    let active=true;
+    void reload().catch((cause:unknown) => { if(active)setError(cause instanceof Error ? cause.message : 'Staff directory could not be loaded.'); });
+    return () => { active=false; };
+  },[institutionId]);
 
-  const searchAccount = async () => {
-    setBusy(true);
-    setError('');
-    setAccount(null);
+  const invite = async (event:FormEvent<HTMLFormElement>) => {
+    event.preventDefault();setBusy(true);setError('');
     try {
-      const result = await lookupAssignableInstitutionStaff(institutionId, email);
-      if (!result) {
-        setError('No verified staff account was found for that email. Ask the person to create and verify an Independent School Staff or Independent Lecturer account, or complete their institution-issued Tutor ID setup.');
-      } else {
-        setAccount(result);
-      }
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The staff account could not be checked.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const allocateNumber = async () => {
-    if (!account) {
-      setError('Find and confirm a staff account before allocating a staff number.');
-      return;
-    }
-    setBusy(true);
-    setError('');
-    try {
-      const number = await allocateInstitutionStaffNumber({
-        institutionId,
-        userId: account.user_id,
-        department,
-        jobTitle,
+      const appointments=selectedAppointments.map((appointment)=>({
+        appointment,
+        ...(appointment==='head_of_department'?{programmeId}:{}),
+      }));
+      const result=await createInstitutionStaffInvitation({
+        institutionId,email,displayName,staffCategory,
+        ...(staffCategory==='teaching'?{teachingRole:'tutor' as const}:{accessProfile}),
+        appointments,department,jobTitle,
       });
-      notify(`Staff number ${number} allocated.`);
+      setEmail('');setDisplayName('');setDepartment('');setJobTitle('');setProgrammeId('');setSelectedAppointments([]);
+      notify((result.status==='active'?'Staff access activated · ':'Invitation sent · ')+result.staffNumber);
       await reload();
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'A staff number could not be allocated.');
-    } finally {
-      setBusy(false);
-    }
+    } catch(cause) { setError(cause instanceof Error ? cause.message : 'Staff invitation could not be sent.'); }
+    finally {setBusy(false);}
   };
 
-  const grant = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!account) {
-      setError('Find and confirm the staff account before assigning a responsibility.');
-      return;
-    }
-    if(profile==='head_of_department'&&!selectedProgrammeId){setError('Choose the programme this Head of Department will oversee.');return;}
-    setBusy(true);
-    setError('');
-    let allocatedNumber = '';
+  const assignAppointment = async (item:InstitutionStaffDirectoryEntry) => {
+    const appointment=assignedAppointment[item.user_id] as Appointment|undefined;
+    if(!appointment)return;
+    const scope=appointment==='head_of_department'?assignedProgramme[item.user_id]:'';
+    if(appointment==='head_of_department'&&!scope){setError('Choose a programme for the Head of Department appointment.');return;}
+    setBusy(true);setError('');
     try {
-      allocatedNumber = await allocateInstitutionStaffNumber({
-        institutionId,
-        userId: account.user_id,
-        department,
-        jobTitle,
-      });
-      if(profile==='head_of_department'){
-        const {error:hodError}=await requireSupabase().rpc('grant_institution_hod_programme',{
-          p_institution_id:institutionId,p_user_id:account.user_id,p_programme_id:selectedProgrammeId,
-          p_role_title:roleTitle.trim()||'Head of Department',
-        });
-        if(hodError)throw hodError;
-      }else{
-        await manageInstitutionStaffAccess({
-          action: 'grant', institutionId, userId: account.user_id,
-          accessProfile: profile, roleTitle: roleTitle.trim() || undefined,
-        });
-      }
-      setAccount(null);
-      setEmail('');
-      setRoleTitle('');
-      setSelectedProgrammeId('');
-      setJobTitle('');
-      setDepartment('');
-      notify(`${profile.replaceAll('_', ' ')} assigned to staff member ${allocatedNumber}.`);
-      try { await reload(); } catch { setError('The responsibility was assigned, but the directory could not be refreshed. Reload this page to see the update.'); }
-    } catch (cause) {
-      try { await reload(); } catch { /* keep the original action error */ }
-      const detail = cause instanceof Error ? cause.message : 'The responsibility could not be assigned.';
-      setError(allocatedNumber
-        ? `Staff number ${allocatedNumber} is allocated, but the responsibility was not assigned: ${detail}`
-        : detail);
-    } finally {
-      setBusy(false);
-    }
+      await manageInstitutionStaffAppointment({action:'grant',institutionId,userId:item.user_id,appointment,programmeId:scope||null});
+      notify('Staff appointment assigned.');
+      setAssignedAppointment(current=>({...current,[item.user_id]:''}));
+      setAssignedProgramme(current=>({...current,[item.user_id]:''}));
+      await reload();
+    } catch(cause) {setError(cause instanceof Error?cause.message:'Appointment could not be assigned.');}
+    finally {setBusy(false);}
   };
 
-  const revoke = async (row: InstitutionStaffAccess) => {
-    if (!window.confirm(`Remove ${row.role_title} access from ${row.display_name ?? row.email ?? 'this staff member'}?`)) return;
-    setBusy(true);
-    setError('');
+  const revokeResponsibility = async (row:StaffResponsibility) => {
+    if(!window.confirm('Remove '+row.role_title+' from this staff member?'))return;
+    setBusy(true);setError('');
     try {
-      await manageInstitutionStaffAccess({
-        action: 'revoke',
-        institutionId,
-        userId: row.user_id,
-        accessProfile: row.access_profile,
-      });
-      notify('Delegated responsibility removed.');
-      try { await reload(); } catch { setError('Access was removed, but the directory could not be refreshed. Reload this page to confirm.'); }
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'The delegated access could not be removed.');
-    } finally {
-      setBusy(false);
-    }
+      await manageInstitutionStaffAppointment({action:'revoke',institutionId,userId:row.user_id,appointment:row.access_profile});
+      notify('Staff appointment removed.');
+      await reload();
+    } catch(cause) { setError(cause instanceof Error ? cause.message : 'Appointment could not be removed.'); }
+    finally {setBusy(false);}
   };
 
-  const selectedProfile = availableProfiles.find((item) => item.access_profile === profile);
-  const accessByUser = accessRows.reduce<Record<string, InstitutionStaffAccess[]>>((groups, row) => {
-    (groups[row.user_id] ??= []).push(row);
-    return groups;
-  }, {});
+  const revoke = async (item:InstitutionStaffInvitation) => {
+    if(!window.confirm('Revoke the pending invitation for '+item.email+'?'))return;
+    setBusy(true);setError('');
+    try { await revokeInstitutionStaffInvitation(institutionId,item.id);notify('Staff invitation revoked.');await reload(); }
+    catch(cause) { setError(cause instanceof Error ? cause.message : 'Invitation could not be revoked.'); }
+    finally {setBusy(false);}
+  };
 
-  return (
-    <Card>
-      <div className="section-heading">
-        <div>
-          <h2>School staff directory and responsibilities</h2>
-          <p className="muted">Keep one staff record per person. Allocate their school number, then give them only the responsibilities they need. Everyone uses their own password.</p>
-        </div>
-      </div>
+  const teachingStaff=directory.filter((item)=>item.staff_category==='teaching'&&item.status==='active');
+  const nonTeachingStaff=directory.filter((item)=>item.staff_category==='non_teaching'&&item.status==='active');
+  const pendingTeaching=invitations.filter((item)=>item.staff_category==='teaching'&&item.status==='pending');
+  const pendingNonTeaching=invitations.filter((item)=>item.staff_category==='non_teaching'&&item.status==='pending');
+  const choices=staffCategory==='teaching'?teachingAppointments:nonTeachingRoles;
 
-      <form onSubmit={(event) => event.preventDefault()}>
-        <label className="field-label">
-          Staff account email
-          <input type="email" value={email} onChange={(event) => { setEmail(event.target.value); setAccount(null); }} placeholder="staff@college.ac.ke" autoComplete="off" required/>
-        </label>
-        <Button type="button" disabled={busy || !email.trim()} onClick={() => void searchAccount()}>
-          {busy ? 'Checking account…' : 'Find staff account'}
-        </Button>
-
-        {account && (
-          <div className="callout">
-            <b>{account.display_name}</b>
-            <p>{account.email} · {account.account_role.replaceAll('_', ' ')}</p>
-            <small>Verified Nightingale account found.</small>
-          </div>
-        )}
-
-        <div className="grid two">
-          <label className="field-label">
-            Department (optional)
-            <input value={department} onChange={(event) => setDepartment(event.target.value)} maxLength={120} placeholder="e.g. Nursing Department"/>
-          </label>
-          <label className="field-label">
-            Job title (optional)
-            <input value={jobTitle} onChange={(event) => setJobTitle(event.target.value)} maxLength={80} placeholder="e.g. Clinical Instructor"/>
-          </label>
-        </div>
-        <div className="button-row">
-          <Button type="button" disabled={busy || !account} onClick={() => void allocateNumber()}>
-            {busy ? 'Saving…' : 'Allocate staff number'}
-          </Button>
-        </div>
-      </form>
-
-      {availableProfiles.length > 0 && (
-        <form onSubmit={(event) => void grant(event)}>
-          <label className="field-label">
-            School responsibility
-            <select value={profile} onChange={(event) => setProfile(event.target.value as InstitutionStaffAccess['access_profile'])}>
-              {availableProfiles.map((item) => <option key={item.access_profile} value={item.access_profile}>{item.label}</option>)}
-            </select>
-          </label>
-          {selectedProfile && <p className="muted small-text">{selectedProfile.description}</p>}
-          {profile==='head_of_department'&&<label className="field-label">Programme overseen<select value={selectedProgrammeId} onChange={(event)=>setSelectedProgrammeId(event.target.value)} required><option value="">Choose programme</option>{programmeOptions.map((item)=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
-          <label className="field-label">
-            Responsibility title (optional)
-            <input value={roleTitle} onChange={(event) => setRoleTitle(event.target.value)} maxLength={80} placeholder={selectedProfile?.label ?? 'Delegated responsibility'}/>
-          </label>
-          {error && <div className="identity-error" role="alert">{error}</div>}
-          <Button variant="primary" type="submit" disabled={busy || !institutionId || !account}>
-            {busy ? 'Saving responsibility…' : 'Assign responsibility'}
-          </Button>
-        </form>
-      )}
-
-      {error && availableProfiles.length === 0 && <div className="identity-error" role="alert">{error}</div>}
-
-      <div className="top-gap">
-        <h3>Staff directory</h3>
-        {directoryRows.length === 0 ? (
-          <p className="muted">No staff members have been added yet. Find a verified staff account above to allocate its school number.</p>
-        ) : directoryRows.map((staff) => {
-          const responsibilities = accessByUser[staff.user_id] ?? [];
-          return (
-            <div className="list-row" key={staff.user_id}>
-              <div>
-                <b>{staff.display_name}</b>
-                <small>{staff.staff_number} · {staff.email}</small>
-                <small>{[staff.department,staff.job_title,staff.status].filter(Boolean).join(' · ')}</small>
-                <small>{staff.responsibilities.length ? staff.responsibilities.join(' · ') : 'No delegated responsibility assigned yet'}</small>
-                {responsibilities.map((row) => (
-                  <div className="button-row" key={row.id}>
-                    <small>{row.role_title}{row.access_profile==='head_of_department'?` · ${programmeOptions.find((item)=>item.id===row.programme_id)?.name??'Programme scope unavailable'}`:''}</small>
-                    <Button disabled={busy} onClick={() => void revoke(row)}>Remove responsibility</Button>
-                  </div>
-                ))}
-              </div>
-              <Button disabled={busy} onClick={() => {
-                setEmail(staff.email);
-                setDepartment(staff.department);
-                setJobTitle(staff.job_title);
-                setAccount({user_id:staff.user_id,email:staff.email,display_name:staff.display_name,account_role:'institution_staff'});
-              }}>Assign responsibility</Button>
+  const staffList=(title:string,rows:InstitutionStaffDirectoryEntry[],pending:InstitutionStaffInvitation[]) => (
+    <Card><h2>{title}</h2>
+      {rows.length===0&&pending.length===0?<p className="muted">No staff added yet.</p>:<>
+        {rows.map((item)=>{
+          const available=item.staff_category==='teaching'?teachingAppointments:nonTeachingRoles;
+          const current=accessRows.filter((row)=>row.user_id===item.user_id&&row.status==='active');
+          const selected=assignedAppointment[item.user_id]??'';
+          return <div className="list-row" key={item.user_id}><div>
+            <b>{item.display_name}</b><small>{item.staff_number} · {item.email}</small>
+            <small>{item.staff_category==='teaching'?'Tutor':item.job_title||item.assigned_role?.replaceAll('_',' ')||'Non-Teaching Staff'}{item.department?' · '+item.department:''} · {item.status}</small>
+            {current.map((row)=><div className="button-row" key={row.id}><small>{row.role_title}{row.programme_id?' · '+(programmes.find((p)=>p.id===row.programme_id)?.name??'Assigned programme'):''}</small><Button disabled={busy} onClick={()=>void revokeResponsibility(row)}>Remove appointment</Button></div>)}
+            <div className="button-row">
+              <select aria-label={'Additional appointment for '+item.display_name} value={selected} onChange={(event)=>setAssignedAppointment(current=>({...current,[item.user_id]:event.target.value}))}>
+                <option value="">Add appointment</option>
+                {available.filter(([key])=>!current.some((row)=>row.access_profile===key)).map(([key,label])=><option key={key} value={key}>{label}</option>)}
+              </select>
+              {selected==='head_of_department'&&<select aria-label="HOD programme" value={assignedProgramme[item.user_id]??''} onChange={(event)=>setAssignedProgramme(current=>({...current,[item.user_id]:event.target.value}))}><option value="">Choose programme</option>{programmes.map((p)=><option key={p.id} value={p.id}>{p.name}</option>)}</select>}
+              <Button disabled={busy||!selected} onClick={()=>void assignAppointment(item)}>Assign</Button>
             </div>
-          );
+          </div></div>;
         })}
-      </div>
-
-      <p className="muted small-text">Staff sign in with the school code, their individual staff number and their own password. A staff number does not grant access by itself; an active school role is required.</p>
-      <p className="muted small-text">Responsibilities are limited to the selected school and can be removed at any time. Every change is recorded.</p>
+        {pending.map((item)=><div className="list-row" key={item.id}><div><b>{item.email}</b><small>{item.staff_number} · {item.staff_category==='teaching'?'Tutor':item.access_profile?.replaceAll('_',' ')}</small><small>Invitation pending · expires {new Date(item.expires_at).toLocaleDateString()}</small></div><Button disabled={busy} onClick={()=>void revoke(item)}>Revoke</Button></div>)}
+      </>}
     </Card>
   );
+
+  return <>
+    <Card><h2>Add staff member</h2><form onSubmit={(event)=>void invite(event)}>
+      <label className="field-label">Full name<input value={displayName} onChange={(event)=>setDisplayName(event.target.value)} autoComplete="name" required maxLength={160}/></label>
+      <label className="field-label">Email address<input type="email" value={email} onChange={(event)=>setEmail(event.target.value)} autoComplete="email" required/></label>
+      <label className="field-label">Staff category<select value={staffCategory} onChange={(event)=>{setStaffCategory(event.target.value as 'teaching'|'non_teaching');setSelectedAppointments([]);setProgrammeId('');}}><option value="teaching">Teaching Staff</option><option value="non_teaching">Non-Teaching Staff</option></select></label>
+      {staffCategory==='teaching'?<p className="field-label">Primary role <b>Tutor</b></p>:<label className="field-label">Primary appointment<select value={accessProfile} onChange={(event)=>setAccessProfile(event.target.value as Appointment)}>{nonTeachingRoles.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>}
+      <fieldset className="field-label"><legend>Additional appointments</legend>
+        {choices.map(([value,label])=><label className="checkbox-row" key={value}><input type="checkbox" checked={selectedAppointments.includes(value)} onChange={(event)=>setSelectedAppointments(current=>event.target.checked?[...current,value]:current.filter((item)=>item!==value))}/>{label}</label>)}
+      </fieldset>
+      {staffCategory==='teaching'&&selectedAppointments.includes('head_of_department')&&<label className="field-label">HOD programme<select value={programmeId} onChange={(event)=>setProgrammeId(event.target.value)} required><option value="">Choose programme</option>{programmes.map((item)=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
+      <label className="field-label">Department<input value={department} onChange={(event)=>setDepartment(event.target.value)} maxLength={120}/></label>
+      <label className="field-label">Job title (optional)<input value={jobTitle} onChange={(event)=>setJobTitle(event.target.value)} maxLength={80}/></label>
+      {error&&<div className="identity-error" role="alert">{error}</div>}
+      <Button variant="primary" type="submit" disabled={busy||!institutionId||(staffCategory==='teaching'&&selectedAppointments.includes('head_of_department')&&!programmeId)}>{busy?'Sending invitation…':'Send invitation'}</Button>
+    </form></Card>
+    {staffList('Teaching Staff',teachingStaff,pendingTeaching)}
+    {staffList('Non-Teaching Staff',nonTeachingStaff,pendingNonTeaching)}
+  </>;
 }

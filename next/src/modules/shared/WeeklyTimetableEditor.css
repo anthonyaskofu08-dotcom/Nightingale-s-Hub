@@ -1,0 +1,42 @@
+.timetable-section-heading { align-items: flex-start; gap: 1rem; }
+.timetable-toolbar { display: grid; grid-template-columns: repeat(3,minmax(180px,1fr)); gap: .85rem; margin: 1rem 0; }
+.timetable-meta { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; align-items: center; margin: .75rem 0; }
+.timetable-title { max-width: 28rem; margin: .75rem 0; }
+.timetable-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin: .75rem 0; }
+.timetable-grid-wrap { width: 100%; overflow-x: auto; }
+.timetable-grid { width: 100%; min-width: 760px; border-collapse: collapse; table-layout: fixed; }
+.timetable-grid th, .timetable-grid td { border: 1px solid var(--border, #d7dce3); padding: .45rem; vertical-align: top; }
+.timetable-grid thead th { background: var(--surface-muted, #f3f5f8); text-align: center; }
+.timetable-grid tbody th { width: 8rem; text-align: left; background: var(--surface-muted, #f3f5f8); }
+.timetable-period-edit, .timetable-day-edit { display: flex; flex-direction: column; align-items: stretch; gap: .25rem; }
+.timetable-period-edit input { width: 100%; min-width: 5.5rem; }
+.timetable-day-edit input { width: 100%; min-width: 6rem; }
+.timetable-cell-edit { display: grid; gap: .35rem; min-width: 7rem; }
+.timetable-cell-edit input, .timetable-cell-edit select { width: 100%; min-width: 0; }
+.timetable-span-label { display: flex; align-items: center; justify-content: space-between; gap: .5rem; font-size: .78rem; }
+.timetable-span-label select { max-width: 4rem; }
+.timetable-cell-content { display: grid; gap: .2rem; min-height: 3rem; overflow-wrap: anywhere; }
+.timetable-cell-content small { color: var(--text-muted, #667085); }
+.timetable-remove { border: 0; background: transparent; color: var(--text-muted, #667085); cursor: pointer; font-size: 1rem; line-height: 1.2; align-self: flex-end; }
+.timetable-print-header { display: none; }
+.timetable-print-cell { display: none; }
+@media (max-width: 760px) {
+  .timetable-toolbar { grid-template-columns: 1fr; }
+  .timetable-section-heading { flex-direction: column; }
+}
+@media print {
+  @page { size: A4 landscape; margin: 10mm; }
+  body * { visibility: hidden !important; }
+  .timetable-print-area, .timetable-print-area * { visibility: visible !important; }
+  .timetable-print-area { position: absolute; inset: 0; width: 100%; }
+  .timetable-print-header { display: block; text-align: center; margin-bottom: 8mm; }
+  .timetable-print-header h1 { font-size: 18pt; margin: 0 0 3mm; }
+  .timetable-print-header h2 { font-size: 14pt; margin: 0 0 2mm; }
+  .timetable-print-header p { font-size: 9pt; margin: 1mm 0; }
+  .timetable-grid { min-width: 0; width: 100%; font-size: 8pt; }
+  .timetable-grid th, .timetable-grid td { padding: 3mm 2mm; break-inside: avoid; }
+  .timetable-grid input, .timetable-grid select, .timetable-remove,
+  .timetable-actions, .timetable-toolbar, .timetable-title { display: none !important; }
+  .timetable-cell-content { min-height: 12mm; }
+  .timetable-print-cell { display: grid !important; }
+}

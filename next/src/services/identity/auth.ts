@@ -305,7 +305,7 @@ export type InstitutionStaffAccess = {
   id: string;
   institution_id: string;
   user_id: string;
-  access_profile: 'registrar' | 'head_of_department' | 'examinations_officer' | 'finance_officer' | 'student_affairs_officer' | 'matron' | 'timetable_coordinator';
+  access_profile: 'registrar' | 'head_of_department' | 'examinations_officer' | 'finance_officer' | 'student_affairs_officer' | 'matron' | 'principal' | 'deputy_principal' | 'clinical_instructor' | 'clinical_placement_coordinator' | 'skills_lab_instructor' | 'research_coordinator' | 'quality_assurance_officer' | 'ict_technician' | 'librarian' | 'procurement_officer' | 'human_resources_officer' | 'secretary' | 'stores_officer' | 'maintenance_officer' | 'security_officer' | 'groundskeeper' | 'driver';
   role_title: string;
   staff_number?: string | null;
   programme_id: string | null;
@@ -344,6 +344,8 @@ export type InstitutionStaffDirectoryEntry = {
   job_title: string;
   status: 'active' | 'inactive' | 'suspended';
   responsibilities: string[];
+  staff_category: 'teaching' | 'non_teaching';
+  assigned_role: string | null;
 };
 
 export async function getInstitutionStaffDirectory(institutionId: string) {
@@ -413,10 +415,68 @@ export async function manageInstitutionStaffAccess(input: {
   return data;
 }
 
+export type InstitutionStaffAppointmentInput = { appointment: InstitutionStaffAccess['access_profile']; programmeId?: string | null; title?: string };
+
+export async function manageInstitutionStaffAppointment(input: { action: 'grant' | 'revoke'; institutionId: string; userId: string; appointment: InstitutionStaffAccess['access_profile']; roleTitle?: string; programmeId?: string | null }) {
+  const { data, error } = await requireSupabase().rpc('manage_institution_staff_appointment', {
+    p_action: input.action, p_institution_id: input.institutionId, p_user_id: input.userId,
+    p_appointment: input.appointment, p_role_title: input.roleTitle ?? null, p_programme_id: input.programmeId ?? null,
+  });
+  if (error) throw error;
+  return data;
+}
+
+export type InstitutionStaffInvitation = {
+  id: string;
+  email: string;
+  staff_number: string;
+  staff_category: 'teaching' | 'non_teaching';
+  teaching_role: 'tutor' | null;
+  access_profile: InstitutionStaffAccess['access_profile'] | null;
+  status: 'pending' | 'accepted' | 'revoked' | 'expired';
+  expires_at: string;
+  created_at: string;
+};
+
+export async function createInstitutionStaffInvitation(input: {
+  institutionId: string;
+  email: string;
+  displayName: string;
+  staffCategory: 'teaching' | 'non_teaching';
+  teachingRole?: 'tutor';
+  accessProfile?: InstitutionStaffAccess['access_profile'];
+  appointments?: InstitutionStaffAppointmentInput[];
+  programmeId?: string;
+  department?: string;
+  jobTitle?: string;
+}) {
+  const { data, error } = await requireSupabase().functions.invoke('create-institution-staff-invitation', { body: input });
+  if (error) throw error;
+  if (data?.error) throw new Error(data.error);
+  return data as { status: 'invited' | 'active'; staffNumber: string; expiresAt?: string };
+}
+
+export async function getInstitutionStaffInvitations(institutionId: string) {
+  const { data, error } = await requireSupabase().from('institution_staff_invitations')
+    .select('id,email,staff_number,staff_category,teaching_role,access_profile,status,expires_at,created_at')
+    .eq('institution_id', institutionId).order('created_at', { ascending: false });
+  if (error) throw error;
+  return (data ?? []) as InstitutionStaffInvitation[];
+}
+
+export async function revokeInstitutionStaffInvitation(institutionId: string, invitationId: string) {
+  const { data, error } = await requireSupabase().functions.invoke('revoke-institution-staff-invitation', {
+    body: { institutionId, invitationId },
+  });
+  if (error) throw error;
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
+
 export async function getInstitutionAdminInstitutions() {
   const client = requireSupabase();
   const [roles, delegated] = await Promise.all([
-    client.from('role_assignments').select('institution_id').eq('role', 'institution_admin').eq('status', 'active'),
+    client.from('role_assignments').select('institution_id').in('role', ['institution_admin','institution_staff','tutor','lecturer']).eq('status', 'active'),
     client.from('institution_staff_access').select('institution_id').eq('status', 'active'),
   ]);
   if (roles.error) throw roles.error;

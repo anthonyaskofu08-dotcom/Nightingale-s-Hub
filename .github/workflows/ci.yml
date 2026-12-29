@@ -53,3 +53,6 @@ jobs:
           deno check supabase/functions/process-knowledge-material/index.ts
           deno check supabase/functions/generate-student-learning-response/index.ts
           deno check supabase/functions/student-research-chat/index.ts
+          deno check supabase/functions/create-institution-staff-invitation/index.ts
+          deno check supabase/functions/complete-institution-staff-invitation/index.ts
+          deno check supabase/functions/revoke-institution-staff-invitation/index.ts

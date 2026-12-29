@@ -6,7 +6,7 @@ import StudentScreens from '../modules/student/StudentScreens';
 import LecturerScreens from '../modules/lecturer/LecturerScreens';
 import type { Portal, ProgrammeId, ScreenId, StudentPathway } from '../data/models';
 import type { Session } from '@supabase/supabase-js';
-import AuthScreens from '../modules/identity/AuthScreens';
+import AuthScreens, { StaffInvitationSetup } from '../modules/identity/AuthScreens';
 import { isSupabaseConfigured, requireSupabase } from '../services/supabase/client';
 import { getMyInstitutionStaffAccess, signOut } from '../services/identity/auth';
 import { getStaffAccessAllowedScreens, type StaffAccessProfile } from '../data/institutionStaffAccess';
@@ -38,6 +38,18 @@ export default function App() {
     const { data: listener } = client.auth.onAuthStateChange((event, nextSession) => { if (event === 'PASSWORD_RECOVERY') setPasswordRecovery(true); if (event === 'SIGNED_OUT') setPasswordRecovery(false); setSession(nextSession); setAccessError(''); setRoleReady(!nextSession); setReady(true); });
     return () => listener.subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (!session || session.user.user_metadata?.registration_path !== 'institution_staff_invitation' || !['/','/login'].includes(location.pathname)) return;
+    let active = true;
+    void requireSupabase().from('role_assignments').select('id')
+      .eq('user_id', session.user.id).eq('status', 'active')
+      .in('role', ['institution_staff','tutor','lecturer']).limit(1)
+      .then(({ data, error }) => {
+        if (active && !error && !data?.length) history.replaceState({}, '', '/staff-invitation');
+      });
+    return () => { active = false; };
+  }, [session]);
 
   useEffect(() => {
     if (passwordRecovery || location.pathname === '/reset-password') { setRoleReady(true); return; }
@@ -106,7 +118,7 @@ export default function App() {
         setPortal('admin');
         setPathway('independent');
       } else if (role) {
-        setStaffAccessProfiles([]);
+        setStaffAccessProfiles(roles.some((item) => item === 'tutor' || item === 'lecturer') ? ['institution_lecturer'] : []);
         setPortal(portalForRole[role]);
         setPathway(pathwayForRole[role] ?? 'independent');
       }
@@ -147,6 +159,7 @@ export default function App() {
   }, [session, passwordRecovery]);
 
   if (location.pathname === '/reset-password') return <AuthScreens recoveryValid={passwordRecovery} onSession={(nextSession) => setSession(nextSession)} />;
+  if (session && location.pathname === '/staff-invitation') return <StaffInvitationSetup onComplete={() => { void signOut().then(() => location.replace('/login/staff')); }} />;
   if (session && location.pathname === '/invitation') return <LinkInstitutionInvitation session={session} onLinked={() => location.replace('/')}/>;
   if (session && !roleReady && !accessError) return <main className="identity-page"><p>Loading your secure account permissions...</p></main>;
   if (session && !accessError) return <ApplicationShell key={`${portal}-${pathway}`} authenticated userId={session.user.id} displayName={String(session.user.user_metadata?.display_name ?? session.user.email ?? 'My account')} onLogout={() => { void signOut().catch((error: unknown) => { console.error("[Nightingale] Sign out failed:", error); window.alert("We could not complete sign out. Please check your connection and try again."); }); }} initialPortal={portal} initialPathway={pathway} staffAccessProfiles={staffAccessProfiles}/>;
@@ -156,8 +169,8 @@ export default function App() {
 }
 
 const labels: Record<ScreenId, string> = {
-  overview: 'Overview', catalogue: 'Library', learning: 'Learning Resource', saved: 'Saved Resources', materials: 'My Study Materials', workspace: 'Academic Workspace', activity: 'Learning Activity & Progress', profile: 'My Profile', finance: 'Institution Finance',
-  subjects: 'My Subjects', resources: 'Learning Resources', upload: 'Educational Materials', 'students-activity': 'Student Activity', programmes: 'Programme Management', students: 'Student Management', lecturers: 'Staff and Delegated Access', codes: 'Access Codes', academics: 'Academic Administration', records: 'Registers and Imports', invitations: 'Account Invitations', registrations: 'Institution Review', 'catalogue-admin': 'Academic Catalogue', 'recovery-cases': 'Exceptional Recovery Cases',
+  overview: 'Overview', catalogue: 'Library', learning: 'Learning Resource', saved: 'Saved Resources', materials: 'My Study Materials', workspace: 'Academic Workspace', activity: 'Learning Activity & Progress', profile: 'My Profile', finance: 'Institution Finance', 'staff-reports': 'Institutional Reports', 'results-oversight': 'Academic Results', 'student-records': 'Student Academic Records',
+  subjects: 'My Subjects', resources: 'Learning Resources', upload: 'Educational Materials', 'students-activity': 'Student Activity', programmes: 'Programme Management', students: 'Student Management', lecturers: 'Staff', codes: 'Access Codes', academics: 'Academic Administration', records: 'Registers and Imports', invitations: 'Account Invitations', registrations: 'Institution Review', 'catalogue-admin': 'Academic Catalogue', 'recovery-cases': 'Exceptional Recovery Cases',
   exams: 'Examination Centre', research: 'Assignment Research', assignments: 'Assignments', 'case-studies': 'Clinical Case Studies', pharmacology: 'Pharmacology Centre', 'anatomy-lab': 'Anatomy and Physiology Lab', 'ai-tutor': 'AI Nursing Tutor', progress: 'Progress Centre', notifications: 'Notifications', subscription: 'My Subscription', publications: 'Nightingale Publications', shorts: 'Shorts',
   'question-bank': 'Question Bank Management', 'assessment-prep': 'Examination Centre', 'assignment-support': 'Assignment Support', 'teaching-history': 'Teaching Activity History',
   'academic-years': 'Academic Years', intakes: 'Intakes and Cohorts', 'institution-subscription': 'Institution Subscription', 'institution-analytics': 'Institution Analytics', announcements: 'Institution Announcements', timetable: 'Timetable and Classroom', hostels: 'Hostel Management',
@@ -299,8 +312,9 @@ function ApplicationShell({ authenticated = false, userId, displayName, onLogout
         {hasModuleWorkspace(screen) && <ModuleWorkspace screen={screen} portal={portal} onNavigate={navigate}/>}
         {!hasModuleWorkspace(screen) && portal === 'student' && authenticated && ['overview','workspace','profile','activity'].includes(screen) && <StudentAccountScreens screen={screen} pathway={pathway} displayName={displayName ?? 'Student'} notify={notify}/>}
         {!hasModuleWorkspace(screen) && portal === 'student' && (!authenticated || !['overview','workspace','profile','activity'].includes(screen)) && <StudentScreens screen={screen} programme={programme} pathway={pathway} bookmarks={bookmarks} selected={selected} setProgramme={setProgramme} setScreen={navigate} openResource={(id) => { setSelected(id); navigate('learning'); }} toggleBookmark={toggleBookmark} notify={notify} fileName={fileName} setFileName={setFileName}/>}
-        {!hasModuleWorkspace(screen) && portal === 'lecturer' && (!authenticated || !['overview','subjects','students-activity','profile','resources','upload'].includes(screen)) && <LecturerScreens screen={screen} notify={notify} fileName={fileName} setFileName={setFileName}/>}
-        {!hasModuleWorkspace(screen) && portal === 'lecturer' && authenticated && ['overview','subjects','students-activity','profile','resources','upload'].includes(screen) && <LecturerAccountScreens screen={screen} displayName={displayName ?? 'Tutor'} notify={notify}/>}
+        {!hasModuleWorkspace(screen) && portal === 'lecturer' && (!authenticated || !['overview','subjects','students-activity','student-records','profile','resources','upload'].includes(screen)) && <LecturerScreens screen={screen} notify={notify} fileName={fileName} setFileName={setFileName}/>}
+        {!hasModuleWorkspace(screen) && portal === 'lecturer' && authenticated && ['overview','subjects','students-activity','student-records','profile','resources','upload'].includes(screen) && <LecturerAccountScreens screen={screen} displayName={displayName ?? 'Tutor'} notify={notify}/>}
+        {!hasModuleWorkspace(screen) && portal === 'admin' && authenticated && staffAccessProfiles.includes('institution_lecturer') && ['subjects','students-activity','student-records','resources','upload'].includes(screen) && <LecturerAccountScreens screen={screen} displayName={displayName ?? 'Tutor'} notify={notify}/>}
         {!hasModuleWorkspace(screen) && portal === 'admin' && authenticated && ['records','invitations','students','lecturers'].includes(screen) && <InstitutionalRecords
            mode={screen as 'records' | 'invitations' | 'students' | 'lecturers'}
            notify={notify}
@@ -310,7 +324,7 @@ function ApplicationShell({ authenticated = false, userId, displayName, onLogout
          />}
         {!hasModuleWorkspace(screen) && portal === 'admin' && authenticated && ['overview','profile','programmes','academics'].includes(screen) && <InstitutionAdministration screen={screen} notify={notify} staffAccessProfiles={staffAccessProfiles.filter((profile) => profile !== 'independent_lecturer' && profile !== 'institution_lecturer')}/>}
         {!hasModuleWorkspace(screen) && portal === 'global_admin' && authenticated && <GlobalAdminScreens screen={screen} notify={notify}/>}
-        {!hasModuleWorkspace(screen) && portal === 'admin' && authenticated && !['overview','profile','programmes','students','lecturers','academics','records','invitations'].includes(screen) && <section className="panel callout-card"><h2>Workspace not yet connected</h2><p className="muted">This section is not currently connected to live institutional records. No sample records or simulated changes are shown here.</p></section>}
+        {!hasModuleWorkspace(screen) && portal === 'admin' && authenticated && !['overview','profile','programmes','students','lecturers','academics','records','invitations','subjects','students-activity','student-records','resources','upload'].includes(screen) && <section className="panel callout-card"><h2>Workspace not yet connected</h2><p className="muted">This section is not currently connected to live institutional records. No sample records or simulated changes are shown here.</p></section>}
       </div>
     </main>
     {toast && <div className="toast" role="status" aria-live="polite">{toast}</div>}

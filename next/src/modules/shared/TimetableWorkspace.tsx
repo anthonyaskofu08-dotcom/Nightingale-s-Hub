@@ -5,6 +5,7 @@ import { requireSupabase } from '../../services/supabase/client';
 import { listMyStudentUnits, listMyTeachingUnits } from '../../services/supabase/institutionAcademic';
 import LiveClassroom from './LiveClassroom';
 import ClassAttendancePanel from './ClassAttendancePanel';
+import WeeklyTimetableEditor from './WeeklyTimetableEditor';
 
 type Offering = { id: string; institution_id: string; unit_offering_id: string; academic_units: { code: string; name: string }; institution_academic_terms: { academic_year: string; semester: string } };
 type Session = { id: string; institution_id: string; unit_offering_id: string; title: string; starts_at: string; ends_at: string; location: string; meeting_url: string; notes: string; status: 'scheduled'|'cancelled'; institution_unit_offerings: { academic_units: { code: string; name: string }; institution_academic_terms: { academic_year: string; semester: string } } };
@@ -24,6 +25,7 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
   const [sessions, setSessions] = useState<Session[]>([]);
   const [independentClasses, setIndependentClasses] = useState<IndependentClass[]>([]);
   const [isIndependentLecturer, setIsIndependentLecturer] = useState(false);
+  const [canManage, setCanManage] = useState(false);
   const [currentUserId, setCurrentUserId] = useState('');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -34,7 +36,6 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [schemaNotice, setSchemaNotice] = useState('');
-  const canManage = role === 'admin' || role === 'global_admin' || role === 'lecturer';
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -42,8 +43,28 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
     setSchemaNotice('');
     try {
       const client = requireSupabase();
+      const { data: auth, error: authError } = await client.auth.getUser();
+      if (authError) throw authError;
+      const userId = auth.user?.id ?? '';
+      setCurrentUserId(userId);
+
+      let roleRows: {role:string;institution_id:string|null}[] = [];
+      if (userId && (role === 'admin' || role === 'lecturer')) {
+        const { data: roleData, error: roleError } = await client.from('role_assignments').select('role,institution_id').eq('user_id',userId).eq('status','active');
+        if (roleError) throw roleError;
+        roleRows = (roleData ?? []) as {role:string;institution_id:string|null}[];
+      }
+      const isInstitutionAdmin = roleRows.some((row) => row.role === 'institution_admin');
+      const isInstitutionTutor = roleRows.some((row) => (row.role === 'tutor' || row.role === 'lecturer') && Boolean(row.institution_id));
+      const managedInstitutionIds = [...new Set(roleRows.filter((row) => row.role === 'institution_admin').map((row) => row.institution_id).filter((id): id is string => Boolean(id)))];
+      const independent = roleRows.some((row) => row.role === 'independent_lecturer' && row.institution_id === null);
+      const institutionWideManager = role === 'global_admin' || isInstitutionAdmin;
+      setIsIndependentLecturer(independent);
+      setCanManage(institutionWideManager || isInstitutionTutor || independent);
+
       let unitRows: Offering[] = [];
-      if (role === 'lecturer') {
+      const useTutorScope = role === 'lecturer' || (role === 'admin' && !institutionWideManager && isInstitutionTutor);
+      if (useTutorScope) {
         try {
           unitRows = (await listMyTeachingUnits()).map((row) => ({ ...row.institution_unit_offerings, unit_offering_id: row.unit_offering_id }));
         } catch (cause) {
@@ -57,7 +78,7 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
           if (!missingSchema(cause as { code?: string })) throw cause;
           setSchemaNotice('Your institution timetable is waiting for the academic database setup.');
         }
-      } else {
+      } else if (institutionWideManager) {
         const { data, error: unitsError } = await client.from('institution_unit_offerings')
           .select('id,institution_id,unit_offering_id:id,academic_units(code,name),institution_academic_terms(academic_year,semester)')
           .eq('status','active')
@@ -65,34 +86,20 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
         if (unitsError && !missingSchema(unitsError) && unitsError.code !== '42501') throw unitsError;
         unitRows = (data ?? []) as unknown as Offering[];
         if (unitsError) setSchemaNotice('Institution timetable data is waiting for the academic database setup.');
+        if (role !== 'global_admin' && managedInstitutionIds.length) unitRows = unitRows.filter((row) => managedInstitutionIds.includes(row.institution_id));
         if (institutionId) unitRows = unitRows.filter((row) => row.institution_id === institutionId);
       }
       setOfferings(unitRows);
 
-      if (role === 'lecturer' || role === 'admin' || role === 'student') {
-        const { data: auth, error: authError } = await client.auth.getUser();
-        if (authError) throw authError;
-        if (auth.user) {
-          setCurrentUserId(auth.user.id);
-          let independent = false;
-          if (role === 'lecturer' || role === 'admin') {
-            const { data: independentRole, error: roleError } = await client.from('role_assignments')
-              .select('id').eq('user_id',auth.user.id).eq('role','independent_lecturer')
-              .eq('status','active').is('institution_id',null).maybeSingle();
-            if (roleError) throw roleError;
-            independent = Boolean(independentRole);
-          }
-          setIsIndependentLecturer(independent);
-          const { data: classes, error: classesError } = await client.from('independent_lecturer_classes')
-            .select('id,owner_id,title,description,starts_at,ends_at,invite_emails,status')
-            .gte('ends_at', new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString())
-            .order('starts_at',{ascending:false});
-          if (classesError && !missingSchema(classesError)) throw classesError;
-          setIndependentClasses((classes ?? []) as IndependentClass[]);
-          if (classesError) setSchemaNotice('Independent class scheduling is waiting for its database setup.');
-        }
+      if (userId && (role === 'lecturer' || role === 'admin' || role === 'student')) {
+        const { data: classes, error: classesError } = await client.from('independent_lecturer_classes')
+          .select('id,owner_id,title,description,starts_at,ends_at,invite_emails,status')
+          .gte('ends_at', new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString())
+          .order('starts_at',{ascending:false});
+        if (classesError && !missingSchema(classesError)) throw classesError;
+        setIndependentClasses((classes ?? []) as IndependentClass[]);
+        if (classesError) setSchemaNotice('Independent class scheduling is waiting for its database setup.');
       } else {
-        setIsIndependentLecturer(false);
         setIndependentClasses([]);
       }
 
@@ -103,6 +110,7 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
       if (sessionsError && !missingSchema(sessionsError) && sessionsError.code !== '42501') throw sessionsError;
       setSessions((data ?? []) as unknown as Session[]);
       if (sessionsError && !schemaNotice) setSchemaNotice('Institution class sessions are waiting for the timetable database setup.');
+
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Timetable could not be loaded.');
     } finally {
@@ -265,6 +273,8 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
             })}
         </Card>
       )}
+
+      {role !== 'finance' && <WeeklyTimetableEditor role={role} institutionId={institutionId}/>}
 
       {canManage && <Card>
         <h2>Schedule an institution class</h2>

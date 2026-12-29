@@ -38,12 +38,16 @@ export const navigation: Record<
     items: [
       ['overview', 'Overview'],
       ['subjects', 'My Teaching Units'],
+      ['students-activity', 'My Class Register'],
+      ['student-records', 'Student Academic Records'],
+      ['assessment-prep', 'Examinations'],
       ['timetable', 'My Classes and Meetings'],
       ['catalogue', 'Library'],
       ['resources', 'Teaching Materials'],
       ['assignment-support', 'Assignments'],
       ['shorts', 'Shorts'],
       ['subscription', 'My Subscription'],
+      ['staff-reports', 'Institutional Reports'],
       ['profile', 'My Profile'],
     ],
   },
@@ -52,10 +56,12 @@ export const navigation: Record<
     label: 'INSTITUTION ADMINISTRATION',
     items: [
       ['overview', 'Overview'],
+      ['results-oversight', 'Academic Results'],
+      ['staff-reports', 'Institutional Reports'],
       ['programmes', 'Programmes'],
       ['academics', 'Academic Setup'],
       ['students', 'Student Directory'],
-      ['lecturers', 'Staff Directory and Responsibilities'],
+      ['lecturers', 'Staff'],
       ['assessment-prep', 'Examinations'],
       ['assignment-support', 'Assignments'],
       ['timetable', 'Timetable and Classroom'],
@@ -71,6 +77,7 @@ export const navigation: Record<
     label: 'INSTITUTION FINANCE',
     items: [
       ['finance', 'Finance Overview'],
+      ['staff-reports', 'Institutional Reports'],
     ],
   },
 
@@ -98,7 +105,7 @@ const accountDefaults: Record<
   lecturer: {
     initials: 'TU',
     name: 'Teaching account',
-    role: 'Lecturer or tutor',
+    role: 'Tutor',
   },
   admin: {
     initials: 'IA',
@@ -137,9 +144,13 @@ export function Sidebar({
   const uniqueItems = candidateItems.filter(([id], index, items) =>
     items.findIndex(([candidate]) => candidate === id) === index
   );
-  const visibleItems = portal === 'admin' && restrictedProfiles.length > 0
-    ? uniqueItems.filter(([id]) => staffScreens.has(id))
-    : uniqueItems;
+  const visibleItems = portal === 'lecturer'
+    ? staffAccessProfiles.includes('institution_lecturer')
+      ? uniqueItems.filter(([id]) => staffScreens.has(id))
+      : uniqueItems.filter(([id]) => !['students-activity','student-records','staff-reports'].includes(id))
+    : portal === 'admin' && restrictedProfiles.length > 0
+      ? uniqueItems.filter(([id]) => staffScreens.has(id))
+      : uniqueItems;
   const fallback = accountDefaults[portal];
 
   const name = authenticated
@@ -160,7 +171,7 @@ export function Sidebar({
     : authenticated
       ? {
           student: 'Student',
-          lecturer: 'Lecturer or tutor',
+          lecturer: 'Tutor',
           admin: 'Institution administrator',
           finance: 'Institution finance officer',
           global_admin: 'Global administrator',

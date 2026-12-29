@@ -16,6 +16,8 @@ import TimetableWorkspace from './TimetableWorkspace';
 import InstitutionHostelsWorkspace from '../institution-admin/InstitutionHostelsWorkspace';
 import AnnouncementsWorkspace from './AnnouncementsWorkspace';
 import InstitutionFinanceWorkspace from './InstitutionFinanceWorkspace';
+import InstitutionStaffReports from '../institution-admin/InstitutionStaffReports';
+import InstitutionAcademicResults from '../institution-admin/InstitutionAcademicResults';
 import StudentSubscriptionWorkspace from '../student/StudentSubscriptionWorkspace';
 import PlatformSubscriptionWorkspace from '../global-admin/PlatformSubscriptionWorkspace';
 import type { Portal, ScreenId } from '../../data/models';
@@ -524,7 +526,7 @@ const modules: Partial<Record<ScreenId, ModuleSpec>> = {
 export function hasModuleWorkspace(screen: ScreenId) {
   // These routes are owned by the authenticated Global Admin screens, not the generic module fallback.
   if (['users', 'institutions', 'platform-analytics', 'content-management'].includes(screen)) return false;
-  return screen === 'timetable' || screen === 'hostels' || screen === 'announcements' || screen === 'finance' || Boolean(modules[screen]);
+  return screen === 'timetable' || screen === 'hostels' || screen === 'announcements' || screen === 'finance' || screen === 'staff-reports' || screen === 'results-oversight' || Boolean(modules[screen]);
 }
 
 export default function ModuleWorkspace({
@@ -552,6 +554,9 @@ export default function ModuleWorkspace({
   if (screen === 'finance') {
     return <InstitutionFinanceWorkspace role={portal} />;
   }
+
+  if (screen === 'staff-reports') return <InstitutionStaffReports />;
+  if (screen === 'results-oversight') return <InstitutionAcademicResults />;
 
   if (screen === 'subscription' && (portal === 'student' || portal === 'lecturer')) {
     return <StudentSubscriptionWorkspace />;
