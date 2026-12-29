@@ -118,7 +118,7 @@ export default function App() {
         setPortal('admin');
         setPathway('independent');
       } else if (role) {
-        setStaffAccessProfiles(roles.some((item) => item.role === 'tutor' || item.role === 'lecturer') ? ['institution_lecturer'] : []);
+        setStaffAccessProfiles(roles.some((item) => item === 'tutor' || item === 'lecturer') ? ['institution_lecturer'] : []);
         setPortal(portalForRole[role]);
         setPathway(pathwayForRole[role] ?? 'independent');
       }
