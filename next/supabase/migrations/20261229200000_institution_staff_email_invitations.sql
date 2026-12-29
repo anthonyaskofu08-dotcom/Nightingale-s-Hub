@@ -13,6 +13,7 @@ create table if not exists public.institution_staff_invitations (
   staff_category text not null check (staff_category in ('teaching','non_teaching')),
   teaching_role text check (teaching_role in ('tutor','lecturer')),
   access_profile text check (access_profile in ('registrar','head_of_department','examinations_officer','finance_officer','student_affairs_officer','matron','timetable_coordinator')),
+  programme_id uuid references public.programmes(id),
   status text not null default 'pending' check (status in ('pending','accepted','revoked','expired')),
   invited_by uuid not null references auth.users(id),
   expires_at timestamptz not null,
@@ -49,7 +50,7 @@ create policy institution_staff_invitations_admin_read
 create or replace function public.create_institution_staff_invitation(
   p_actor_id uuid,p_institution_id uuid,p_auth_user_id uuid,p_email text,
   p_display_name text,p_department text,p_job_title text,p_staff_category text,
-  p_teaching_role text,p_access_profile text,p_expires_at timestamptz
+  p_teaching_role text,p_access_profile text,p_programme_id uuid,p_expires_at timestamptz
 ) returns jsonb
 language plpgsql security definer
 set search_path=pg_catalog,public,auth
@@ -72,7 +73,7 @@ begin
   if length(trim(coalesce(p_display_name,'')))<2 or length(trim(p_display_name))>160 then raise exception 'Enter the staff member full name'; end if;
   if p_staff_category not in ('teaching','non_teaching') then raise exception 'Choose a staff category'; end if;
   if p_staff_category='teaching' and p_teaching_role not in ('tutor','lecturer') then raise exception 'Choose Tutor or Lecturer'; end if;
-  if p_staff_category='non_teaching' and p_access_profile not in ('registrar','head_of_department','examinations_officer','finance_officer','student_affairs_officer','matron','timetable_coordinator') then raise exception 'Choose a valid non-teaching role'; end if;
+  if p_staff_category='non_teaching' and p_access_profile not in ('registrar','head_of_department','examinations_officer','finance_officer','student_affairs_officer','matron','timetable_coordinator') then raise exception 'Choose a valid non-teaching role'; end if;\n  if p_staff_category='non_teaching' and p_access_profile='head_of_department' and (p_programme_id is null or not exists(select 1 from public.institution_programme_offerings o where o.institution_id=p_institution_id and o.programme_id=p_programme_id and o.status='active')) then raise exception 'Choose an active programme for the Head of Department'; end if;\n  if p_access_profile is distinct from 'head_of_department' and p_programme_id is not null then raise exception 'Programme scope is only available for the Head of Department'; end if;
   if p_expires_at<=now() or p_expires_at>now()+interval '8 days' then raise exception 'Invitation expiry is invalid'; end if;
   if exists(select 1 from public.institution_staff_directory d where d.institution_id=p_institution_id and d.user_id=p_auth_user_id)
      or exists(select 1 from public.institution_staff_invitations i where i.institution_id=p_institution_id and i.normalized_email=lower(trim(p_email)) and i.status='pending' and i.expires_at>now()) then
@@ -87,11 +88,11 @@ begin
   insert into public.institution_staff_invitations(
     institution_id,auth_user_id,email,normalized_email,staff_number,normalized_staff_number,
     display_name,department,job_title,staff_category,teaching_role,access_profile,
-    invited_by,expires_at
+    invited_by,expires_at,programme_id
   ) values (
     p_institution_id,p_auth_user_id,lower(trim(p_email)),lower(trim(p_email)),staff_no,normalized_no,
     trim(p_display_name),left(trim(coalesce(p_department,'')),120),left(trim(coalesce(p_job_title,'')),80),
-    p_staff_category,p_teaching_role,p_access_profile,p_actor_id,p_expires_at
+    p_staff_category,p_teaching_role,p_access_profile,p_actor_id,p_expires_at,p_programme_id
   ) returning id into invitation_id;
   insert into public.institution_staff_directory(
     institution_id,user_id,staff_number,normalized_staff_number,full_name,department,job_title,status,created_by,staff_category,assigned_role
@@ -106,8 +107,8 @@ begin
   return jsonb_build_object('id',invitation_id,'staff_number',staff_no);
 end;
 $function$;
-revoke all on function public.create_institution_staff_invitation(uuid,uuid,uuid,text,text,text,text,text,text,text,timestamptz) from public,anon,authenticated;
-grant execute on function public.create_institution_staff_invitation(uuid,uuid,uuid,text,text,text,text,text,text,text,timestamptz) to service_role;
+revoke all on function public.create_institution_staff_invitation(uuid,uuid,uuid,text,text,text,text,text,text,text,uuid,timestamptz) from public,anon,authenticated;
+grant execute on function public.create_institution_staff_invitation(uuid,uuid,uuid,text,text,text,text,text,text,text,uuid,timestamptz) to service_role;
 
 create or replace function public.finalize_institution_staff_invitation(p_auth_user_id uuid)
 returns jsonb
@@ -147,12 +148,12 @@ begin
         when 'examinations_officer' then 'Examinations Officer' when 'finance_officer' then 'Finance Officer'
         when 'student_affairs_officer' then 'Student Affairs Officer' when 'matron' then 'Matron'
         when 'timetable_coordinator' then 'Timetable Coordinator' end),
-      null,'active',invitation.invited_by,now()
+      invitation.programme_id,'active',invitation.invited_by,now()
     ) on conflict(institution_id,user_id,access_profile) do update
       set status='active',revoked_at=null,granted_by=excluded.granted_by,updated_at=now();
   end if;
 
-  update public.institution_staff_directory set status='active',updated_at=now()
+  if invitation.access_profile='finance_officer' then\n    if to_regprocedure('public.grant_institution_finance_access(uuid,uuid,text[])') is null then raise exception 'Finance permissions are not configured'; end if;\n    perform public.grant_institution_finance_access(invitation.institution_id,p_auth_user_id,array['view','record','reconcile']);\n  end if;\n\n  update public.institution_staff_directory set status='active',updated_at=now()
     where institution_id=invitation.institution_id and user_id=p_auth_user_id;
   update public.institution_staff_invitations set status='accepted',accepted_at=now()
     where id=invitation.id;
