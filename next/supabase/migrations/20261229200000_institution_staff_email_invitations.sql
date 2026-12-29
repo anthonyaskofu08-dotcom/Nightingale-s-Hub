@@ -71,7 +71,9 @@ update public.role_assignments r
 set status='active',granted_by=coalesce(r.granted_by,d.created_by)
 from public.institution_staff_directory d
 where d.institution_id=r.institution_id and d.user_id=r.user_id
-  and d.staff_category='teaching' and r.role='tutor' and r.status<>'active';
+  and d.staff_category='teaching' and r.role='tutor' and r.status<>'active'
+  and exists(select 1 from public.institution_staff_access a where a.institution_id=d.institution_id and a.user_id=d.user_id
+    and a.status='active' and a.access_profile in ('head_of_department','examinations_officer','timetable_coordinator'));
 
 insert into public.role_assignments(user_id,role,institution_id,status,granted_by)
 select distinct d.user_id,'tutor',d.institution_id,'active',coalesce(d.created_by,a.granted_by)
