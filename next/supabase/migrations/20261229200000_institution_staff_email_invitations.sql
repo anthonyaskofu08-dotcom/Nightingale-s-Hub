@@ -47,6 +47,20 @@ create policy institution_staff_invitations_admin_read
   on public.institution_staff_invitations for select to authenticated
   using (public.is_active_institution_admin(institution_id) or public.is_global_admin());
 
+create or replace function public.lookup_auth_user_by_email(p_email text)
+returns table(user_id uuid,email text,email_confirmed_at timestamptz)
+language sql stable security definer
+set search_path=pg_catalog,public,auth
+as $function$
+  select u.id,u.email,u.email_confirmed_at
+  from auth.users u
+  where lower(u.email)=lower(trim(p_email))
+  order by u.created_at desc
+  limit 1;
+$function$;
+revoke all on function public.lookup_auth_user_by_email(text) from public,anon,authenticated;
+grant execute on function public.lookup_auth_user_by_email(text) to service_role;
+
 create or replace function public.create_institution_staff_invitation(
   p_actor_id uuid,p_institution_id uuid,p_auth_user_id uuid,p_email text,
   p_display_name text,p_department text,p_job_title text,p_staff_category text,
