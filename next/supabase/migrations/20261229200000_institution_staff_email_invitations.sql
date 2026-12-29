@@ -36,6 +36,12 @@ set staff_category='teaching',
     assigned_role=case when exists(select 1 from public.role_assignments r where r.user_id=d.user_id and r.institution_id=d.institution_id and r.role='lecturer' and r.status='active') then 'lecturer' else 'tutor' end
 where exists(select 1 from public.role_assignments r where r.user_id=d.user_id and r.institution_id=d.institution_id and r.role in ('lecturer','tutor') and r.status='active');
 
+update public.institution_staff_directory d
+set staff_category='non_teaching',assigned_role=a.access_profile
+from public.institution_staff_access a
+where a.institution_id=d.institution_id and a.user_id=d.user_id and a.status='active'
+  and d.assigned_role is null and d.staff_category='non_teaching';
+
 create unique index if not exists institution_staff_invitations_one_pending_email
   on public.institution_staff_invitations(institution_id,normalized_email) where status='pending';
 create index if not exists institution_staff_invitations_pending_idx
