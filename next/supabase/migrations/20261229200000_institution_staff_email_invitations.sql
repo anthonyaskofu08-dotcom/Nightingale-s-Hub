@@ -74,7 +74,7 @@ begin
   if p_staff_category='teaching' and p_teaching_role not in ('tutor','lecturer') then raise exception 'Choose Tutor or Lecturer'; end if;
   if p_staff_category='non_teaching' and p_access_profile not in ('registrar','head_of_department','examinations_officer','finance_officer','student_affairs_officer','matron','timetable_coordinator') then raise exception 'Choose a valid non-teaching role'; end if;\n  if p_staff_category='non_teaching' and p_access_profile='head_of_department' and (p_programme_id is null or not exists(select 1 from public.institution_programme_offerings o where o.institution_id=p_institution_id and o.programme_id=p_programme_id and o.status='active')) then raise exception 'Choose an active programme for the Head of Department'; end if;\n  if p_access_profile is distinct from 'head_of_department' and p_programme_id is not null then raise exception 'Programme scope is only available for the Head of Department'; end if;
   if p_expires_at<=now() or p_expires_at>now()+interval '8 days' then raise exception 'Invitation expiry is invalid'; end if;
-  if exists(select 1 from public.institution_staff_directory d where d.institution_id=p_institution_id and d.user_id=p_auth_user_id)
+  if exists(select 1 from public.role_assignments r where r.user_id=p_auth_user_id and r.status='active' and r.role in ('global_admin','institution_admin','institution_finance','independent_student','institutional_student')) then raise exception 'This account cannot be assigned a school staff role'; end if;\n  if exists(select 1 from public.institution_staff_directory d where d.institution_id=p_institution_id and d.user_id=p_auth_user_id)
      or exists(select 1 from public.institution_staff_invitations i where i.institution_id=p_institution_id and i.normalized_email=lower(trim(p_email)) and i.status='pending' and i.expires_at>now()) then
     raise exception 'This staff member already has a directory entry or pending invitation';
   end if;
@@ -118,8 +118,7 @@ declare
   auth_email text;
   confirmed_at timestamptz;
   invitation public.institution_staff_invitations%rowtype;
-  role_name text;
-begin
+  role_name text;\n  permission_name text;\nbegin
   select lower(email),email_confirmed_at into auth_email,confirmed_at from auth.users where id=p_auth_user_id;
   if auth_email is null or confirmed_at is null then raise exception 'Verify your email before activating school access'; end if;
   select * into invitation from public.institution_staff_invitations
@@ -133,9 +132,12 @@ begin
   on conflict(institution_id,user_id) do update set status='active';
 
   role_name:=case when invitation.staff_category='teaching' then invitation.teaching_role else 'institution_staff' end;
-  insert into public.role_assignments(user_id,role,institution_id,status,granted_by)
-  values(p_auth_user_id,role_name,invitation.institution_id,'active',invitation.invited_by)
-  on conflict do nothing;
+  update public.role_assignments set status='active',granted_by=invitation.invited_by
+    where user_id=p_auth_user_id and role=role_name and institution_id=invitation.institution_id;
+  if not found then
+    insert into public.role_assignments(user_id,role,institution_id,status,granted_by)
+    values(p_auth_user_id,role_name,invitation.institution_id,'active',invitation.invited_by);
+  end if;
 
   if invitation.staff_category='non_teaching' then
     insert into public.institution_staff_access(
