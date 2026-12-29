@@ -262,15 +262,24 @@ begin
     update public.role_assignments set status='revoked'
       where institution_id=p_institution_id and user_id=p_user_id and role='institution_finance' and status='active';
   end if;
-  if staff_category='non_teaching' and not exists(
-    select 1 from public.institution_staff_access a where a.institution_id=p_institution_id and a.user_id=p_user_id and a.status='active'
-  ) then
-    update public.institution_staff_directory set status='inactive',updated_at=now()
-      where institution_id=p_institution_id and user_id=p_user_id;
-    update public.role_assignments set status='revoked'
-      where institution_id=p_institution_id and user_id=p_user_id and role='institution_staff' and status='active';
-    update public.institution_memberships set status='ended'
-      where institution_id=p_institution_id and user_id=p_user_id and status='active';
+  if staff_category='non_teaching' then
+    if exists(select 1 from public.institution_staff_access a where a.institution_id=p_institution_id and a.user_id=p_user_id and a.status='active') then
+      update public.institution_staff_directory d
+      set assigned_role=remaining.access_profile,job_title=remaining.role_title,updated_at=now()
+      from (
+        select a.access_profile,a.role_title from public.institution_staff_access a
+        where a.institution_id=p_institution_id and a.user_id=p_user_id and a.status='active'
+        order by a.created_at desc limit 1
+      ) remaining
+      where d.institution_id=p_institution_id and d.user_id=p_user_id;
+    else
+      update public.institution_staff_directory set status='inactive',updated_at=now()
+        where institution_id=p_institution_id and user_id=p_user_id;
+      update public.role_assignments set status='revoked'
+        where institution_id=p_institution_id and user_id=p_user_id and role='institution_staff' and status='active';
+      update public.institution_memberships set status='ended'
+        where institution_id=p_institution_id and user_id=p_user_id and status='active';
+    end if;
   end if;
   insert into public.audit_events(actor_id,institution_id,action,target_type,target_id,metadata)
   values(actor,p_institution_id,'institution_staff_appointment_revoked','institution_staff_access',result_id::text,
