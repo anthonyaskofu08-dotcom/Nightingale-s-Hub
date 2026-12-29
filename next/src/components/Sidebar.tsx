@@ -44,6 +44,7 @@ export const navigation: Record<
       ['assignment-support', 'Assignments'],
       ['shorts', 'Shorts'],
       ['subscription', 'My Subscription'],
+      ['staff-reports', 'Institutional Reports'],
       ['profile', 'My Profile'],
     ],
   },
@@ -52,6 +53,8 @@ export const navigation: Record<
     label: 'INSTITUTION ADMINISTRATION',
     items: [
       ['overview', 'Overview'],
+      ['results-oversight', 'Academic Results'],
+      ['staff-reports', 'Institutional Reports'],
       ['programmes', 'Programmes'],
       ['academics', 'Academic Setup'],
       ['students', 'Student Directory'],
