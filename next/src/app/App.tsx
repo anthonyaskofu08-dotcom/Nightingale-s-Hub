@@ -40,7 +40,7 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!session || session.user.user_metadata?.registration_path !== 'institution_staff_invitation' || location.pathname !== '/') return;
+    if (!session || session.user.user_metadata?.registration_path !== 'institution_staff_invitation' || !['/','/login'].includes(location.pathname)) return;
     let active = true;
     void requireSupabase().from('role_assignments').select('id')
       .eq('user_id', session.user.id).eq('status', 'active')
