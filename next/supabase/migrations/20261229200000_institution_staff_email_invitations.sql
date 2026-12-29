@@ -272,7 +272,7 @@ begin
     raise exception 'Only the school administrator can view the staff directory';
   end if;
   return query
-    select d.user_id,d.staff_number,u.email,d.full_name,d.department,d.job_title,d.status,
+    select d.user_id,d.staff_number,u.email::text,d.full_name,d.department,d.job_title,d.status,
       coalesce(a.responsibilities,'{}'::text[]),d.staff_category,d.assigned_role
     from public.institution_staff_directory d
     join auth.users u on u.id=d.user_id
