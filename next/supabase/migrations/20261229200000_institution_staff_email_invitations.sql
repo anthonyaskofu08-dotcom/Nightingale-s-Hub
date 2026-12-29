@@ -25,7 +25,6 @@ create table if not exists public.institution_staff_invitations (
     or
     (staff_category='non_teaching' and teaching_role is null and access_profile is not null)
   ),
-  unique(institution_id,normalized_email),
   unique(institution_id,normalized_staff_number)
 );
 alter table public.institution_staff_directory
@@ -38,7 +37,7 @@ set staff_category='teaching',
     assigned_role=case when exists(select 1 from public.role_assignments r where r.user_id=d.user_id and r.institution_id=d.institution_id and r.role='lecturer' and r.status='active') then 'lecturer' else 'tutor' end
 where exists(select 1 from public.role_assignments r where r.user_id=d.user_id and r.institution_id=d.institution_id and r.role in ('lecturer','tutor') and r.status='active');
 
-create index if not exists institution_staff_invitations_pending_idx
+create unique index if not exists institution_staff_invitations_one_pending_email\n  on public.institution_staff_invitations(institution_id,normalized_email) where status='pending';\ncreate index if not exists institution_staff_invitations_pending_idx
   on public.institution_staff_invitations(institution_id,status,created_at desc);
 alter table public.institution_staff_invitations enable row level security;
 revoke all on public.institution_staff_invitations from public,anon,authenticated;
