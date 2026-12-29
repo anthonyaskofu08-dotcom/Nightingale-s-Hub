@@ -11,7 +11,8 @@ Deno.serve(async (request) => {
     const teachingRole = category === 'teaching' && ['tutor','lecturer'].includes(String(body.teachingRole)) ? String(body.teachingRole) : null;
     const accessProfile = category === 'non_teaching' && ['registrar','head_of_department','examinations_officer','finance_officer','student_affairs_officer','matron','timetable_coordinator'].includes(String(body.accessProfile)) ? String(body.accessProfile) : null;
     const department = String(body.department ?? '').trim().slice(0,120);
-    const jobTitle = String(body.jobTitle ?? '').trim().slice(0,80);\n    const programmeId = String(body.programmeId ?? '').trim() || null;
+    const jobTitle = String(body.jobTitle ?? '').trim().slice(0,80);
+    const programmeId = String(body.programmeId ?? '').trim() || null;
     if (!institutionId || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || displayName.length<2 || displayName.length>160 || !category || (category==='teaching' && !teachingRole) || (category==='non_teaching' && !accessProfile)) {
       return respond({error:'Complete the staff email, name, category and assigned role.'},400);
     }
