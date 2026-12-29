@@ -128,34 +128,18 @@ function RegistrationChoice({ go, back }: {
 }) {
   return <>
     <button className="text-button" onClick={back}>Back</button>
-
-    <p className="identity-kicker">CREATE AN ACCOUNT</p>
-    <h1>Choose your account type</h1>
-    <p className="muted">
-      Select the account that best describes how you will use Nightingale's Hub.
-    </p>
-
+    <h1>Create an account</h1>
     <div className="identity-actions">
       <Button variant="primary" onClick={() => go('/register/independent')}>
         Student Account
       </Button>
-
       <Button onClick={() => go('/register/lecturer')}>
-        Independent Lecturer Account
+        Tutor / Lecturer Account
       </Button>
-      <Button onClick={() => go('/register/staff')}>
-        Independent School Staff Account
-      </Button>
-
-      <Button onClick={() => go('/register/tutor')}>
-        Institution-employed Lecturer / Tutor
-      </Button>
-
       <Button onClick={() => go('/register/institution')}>
         Create a School Account
       </Button>
     </div>
-
     <p className="identity-small">
       Already have an account? <a href="/login" onClick={(e) => {
         e.preventDefault();
