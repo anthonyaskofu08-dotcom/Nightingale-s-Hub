@@ -38,6 +38,8 @@ export const navigation: Record<
     items: [
       ['overview', 'Overview'],
       ['subjects', 'My Teaching Units'],
+      ['students-activity', 'My Class Register'],
+      ['student-records', 'Student Academic Records'],
       ['timetable', 'My Classes and Meetings'],
       ['catalogue', 'Library'],
       ['resources', 'Teaching Materials'],
