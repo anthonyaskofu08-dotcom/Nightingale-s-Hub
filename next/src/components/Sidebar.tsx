@@ -76,6 +76,7 @@ export const navigation: Record<
     label: 'INSTITUTION FINANCE',
     items: [
       ['finance', 'Finance Overview'],
+      ['staff-reports', 'Institutional Reports'],
     ],
   },
 
