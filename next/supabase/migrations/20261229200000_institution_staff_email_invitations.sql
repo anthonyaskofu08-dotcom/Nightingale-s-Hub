@@ -181,7 +181,7 @@ begin
       insert into public.role_assignments(user_id,role,institution_id,status,granted_by)
       values(p_auth_user_id,'institution_finance',invitation.institution_id,'active',invitation.invited_by);
     end if;
-    foreach permission_name in array array['view','record','reconcile'] loop
+    foreach permission_name in array array['view','record','edit_draft','approve','post','reverse','reconcile'] loop
       update public.institution_finance_permissions set granted_by=invitation.invited_by,granted_at=now(),revoked_at=null
         where institution_id=invitation.institution_id and user_id=p_auth_user_id and permission=permission_name;
       if not found then
@@ -191,7 +191,7 @@ begin
     end loop;
     insert into public.audit_events(actor_id,institution_id,action,target_type,target_id,metadata)
     values(invitation.invited_by,invitation.institution_id,'finance.access_granted','user',p_auth_user_id::text,
-      jsonb_build_object('permissions',to_jsonb(array['view','record','reconcile'])));
+      jsonb_build_object('permissions',to_jsonb(array['view','record','edit_draft','approve','post','reverse','reconcile'])));
   end if;
 
   update public.institution_staff_directory set status='active',updated_at=now()
