@@ -80,8 +80,8 @@ export default function InstitutionStaffAccess({ institutionId, notify }: Props)
     finally {setBusy(false);}
   };
 
-  const teachingStaff=directory.filter((item)=>item.staff_category==='teaching');
-  const nonTeachingStaff=directory.filter((item)=>item.staff_category==='non_teaching');
+  const teachingStaff=directory.filter((item)=>item.staff_category==='teaching'&&item.status!=='inactive');
+  const nonTeachingStaff=directory.filter((item)=>item.staff_category==='non_teaching'&&item.status!=='inactive');
   const pendingTeaching=invitations.filter((item)=>item.staff_category==='teaching'&&item.status==='pending');
   const pendingNonTeaching=invitations.filter((item)=>item.staff_category==='non_teaching'&&item.status==='pending');
 
