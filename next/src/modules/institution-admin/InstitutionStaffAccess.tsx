@@ -30,7 +30,7 @@ const nonTeachingRoles: [Appointment,string][] = [
 const teachingAppointments: [Appointment,string][] = [
   ['principal','Principal'], ['deputy_principal','Deputy Principal'],
   ['head_of_department','Head of Department'], ['examinations_officer','Examinations Officer'],
-  ['timetable_coordinator','Timetable Coordinator'], ['clinical_instructor','Clinical Instructor'],
+  ['clinical_instructor','Clinical Instructor'],
   ['clinical_placement_coordinator','Clinical Placement Coordinator'],
   ['skills_lab_instructor','Skills Laboratory Instructor'], ['research_coordinator','Research Coordinator'],
   ['quality_assurance_officer','Quality Assurance Officer'], ['ict_technician','ICT Technician'],
