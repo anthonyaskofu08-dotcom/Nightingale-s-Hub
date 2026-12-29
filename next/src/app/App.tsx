@@ -6,7 +6,7 @@ import StudentScreens from '../modules/student/StudentScreens';
 import LecturerScreens from '../modules/lecturer/LecturerScreens';
 import type { Portal, ProgrammeId, ScreenId, StudentPathway } from '../data/models';
 import type { Session } from '@supabase/supabase-js';
-import AuthScreens from '../modules/identity/AuthScreens';
+import AuthScreens, { StaffInvitationSetup } from '../modules/identity/AuthScreens';
 import { isSupabaseConfigured, requireSupabase } from '../services/supabase/client';
 import { getMyInstitutionStaffAccess, signOut } from '../services/identity/auth';
 import { getStaffAccessAllowedScreens, type StaffAccessProfile } from '../data/institutionStaffAccess';
@@ -146,7 +146,7 @@ export default function App() {
     return () => { active = false; };
   }, [session, passwordRecovery]);
 
-  if (location.pathname === '/reset-password') return <AuthScreens recoveryValid={passwordRecovery} onSession={(nextSession) => setSession(nextSession)} />;
+  if (location.pathname === '/reset-password') return <AuthScreens recoveryValid={passwordRecovery} onSession={(nextSession) => setSession(nextSession)} />;\n  if (session && location.pathname === '/staff-invitation') return <StaffInvitationSetup onComplete={() => { void signOut().then(() => location.replace('/login/staff')); }} />;
   if (session && location.pathname === '/invitation') return <LinkInstitutionInvitation session={session} onLinked={() => location.replace('/')}/>;
   if (session && !roleReady && !accessError) return <main className="identity-page"><p>Loading your secure account permissions...</p></main>;
   if (session && !accessError) return <ApplicationShell key={`${portal}-${pathway}`} authenticated userId={session.user.id} displayName={String(session.user.user_metadata?.display_name ?? session.user.email ?? 'My account')} onLogout={() => { void signOut().catch((error: unknown) => { console.error("[Nightingale] Sign out failed:", error); window.alert("We could not complete sign out. Please check your connection and try again."); }); }} initialPortal={portal} initialPathway={pathway} staffAccessProfiles={staffAccessProfiles}/>;
