@@ -62,10 +62,11 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
       const isInstitutionAdmin = roleRows.some((row) => row.role === 'institution_admin');
       const isInstitutionTutor = roleRows.some((row) => (row.role === 'tutor' || row.role === 'lecturer') && Boolean(row.institution_id));
       const hasTimetableAppointment = timetableAppointments.length > 0;
+      const managedInstitutionIds = [...new Set([...roleRows.filter((row) => row.role === 'institution_admin').map((row) => row.institution_id), ...timetableAppointments.map((row) => row.institution_id)].filter((id): id is string => Boolean(id)))];
       const independent = roleRows.some((row) => row.role === 'independent_lecturer' && row.institution_id === null);
       const institutionWideManager = role === 'global_admin' || isInstitutionAdmin || hasTimetableAppointment;
       setIsIndependentLecturer(independent);
-      setCanManage(institutionWideManager || isInstitutionTutor || (role === 'lecturer' && independent));
+      setCanManage(institutionWideManager || isInstitutionTutor || independent);
 
       let unitRows: Offering[] = [];
       const useTutorScope = role === 'lecturer' || (role === 'admin' && !institutionWideManager && isInstitutionTutor);
@@ -91,6 +92,7 @@ export default function TimetableWorkspace({ role, institutionId }: { role: Port
         if (unitsError && !missingSchema(unitsError) && unitsError.code !== '42501') throw unitsError;
         unitRows = (data ?? []) as unknown as Offering[];
         if (unitsError) setSchemaNotice('Institution timetable data is waiting for the academic database setup.');
+        if (role !== 'global_admin' && managedInstitutionIds.length) unitRows = unitRows.filter((row) => managedInstitutionIds.includes(row.institution_id));
         if (institutionId) unitRows = unitRows.filter((row) => row.institution_id === institutionId);
       }
       setOfferings(unitRows);
