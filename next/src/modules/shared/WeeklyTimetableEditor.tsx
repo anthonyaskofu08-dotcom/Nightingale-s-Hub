@@ -51,6 +51,8 @@ export default function WeeklyTimetableEditor({ role, institutionId }: { role: P
   const [editing, setEditing] = useState(false);
   const [isSchoolAdmin, setIsSchoolAdmin] = useState(false);
   const [publishableProgrammes, setPublishableProgrammes] = useState<string[]>([]);
+  const [editableProgrammes, setEditableProgrammes] = useState<string[]>([]);
+  const [isInstitutionWideReader, setIsInstitutionWideReader] = useState(false);
 
   const selectedOfferingOptions = useMemo(
     () => offerings.filter((item) => item.programme_id === selectedProgramme && item.academic_term_id === selectedTerm),
@@ -75,14 +77,16 @@ export default function WeeklyTimetableEditor({ role, institutionId }: { role: P
         setInstitution(null); setTimetables([]); setProgrammes([]); setTerms([]); setOfferings([]);
         return;
       }
-      const [institutionResult, programmeResult, termResult, offeringResult, timetableResult, permissionResult, appointmentResult] = await Promise.all([
+      const [institutionResult, programmeResult, termResult, offeringResult, timetableResult, permissionResult, appointmentResult, allocationResult, enrolmentResult] = await Promise.all([
         client.from('institutions').select('id,name').eq('id', targetInstitution).maybeSingle(),
         client.from('institution_programme_offerings').select('programme_id,programmes(name)').eq('institution_id', targetInstitution).eq('status', 'active'),
         client.from('institution_academic_terms').select('id,academic_year,semester').eq('institution_id', targetInstitution).order('starts_on', { ascending: false }),
         client.from('institution_unit_offerings').select('id,programme_id,academic_term_id,class_name,academic_units(code,name)').eq('institution_id', targetInstitution).eq('status', 'active'),
         client.from('institution_weekly_timetables').select('id,institution_id,programme_id,academic_term_id,title,days,periods,entries,status,published_at,created_by,programmes(name),institution_academic_terms(academic_year,semester)').eq('institution_id', targetInstitution).order('updated_at', { ascending: false }),
         client.from('role_assignments').select('role').eq('user_id', auth.user?.id ?? '').eq('institution_id', targetInstitution).eq('status', 'active'),
-        client.from('institution_staff_access').select('programme_id').eq('user_id', auth.user?.id ?? '').eq('institution_id', targetInstitution).eq('access_profile', 'head_of_department').eq('status', 'active'),
+        client.from('institution_staff_access').select('access_profile,programme_id').eq('user_id', auth.user?.id ?? '').eq('institution_id', targetInstitution).eq('status', 'active'),
+        client.from('lecturer_unit_allocations').select('unit_offering_id,institution_unit_offerings(programme_id)').eq('institution_id', targetInstitution).eq('lecturer_id', auth.user?.id ?? '').eq('status', 'active'),
+        client.from('student_unit_enrolments').select('unit_offering_id,institution_unit_offerings(programme_id)').eq('institution_id', targetInstitution).eq('student_id', auth.user?.id ?? '').eq('status', 'enrolled'),
       ]);
       if (institutionResult.error) throw institutionResult.error;
       if (programmeResult.error) throw programmeResult.error;
@@ -91,10 +95,29 @@ export default function WeeklyTimetableEditor({ role, institutionId }: { role: P
       if (timetableResult.error) throw timetableResult.error;
       if (permissionResult.error) throw permissionResult.error;
       if (appointmentResult.error) throw appointmentResult.error;
-      setIsSchoolAdmin((permissionResult.data ?? []).some((row) => row.role === 'institution_admin'));
-      setPublishableProgrammes((appointmentResult.data ?? []).map((row) => row.programme_id).filter((id): id is string => Boolean(id)));
+      if (allocationResult.error) throw allocationResult.error;
+      if (enrolmentResult.error) throw enrolmentResult.error;
+      const isAdmin = (permissionResult.data ?? []).some((row) => row.role === 'institution_admin');
+      const profiles = appointmentResult.data ?? [];
+      const hodIds = profiles.filter((row) => row.access_profile === 'head_of_department').map((row) => row.programme_id).filter((id): id is string => Boolean(id));
+      const isWideReader = role === 'global_admin' || profiles.some((row) => row.access_profile === 'principal' || row.access_profile === 'deputy_principal');
+      const linkedProgrammeIds = (rows: { institution_unit_offerings: { programme_id: string } | { programme_id: string }[] | null }[]) => rows.flatMap((row) => {
+        const linked = row.institution_unit_offerings;
+        return Array.isArray(linked) ? linked.map((item) => item.programme_id) : linked?.programme_id ? [linked.programme_id] : [];
+      });
+      const allocatedIds = linkedProgrammeIds((allocationResult.data ?? []) as unknown as { institution_unit_offerings: { programme_id: string } | { programme_id: string }[] | null }[]);
+      const enrolledIds = linkedProgrammeIds((enrolmentResult.data ?? []) as unknown as { institution_unit_offerings: { programme_id: string } | { programme_id: string }[] | null }[]);
+      const allProgrammes = (programmeResult.data ?? []) as unknown as Programme[];
+      const visibleIds = isAdmin || isWideReader ? allProgrammes.map((item) => item.programme_id)
+        : role === 'student' ? enrolledIds : hodIds.length ? hodIds : allocatedIds;
+      const uniqueVisibleIds = [...new Set(visibleIds)];
+      const visibleProgrammes = allProgrammes.filter((item) => uniqueVisibleIds.includes(item.programme_id));
+      setIsSchoolAdmin(isAdmin);
+      setIsInstitutionWideReader(isWideReader);
+      setPublishableProgrammes(hodIds);
+      setEditableProgrammes(isAdmin ? allProgrammes.map((item) => item.programme_id) : [...new Set([...hodIds, ...allocatedIds])]);
       setInstitution(institutionResult.data as { id: string; name: string } | null);
-      setProgrammes((programmeResult.data ?? []) as unknown as Programme[]);
+      setProgrammes(visibleProgrammes);
       setTerms((termResult.data ?? []) as Term[]);
       setOfferings((offeringResult.data ?? []) as unknown as Offering[]);
       const rows = (timetableResult.data ?? []).map((row) => ({
@@ -190,8 +213,8 @@ export default function WeeklyTimetableEditor({ role, institutionId }: { role: P
   }
 
   const selected = timetables.find((item) => item.id === selectedId);
-  const canStart = (role === 'admin' || role === 'lecturer') && Boolean(institution?.id);
-  const canEdit = editing && (selected?.status === 'draft' || !selectedId);
+  const canStart = (role === 'admin' || role === 'lecturer') && Boolean(institution?.id) && (isSchoolAdmin || editableProgrammes.length > 0) && !isInstitutionWideReader;
+  const canEdit = editing && (selected?.status === 'draft' || !selectedId) && (isSchoolAdmin || editableProgrammes.includes(selectedProgramme));
   const canPublish = Boolean(selectedId && selected?.status === 'draft' && (isSchoolAdmin || publishableProgrammes.includes(selected.programme_id)));
 
   return <Card>
