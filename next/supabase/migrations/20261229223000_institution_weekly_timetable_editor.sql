@@ -31,6 +31,9 @@ create index if not exists institution_weekly_timetables_scope_idx
   on public.institution_weekly_timetables(institution_id,programme_id,academic_term_id,status);
 create index if not exists institution_weekly_timetables_author_idx
   on public.institution_weekly_timetables(created_by,institution_id);
+create unique index if not exists institution_weekly_timetables_one_published_idx
+  on public.institution_weekly_timetables(institution_id,programme_id,academic_term_id)
+  where status='published';
 
 alter table public.institution_weekly_timetables enable row level security;
 revoke all on public.institution_weekly_timetables from public,anon,authenticated;
@@ -301,6 +304,9 @@ begin
     returning id into saved_id;
     if saved_id is null then raise exception 'This draft is no longer editable by your account'; end if;
   end if;
+  insert into public.audit_events(actor_id,institution_id,action,target_type,target_id,metadata)
+  values(actor,p_institution_id,case when p_timetable_id is null then 'institution_weekly_timetable_draft_created' else 'institution_weekly_timetable_draft_updated' end,
+    'institution_weekly_timetables',saved_id::text,jsonb_build_object('programme_id',p_programme_id,'academic_term_id',p_academic_term_id));
   return saved_id;
 end;
 $function$;
@@ -321,8 +327,15 @@ begin
   if item.status<>'draft' then raise exception 'Only a saved draft can be published'; end if;
   if jsonb_array_length(item.entries)=0 then raise exception 'Add at least one timetable entry before publishing'; end if;
   update public.institution_weekly_timetables
+  set status='archived',updated_at=now(),updated_by=(select auth.uid())
+  where institution_id=item.institution_id and programme_id=item.programme_id
+    and academic_term_id=item.academic_term_id and status='published' and id<>p_timetable_id;
+  update public.institution_weekly_timetables
   set status='published',published_by=(select auth.uid()),published_at=now(),updated_at=now(),updated_by=(select auth.uid())
   where id=p_timetable_id;
+  insert into public.audit_events(actor_id,institution_id,action,target_type,target_id,metadata)
+  values((select auth.uid()),item.institution_id,'institution_weekly_timetable_published',
+    'institution_weekly_timetables',p_timetable_id::text,jsonb_build_object('programme_id',item.programme_id,'academic_term_id',item.academic_term_id));
 end;
 $function$;
 revoke all on function public.publish_institution_weekly_timetable(uuid) from public,anon;
