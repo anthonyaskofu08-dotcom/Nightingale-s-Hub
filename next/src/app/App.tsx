@@ -4,8 +4,6 @@ import { Topbar } from '../components/Topbar';
 import { HeroCarousel } from '../components/ui/HeroCarousel';
 import StudentScreens from '../modules/student/StudentScreens';
 import LecturerScreens from '../modules/lecturer/LecturerScreens';
-import AdminScreens from '../modules/institution-admin/AdminScreens';
-import { accessCodes as initialCodes, programmesDemo as initialProgrammes, students as initialStudents } from '../data/demo/records';
 import type { Portal, ProgrammeId, ScreenId, StudentPathway } from '../data/models';
 import type { Session } from '@supabase/supabase-js';
 import AuthScreens from '../modules/identity/AuthScreens';
@@ -27,7 +25,6 @@ export default function App() {
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(!isSupabaseConfigured);
   const [roleReady, setRoleReady] = useState(false);
-  const [demo, setDemo] = useState(false);
   const [portal, setPortal] = useState<Portal>('student');
   const [pathway, setPathway] = useState<StudentPathway>('independent');
   const [accessError, setAccessError] = useState('');
@@ -149,14 +146,13 @@ export default function App() {
     return () => { active = false; };
   }, [session, passwordRecovery]);
 
-  if (location.pathname === '/reset-password') return <AuthScreens recoveryValid={passwordRecovery} onSession={(nextSession) => setSession(nextSession)} onDemo={() => setDemo(true)}/>;
+  if (location.pathname === '/reset-password') return <AuthScreens recoveryValid={passwordRecovery} onSession={(nextSession) => setSession(nextSession)} />;
   if (session && location.pathname === '/invitation') return <LinkInstitutionInvitation session={session} onLinked={() => location.replace('/')}/>;
   if (session && !roleReady && !accessError) return <main className="identity-page"><p>Loading your secure account permissions...</p></main>;
-  if (session && !accessError) return <DemoApp key={`${portal}-${pathway}`} authenticated userId={session.user.id} displayName={String(session.user.user_metadata?.display_name ?? session.user.email ?? 'My account')} onLogout={() => { void signOut().catch((error: unknown) => { console.error("[Nightingale] Sign out failed:", error); window.alert("We could not complete sign out. Please check your connection and try again."); }); }} initialPortal={portal} initialPathway={pathway} staffAccessProfiles={staffAccessProfiles}/>;
-  if (demo) return <DemoApp onLogout={() => setDemo(false)} initialPortal="student" initialPathway="independent"/>;
+  if (session && !accessError) return <ApplicationShell key={`${portal}-${pathway}`} authenticated userId={session.user.id} displayName={String(session.user.user_metadata?.display_name ?? session.user.email ?? 'My account')} onLogout={() => { void signOut().catch((error: unknown) => { console.error("[Nightingale] Sign out failed:", error); window.alert("We could not complete sign out. Please check your connection and try again."); }); }} initialPortal={portal} initialPathway={pathway} staffAccessProfiles={staffAccessProfiles}/>;
   if (!ready) return <main className="identity-page"><p>Loading secure account session...</p></main>;
   if (session && accessError) return <main className="identity-page"><div className="identity-card"><h1>{session.user.user_metadata?.registration_path === 'institution_applicant' ? 'Application pending review' : 'Account access'}</h1><p>{session.user.user_metadata?.registration_path === 'institution_applicant' ? 'Your email-confirmed institution application is submitted for review. No institution administrator access is active until verification and approval.' : accessError}</p><button className="button" onClick={() => void signOut()}>Log out</button></div></main>;
-  return <AuthScreens recoveryValid={passwordRecovery} onSession={(nextSession) => setSession(nextSession)} onDemo={() => setDemo(true)}/>;
+  return <AuthScreens recoveryValid={passwordRecovery} onSession={(nextSession) => setSession(nextSession)} />;
 }
 
 const labels: Record<ScreenId, string> = {
@@ -168,9 +164,9 @@ const labels: Record<ScreenId, string> = {
   'content-management': 'Platform Content Management', users: 'Platform User Management', institutions: 'Institution Management', 'library-admin': 'Global Academic Library', 'knowledge-engine': 'Knowledge Engine', 'resource-review': 'Resource Approval Queue', moderation: 'Content Moderation', 'publications-admin': 'Nightingale Publications Administration', 'shorts-admin': 'Nightingale Shorts Administration', 'platform-analytics': 'Platform Analytics', 'audit-log': 'Audit Log', 'announcements-admin': 'Platform Announcements', support: 'Support and Exceptional Cases', settings: 'System Configuration', 'system-activity': 'Administrator Activity History',
 };
 
-function DemoApp({ authenticated = false, userId, displayName, onLogout, initialPortal, initialPathway, staffAccessProfiles = [] }: { authenticated?: boolean; userId?: string; displayName?: string; onLogout: () => void; initialPortal: Portal; initialPathway: StudentPathway; staffAccessProfiles?: StaffAccessProfile[] }) {
-  const [portal, setPortal] = useState<Portal>(initialPortal);
-  const [pathway, setPathway] = useState<StudentPathway>(initialPathway);
+function ApplicationShell({ authenticated = false, userId, displayName, onLogout, initialPortal, initialPathway, staffAccessProfiles = [] }: { authenticated?: boolean; userId?: string; displayName?: string; onLogout: () => void; initialPortal: Portal; initialPathway: StudentPathway; staffAccessProfiles?: StaffAccessProfile[] }) {
+  const [portal] = useState<Portal>(initialPortal);
+  const [pathway] = useState<StudentPathway>(initialPathway);
   const [screen, setScreen] = useState<ScreenId>('overview');
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 820px)').matches);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -180,9 +176,6 @@ function DemoApp({ authenticated = false, userId, displayName, onLogout, initial
   const [bookmarks, setBookmarks] = useState<string[]>(['d2']);
   const [fileName, setFileName] = useState('');
   const [toast, setToast] = useState('');
-  const [demoStudents, setDemoStudents] = useState(initialStudents);
-  const [demoProgrammes, setDemoProgrammes] = useState(initialProgrammes);
-  const [demoCodes, setDemoCodes] = useState(initialCodes);
   const titleRef = useRef<HTMLDivElement>(null);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -291,19 +284,15 @@ function DemoApp({ authenticated = false, userId, displayName, onLogout, initial
     setScreen(next);
     titleRef.current?.focus();
   };
-  const changePortal = (next: Portal) => {
-    setPortal(next);
-    setScreen('overview');
-  };
   const toggleBookmark = (id: string) => {
     setBookmarks((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
-    notify(bookmarks.includes(id) ? 'Removed from saved resources in this preview.' : 'Saved for this preview session.');
+    notify(bookmarks.includes(id) ? 'Removed from saved resources.' : 'Added to saved resources.');
   };
 
   return <div className="app-shell">
     <Sidebar portal={portal} activeScreen={screen} isOpen={menuOpen} mobile={mobile} onNavigate={navigate} onClose={() => setMenuOpen(false)} authenticated={authenticated} displayName={displayName} staffAccessProfiles={staffAccessProfiles}/>
     <main className="main-content" inert={mobile && menuOpen}>
-      <Topbar portal={portal} pathway={pathway} title={labels[screen]} titleRef={titleRef} menuOpen={menuOpen} menuButtonRef={menuButtonRef} onMenuToggle={() => setMenuOpen((value) => !value)} onPortalChange={changePortal} onPathwayChange={setPathway} demoMode={!authenticated} onLogout={onLogout} displayName={displayName} academicDetails={academicDetails} onOverview={() => navigate('overview')} onNavigate={navigate}/>
+      <Topbar portal={portal} title={labels[screen]} titleRef={titleRef} menuOpen={menuOpen} menuButtonRef={menuButtonRef} onMenuToggle={() => setMenuOpen((value) => !value)} onLogout={onLogout} displayName={displayName} academicDetails={academicDetails} onOverview={() => navigate('overview')} onNavigate={navigate}/>
       <div className="content">
 
         {screen === 'overview' && <HeroCarousel />}
@@ -321,8 +310,7 @@ function DemoApp({ authenticated = false, userId, displayName, onLogout, initial
          />}
         {!hasModuleWorkspace(screen) && portal === 'admin' && authenticated && ['overview','profile','programmes','academics'].includes(screen) && <InstitutionAdministration screen={screen} notify={notify} staffAccessProfiles={staffAccessProfiles.filter((profile) => profile !== 'independent_lecturer' && profile !== 'institution_lecturer')}/>}
         {!hasModuleWorkspace(screen) && portal === 'global_admin' && authenticated && <GlobalAdminScreens screen={screen} notify={notify}/>}
-        {!hasModuleWorkspace(screen) && portal === 'global_admin' && !authenticated && <section className="panel callout-card"><p className="eyebrow">GLOBAL ADMINISTRATION - PREVIEW</p><h2>Sign in required for platform governance</h2><p className="muted">Global administrator tools operate strictly on authenticated server records and are not simulated in demo mode.</p></section>}
-        {!hasModuleWorkspace(screen) && portal === 'admin' && (!authenticated || !['overview','profile','programmes','students','lecturers','academics','records','invitations'].includes(screen)) && <AdminScreens screen={screen} notify={notify} programmes={demoProgrammes} addProgramme={(name) => setDemoProgrammes((items) => [...items, { name, award: 'Unspecified demo award', learners: '0', status: 'Demo draft' }])} students={demoStudents} addStudent={(name) => setDemoStudents((items) => [...items, { name, id: `DEMO-${items.length + 1}`, programme: 'Not assigned', level: 'Unassigned', status: 'Demo only' }])} codes={demoCodes} addCode={() => setDemoCodes((items) => [...items, { code: `PREVIEW-${String(items.length + 1).padStart(2, '0')}`, programme: 'Unassigned demo programme', places: '0 / 0', expiry: 'Not set', status: 'Not valid' }])} revokeCode={(code) => { setDemoCodes((items) => items.map((item) => item.code === code ? { ...item, status: 'Revoked locally - demo' } : item)); notify('Code marked revoked in this preview only; it was never a valid access code.'); }}/>}
+        {!hasModuleWorkspace(screen) && portal === 'admin' && authenticated && !['overview','profile','programmes','students','lecturers','academics','records','invitations'].includes(screen) && <section className="panel callout-card"><h2>Workspace not yet connected</h2><p className="muted">This section is not currently connected to live institutional records. No sample records or simulated changes are shown here.</p></section>}
       </div>
     </main>
     {toast && <div className="toast" role="status" aria-live="polite">{toast}</div>}
