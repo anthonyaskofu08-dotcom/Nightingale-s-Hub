@@ -310,6 +310,11 @@ export default function WeeklyTimetableEditor({ role, institutionId }: { role: P
                           {Array.from({ length: draft.periods.length - periodIndex }, (_, i) => i + 1).map((value) => <option key={value} value={value}>{value}</option>)}
                         </select>
                       </label>
+                      <div className="timetable-cell-content timetable-print-cell">
+                        <strong>{entry?.title || offering?.academic_units.name || '—'}</strong>
+                        {entry?.classGroup && <small>{entry.classGroup}</small>}
+                        {offering && <small>{offering.academic_units.code}</small>}
+                      </div>
                     </div> : <div className="timetable-cell-content">
                       <strong>{entry?.title || offering?.academic_units.name || '—'}</strong>
                       {entry?.classGroup && <small>{entry.classGroup}</small>}
