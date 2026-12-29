@@ -36,8 +36,6 @@ const teachingAppointments: [Appointment,string][] = [
   ['quality_assurance_officer','Quality Assurance Officer'], ['ict_technician','ICT Technician'],
 ];
 
-const appointmentLabels = Object.fromEntries([...nonTeachingRoles,...teachingAppointments]) as Record<Appointment,string>;
-
 export default function InstitutionStaffAccess({ institutionId, notify }: Props) {
   const [directory, setDirectory] = useState<InstitutionStaffDirectoryEntry[]>([]);
   const [accessRows, setAccessRows] = useState<StaffResponsibility[]>([]);
