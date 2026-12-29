@@ -22,13 +22,12 @@ Deno.serve(async (request) => {
 
     let userId:string;
     let alreadyVerified=false;
-    const existing=await admin.auth.admin.getUserByEmail(email);
-    if(existing.error && !String(existing.error.message??'').toLowerCase().includes('not found')) {
-      return respond({error:'The staff account could not be checked.'},503);
-    }
-    if(existing.data.user) {
-      userId=existing.data.user.id;
-      alreadyVerified=Boolean(existing.data.user.email_confirmed_at);
+    const existing=await admin.rpc('lookup_auth_user_by_email',{p_email:email});
+    if(existing.error)return respond({error:'The staff account could not be checked.'},503);
+    const existingUser=(existing.data??[])[0] as {user_id:string;email_confirmed_at:string|null}|undefined;
+    if(existingUser) {
+      userId=existingUser.user_id;
+      alreadyVerified=Boolean(existingUser.email_confirmed_at);
       if(!alreadyVerified) return respond({error:'An invitation is already pending for this email. Ask the person to use the latest invitation or wait for it to expire.'},409);
       const activeRoles=await admin.from('role_assignments').select('role,institution_id').eq('user_id',userId).eq('status','active');
       if(activeRoles.error)return respond({error:'Existing account permissions could not be checked.'},503);
