@@ -165,8 +165,8 @@ const labels: Record<ScreenId, string> = {
 };
 
 function ApplicationShell({ authenticated = false, userId, displayName, onLogout, initialPortal, initialPathway, staffAccessProfiles = [] }: { authenticated?: boolean; userId?: string; displayName?: string; onLogout: () => void; initialPortal: Portal; initialPathway: StudentPathway; staffAccessProfiles?: StaffAccessProfile[] }) {
-  const [portal, setPortal] = useState<Portal>(initialPortal);
-  const [pathway, setPathway] = useState<StudentPathway>(initialPathway);
+  const [portal] = useState<Portal>(initialPortal);
+  const [pathway] = useState<StudentPathway>(initialPathway);
   const [screen, setScreen] = useState<ScreenId>('overview');
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 820px)').matches);
   const [menuOpen, setMenuOpen] = useState(false);
