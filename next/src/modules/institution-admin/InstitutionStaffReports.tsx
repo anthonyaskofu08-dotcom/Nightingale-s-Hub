@@ -27,8 +27,8 @@ export default function InstitutionStaffReports(){
     setAppointments(active.map(row=>({access_profile:row.access_profile,role_title:row.role_title})));
     const roles=await requireSupabase().from('role_assignments').select('role').eq('user_id',user.data.user?.id??'').eq('status','active');
     if(roles.error)throw roles.error;
-    setCanReview(roles.data.some(row=>row.role==='institution_admin')||active.some(row=>['principal','deputy_principal'].includes(row.access_profile)));
-    setIsTutor(roles.data.some(row=>row.role==='tutor'));
+    setCanReview((roles.data??[]).some(row=>row.role==='institution_admin')||active.some(row=>['principal','deputy_principal'].includes(row.access_profile)));
+    setIsTutor((roles.data??[]).some(row=>row.role==='tutor'));
   },[institutionId]);
 
   useEffect(()=>{void reload().catch(cause=>setError(cause instanceof Error?cause.message:'Staff reporting access could not be loaded.'));},[reload]);
