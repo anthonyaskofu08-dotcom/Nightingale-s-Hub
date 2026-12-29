@@ -40,12 +40,14 @@ export default function InstitutionStaffAccess({ institutionId, notify }: Props)
   const [error, setError] = useState('');
 
   const reload = async () => {
-    const [staff, pending, programmeResult] = await Promise.all([
+    const [staff, responsibilities, pending, programmeResult] = await Promise.all([
       getInstitutionStaffDirectory(institutionId),
+      getInstitutionStaffAccess(institutionId),
       getInstitutionStaffInvitations(institutionId),
       requireSupabase().from('institution_programme_offerings').select('programme_id,programmes(name)').eq('institution_id',institutionId).eq('status','active'),
     ]);
     setDirectory(staff);
+    setAccessRows(responsibilities);
     setInvitations(pending);
     if (programmeResult.error) throw programmeResult.error;
     setProgrammes((programmeResult.data ?? []).flatMap((row) => {
