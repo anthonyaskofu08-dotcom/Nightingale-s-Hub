@@ -3,7 +3,7 @@ export type StudentPathway = 'independent' | 'institutional';
 export type ProgrammeId = 'diploma-nursing' | 'bscn';
 export type ScreenId =
   | 'overview' | 'catalogue' | 'learning' | 'saved' | 'materials' | 'workspace' | 'activity' | 'profile'
-  | 'subjects' | 'resources' | 'upload' | 'students-activity' | 'programmes' | 'students' | 'lecturers' | 'codes' | 'academics' | 'records' | 'invitations' | 'registrations' | 'catalogue-admin' | 'recovery-cases'
+  | 'subjects' | 'resources' | 'upload' | 'students-activity' | 'student-records' | 'programmes' | 'students' | 'lecturers' | 'codes' | 'academics' | 'records' | 'invitations' | 'registrations' | 'catalogue-admin' | 'recovery-cases'
   | 'exams' | 'research' | 'assignments' | 'case-studies' | 'pharmacology' | 'anatomy-lab' | 'ai-tutor' | 'progress' | 'notifications' | 'subscription' | 'publications' | 'shorts'
   | 'question-bank' | 'assessment-prep' | 'assignment-support' | 'teaching-history'
   | 'academic-years' | 'intakes' | 'institution-subscription' | 'institution-analytics' | 'announcements' | 'timetable'
