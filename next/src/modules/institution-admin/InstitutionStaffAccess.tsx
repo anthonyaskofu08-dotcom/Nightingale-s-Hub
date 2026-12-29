@@ -3,9 +3,12 @@ import { Button, Card } from '../../components/ui/Primitives';
 import { requireSupabase } from '../../services/supabase/client';
 import {
   createInstitutionStaffInvitation,
+  getInstitutionStaffAccess,
+  manageInstitutionStaffAccess,
   getInstitutionStaffDirectory,
   getInstitutionStaffInvitations,
   revokeInstitutionStaffInvitation,
+  type InstitutionStaffAccess as StaffResponsibility,
   type InstitutionStaffDirectoryEntry,
   type InstitutionStaffInvitation,
 } from '../../services/identity/auth';
@@ -22,6 +25,7 @@ const nonTeachingRoles = [
 
 export default function InstitutionStaffAccess({ institutionId, notify }: Props) {
   const [directory, setDirectory] = useState<InstitutionStaffDirectoryEntry[]>([]);
+  const [accessRows, setAccessRows] = useState<StaffResponsibility[]>([]);
   const [invitations, setInvitations] = useState<InstitutionStaffInvitation[]>([]);
   const [programmes, setProgrammes] = useState<Programme[]>([]);
   const [staffCategory, setStaffCategory] = useState<'teaching'|'non_teaching'>('teaching');
@@ -73,6 +77,16 @@ export default function InstitutionStaffAccess({ institutionId, notify }: Props)
     finally {setBusy(false);}
   };
 
+  const revokeResponsibility = async (row:StaffResponsibility) => {
+    setBusy(true);setError('');
+    try {
+      await manageInstitutionStaffAccess({action:'revoke',institutionId,userId:row.user_id,accessProfile:row.access_profile});
+      notify('Staff responsibility removed.');
+      await reload();
+    } catch(cause) { setError(cause instanceof Error ? cause.message : 'Responsibility could not be removed.'); }
+    finally {setBusy(false);}
+  };
+
   const revoke = async (item:InstitutionStaffInvitation) => {
     setBusy(true);setError('');
     try { await revokeInstitutionStaffInvitation(institutionId,item.id);notify('Staff invitation revoked.');await reload(); }
@@ -88,7 +102,7 @@ export default function InstitutionStaffAccess({ institutionId, notify }: Props)
   const staffList=(title:string,rows:InstitutionStaffDirectoryEntry[],pending:InstitutionStaffInvitation[]) => (
     <Card><h2>{title}</h2>
       {rows.length===0&&pending.length===0?<p className="muted">No staff added yet.</p>:<>
-        {rows.map((item)=><div className="list-row" key={item.user_id}><div><b>{item.display_name}</b><small>{item.staff_number} · {item.email}</small><small>{item.job_title||item.assigned_role||'Staff'}{item.department?' · '+item.department:''} · {item.status}</small></div></div>)}
+        {rows.map((item)=><div className="list-row" key={item.user_id}><div><b>{item.display_name}</b><small>{item.staff_number} · {item.email}</small><small>{item.job_title||item.assigned_role?.replaceAll('_',' ')||'Staff'}{item.department?' · '+item.department:''} · {item.status}</small>{accessRows.filter((row)=>row.user_id===item.user_id&&row.status==='active').map((row)=><div className="button-row" key={row.id}><small>{row.role_title}</small><Button disabled={busy} onClick={()=>void revokeResponsibility(row)}>Remove responsibility</Button></div>)}</div></div>)}
         {pending.map((item)=><div className="list-row" key={item.id}><div><b>{item.email}</b><small>{item.staff_number} · {item.teaching_role??item.access_profile?.replaceAll('_',' ')}</small><small>Invitation pending · expires {new Date(item.expires_at).toLocaleDateString()}</small></div><Button disabled={busy} onClick={()=>void revoke(item)}>Revoke</Button></div>)}
       </>}
     </Card>
