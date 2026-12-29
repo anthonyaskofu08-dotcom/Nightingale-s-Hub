@@ -24,8 +24,8 @@ create table if not exists public.institution_staff_invitations (
     (staff_category='teaching' and teaching_role is not null and access_profile is null)
     or
     (staff_category='non_teaching' and teaching_role is null and access_profile is not null)
-  ),
- );
+  )
+);
 alter table public.institution_staff_directory
   add column if not exists staff_category text not null default 'non_teaching'
     check (staff_category in ('teaching','non_teaching')),
