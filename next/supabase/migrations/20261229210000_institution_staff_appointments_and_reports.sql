@@ -328,20 +328,7 @@ create policy assessment_attempts_assigned_teaching_read
     exists (
       select 1 from public.assessments a
       where a.id=assessment_attempts.assessment_id
-        and (
-          (a.unit_offering_id is not null and exists (
-            select 1 from public.lecturer_unit_allocations la
-            where la.institution_id=a.institution_id and la.unit_offering_id=a.unit_offering_id
-              and la.lecturer_id=(select auth.uid()) and la.status='active'
-          ))
-          or
-          (a.unit_offering_id is null and exists (
-            select 1 from public.tutor_authorizations ta
-            where ta.institution_id=a.institution_id and ta.tutor_user_id=(select auth.uid())
-              and ta.status='active' and lower(trim(ta.subject_name))=lower(trim(a.unit_name))
-              and (ta.programme_id is null or ta.programme_id=a.programme_id)
-          ))
-        )
+        and private.is_tutor_assigned_to_student(a.institution_id,assessment_attempts.student_id)
     )
   );
 
@@ -383,20 +370,15 @@ create policy institutional_records_assigned_tutor_read
 -- Tutors can read historical results only for unit offerings assigned to them.
 create policy historical_results_assigned_teaching_read
   on public.historical_academic_results for select to authenticated
-  using (
-    exists (
-      select 1 from public.lecturer_unit_allocations la
-      where la.institution_id=historical_academic_results.institution_id
-        and la.unit_offering_id=historical_academic_results.unit_offering_id
-        and la.lecturer_id=(select auth.uid()) and la.status='active'
-    )
-    or exists (
-      select 1 from public.tutor_authorizations ta
-      where ta.institution_id=historical_academic_results.institution_id
-        and ta.tutor_user_id=(select auth.uid()) and ta.status='active'
-        and lower(trim(ta.subject_name))=lower(trim(historical_academic_results.unit_name))
-    )
-  );
+  using (private.is_tutor_assigned_to_student(institution_id,student_id));
+
+create policy student_unit_results_assigned_teaching_read
+  on public.student_unit_result_snapshots for select to authenticated
+  using (private.is_tutor_assigned_to_student(institution_id,student_id));
+
+create policy student_unit_results_institution_read
+  on public.student_unit_result_snapshots for select to authenticated
+  using (private.has_institution_permission(institution_id,'academics.read'));
 
 -- A flexible essay-style reporting channel for duties that should not be forced into rigid modules.
 create table if not exists public.institution_staff_reports (
