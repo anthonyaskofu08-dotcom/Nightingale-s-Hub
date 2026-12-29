@@ -350,6 +350,8 @@ as $function$
     or private.has_institution_permission(target_institution,required_permission)
     or exists(
       select 1 from public.institution_staff_access h
+      join public.institution_memberships m on m.institution_id=h.institution_id and m.user_id=h.user_id and m.status='active'
+      join public.role_assignments r on r.institution_id=h.institution_id and r.user_id=h.user_id and r.role in ('tutor','lecturer') and r.status='active'
       where h.user_id=(select auth.uid()) and h.institution_id=target_institution
         and h.access_profile='head_of_department' and h.status='active'
         and (h.programme_id is null or h.programme_id=target_programme)
