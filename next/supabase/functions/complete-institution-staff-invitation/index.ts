@@ -21,6 +21,8 @@ Deno.serve(async (request) => {
     }
     const result=await admin.rpc('finalize_institution_staff_invitation',{p_auth_user_id:auth.user.id});
     if(result.error)return respond({error:'Your staff invitation could not be activated. It may have expired or been revoked.'},409);
+    const appointments=await admin.rpc('apply_institution_staff_invitation_appointments',{p_auth_user_id:auth.user.id});
+    if(appointments.error)return respond({error:'Your account is active, but the additional staff appointments could not be activated. Contact your School Administrator.'},409);
     return respond({status:'active',...result.data});
   } catch(error){return publicError(error);}
 });
