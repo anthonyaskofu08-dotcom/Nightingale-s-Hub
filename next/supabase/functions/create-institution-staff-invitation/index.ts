@@ -11,7 +11,7 @@ Deno.serve(async (request) => {
     const teachingRole = category === 'teaching' && ['tutor','lecturer'].includes(String(body.teachingRole)) ? String(body.teachingRole) : null;
     const accessProfile = category === 'non_teaching' && ['registrar','head_of_department','examinations_officer','finance_officer','student_affairs_officer','matron','timetable_coordinator'].includes(String(body.accessProfile)) ? String(body.accessProfile) : null;
     const department = String(body.department ?? '').trim().slice(0,120);
-    const jobTitle = String(body.jobTitle ?? '').trim().slice(0,80);
+    const jobTitle = String(body.jobTitle ?? '').trim().slice(0,80);\n    const programmeId = String(body.programmeId ?? '').trim() || null;
     if (!institutionId || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) || displayName.length<2 || displayName.length>160 || !category || (category==='teaching' && !teachingRole) || (category==='non_teaching' && !accessProfile)) {
       return respond({error:'Complete the staff email, name, category and assigned role.'},400);
     }
@@ -47,7 +47,7 @@ Deno.serve(async (request) => {
     const created=await admin.rpc('create_institution_staff_invitation',{
       p_actor_id:actorId,p_institution_id:institutionId,p_auth_user_id:userId,p_email:email,
       p_display_name:displayName,p_department:department,p_job_title:jobTitle,
-      p_staff_category:category,p_teaching_role:teachingRole,p_access_profile:accessProfile,p_expires_at:expiresAt,
+      p_staff_category:category,p_teaching_role:teachingRole,p_access_profile:accessProfile,p_programme_id:programmeId,p_expires_at:expiresAt,
     });
     if(created.error||!created.data?.id) {
       if(!alreadyVerified) await admin.auth.admin.deleteUser(userId);
