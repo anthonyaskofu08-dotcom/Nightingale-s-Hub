@@ -153,7 +153,7 @@ begin
       invitation.institution_id,p_auth_user_id,invitation.access_profile,
       coalesce(nullif(invitation.job_title,''),case invitation.access_profile
         when 'registrar' then 'Receptionist' when 'head_of_department' then 'Head of Department'
-        when 'examinations_officer' then 'Examinations Officer' when 'finance_officer' then 'Finance Officer'
+        when 'examinations_officer' then 'Examinations Officer' when 'finance_officer' then 'Accountant'
         when 'student_affairs_officer' then 'Student Affairs Officer' when 'matron' then 'Matron'
         when 'timetable_coordinator' then 'Timetable Coordinator' end),
       invitation.programme_id,'active',invitation.invited_by,now()
