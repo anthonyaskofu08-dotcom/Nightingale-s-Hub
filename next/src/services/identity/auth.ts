@@ -434,6 +434,7 @@ export async function createInstitutionStaffInvitation(input: {
   staffCategory: 'teaching' | 'non_teaching';
   teachingRole?: 'tutor' | 'lecturer';
   accessProfile?: InstitutionStaffAccess['access_profile'];
+  programmeId?: string;
   department?: string;
   jobTitle?: string;
 }) {
