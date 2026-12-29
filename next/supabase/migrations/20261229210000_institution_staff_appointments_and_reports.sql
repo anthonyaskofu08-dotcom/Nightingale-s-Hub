@@ -68,7 +68,7 @@ begin
     appointment_key:=item->>'appointment';
     programme:=nullif(item->>'programmeId','')::uuid;
     title:=left(trim(coalesce(item->>'title','')),80);
-    if appointment_key not in (
+    if appointment_key is null or appointment_key not in (
       'principal','deputy_principal','head_of_department','examinations_officer',
       'timetable_coordinator','clinical_instructor','clinical_placement_coordinator',
       'skills_lab_instructor','research_coordinator','quality_assurance_officer','ict_technician',
@@ -177,7 +177,7 @@ begin
   if actor is null or not public.is_active_institution_admin(p_institution_id) then
     raise exception 'Only the School Administrator can manage staff appointments';
   end if;
-  if p_action not in ('grant','revoke') then raise exception 'Unsupported appointment action'; end if;
+  if p_action is null or p_action not in ('grant','revoke') then raise exception 'Unsupported appointment action'; end if;
   if p_appointment not in (
     'principal','deputy_principal','head_of_department','examinations_officer',
     'timetable_coordinator','clinical_instructor','clinical_placement_coordinator',
@@ -294,15 +294,15 @@ as $function$
           when 'registrar' then required_permission=any(array['institution.read','students.read','students.manage','records.read','records.manage'])
           when 'principal' then required_permission=any(array['institution.read','students.read','academics.read','assessments.read','reports.read'])
           when 'deputy_principal' then required_permission=any(array['institution.read','students.read','academics.read','assessments.read','reports.read'])
-          when 'head_of_department' then required_permission=any(array['institution.read','academics.read','academics.manage','staff.read','staff.manage','assessments.read','assessments.manage','timetable.read','timetable.manage','invitations.manage','reports.read'])
+          when 'head_of_department' then required_permission=any(array['institution.read','academics.read','academics.manage','staff.read','staff.manage','assessments.read','assessments.manage','timetable.read','timetable.manage','invitations.manage'])
           when 'examinations_officer' then required_permission=any(array['institution.read','assessments.read','assessments.manage','records.read','timetable.read'])
           when 'finance_officer' then required_permission=any(array['finance.view','finance.record','finance.reconcile'])
           when 'student_affairs_officer' then required_permission=any(array['institution.read','students.read','announcements.read','announcements.manage','notifications.read'])
           when 'matron' then required_permission=any(array['institution.read','hostels.read','hostels.manage'])
           when 'timetable_coordinator' then required_permission=any(array['institution.read','academics.read','timetable.read','timetable.manage'])
-          when 'clinical_instructor' then required_permission=any(array['institution.read','academics.read','assessments.read','timetable.read'])
+          when 'clinical_instructor' then required_permission=any(array['institution.read','academics.read','assessments.read'])
           when 'clinical_placement_coordinator' then required_permission=any(array['institution.read'])
-          when 'skills_lab_instructor' then required_permission=any(array['institution.read','academics.read','timetable.read'])
+          when 'skills_lab_instructor' then required_permission=any(array['institution.read','academics.read'])
           when 'research_coordinator' then required_permission=any(array['institution.read'])
           when 'quality_assurance_officer' then required_permission=any(array['institution.read'])
           when 'ict_technician' then required_permission=any(array['institution.read'])
