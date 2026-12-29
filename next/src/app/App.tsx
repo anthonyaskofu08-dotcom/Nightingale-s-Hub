@@ -323,7 +323,7 @@ function ApplicationShell({ authenticated = false, userId, displayName, onLogout
          />}
         {!hasModuleWorkspace(screen) && portal === 'admin' && authenticated && ['overview','profile','programmes','academics'].includes(screen) && <InstitutionAdministration screen={screen} notify={notify} staffAccessProfiles={staffAccessProfiles.filter((profile) => profile !== 'independent_lecturer' && profile !== 'institution_lecturer')}/>}
         {!hasModuleWorkspace(screen) && portal === 'global_admin' && authenticated && <GlobalAdminScreens screen={screen} notify={notify}/>}
-        {!hasModuleWorkspace(screen) && portal === 'admin' && authenticated && !['overview','profile','programmes','students','lecturers','academics','records','invitations'].includes(screen) && <section className="panel callout-card"><h2>Workspace not yet connected</h2><p className="muted">This section is not currently connected to live institutional records. No sample records or simulated changes are shown here.</p></section>}
+        {!hasModuleWorkspace(screen) && portal === 'admin' && authenticated && !['overview','profile','programmes','students','lecturers','academics','records','invitations','subjects','students-activity','student-records','resources','upload'].includes(screen) && <section className="panel callout-card"><h2>Workspace not yet connected</h2><p className="muted">This section is not currently connected to live institutional records. No sample records or simulated changes are shown here.</p></section>}
       </div>
     </main>
     {toast && <div className="toast" role="status" aria-live="polite">{toast}</div>}
