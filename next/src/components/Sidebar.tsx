@@ -40,6 +40,7 @@ export const navigation: Record<
       ['subjects', 'My Teaching Units'],
       ['students-activity', 'My Class Register'],
       ['student-records', 'Student Academic Records'],
+      ['assessment-prep', 'Examinations'],
       ['timetable', 'My Classes and Meetings'],
       ['catalogue', 'Library'],
       ['resources', 'Teaching Materials'],
