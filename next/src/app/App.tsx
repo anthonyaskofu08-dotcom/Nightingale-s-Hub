@@ -169,7 +169,7 @@ export default function App() {
 }
 
 const labels: Record<ScreenId, string> = {
-  overview: 'Overview', catalogue: 'Library', learning: 'Learning Resource', saved: 'Saved Resources', materials: 'My Study Materials', workspace: 'Academic Workspace', activity: 'Learning Activity & Progress', profile: 'My Profile', finance: 'Institution Finance',
+  overview: 'Overview', catalogue: 'Library', learning: 'Learning Resource', saved: 'Saved Resources', materials: 'My Study Materials', workspace: 'Academic Workspace', activity: 'Learning Activity & Progress', profile: 'My Profile', finance: 'Institution Finance', 'staff-reports': 'Institutional Reports', 'results-oversight': 'Academic Results',
   subjects: 'My Subjects', resources: 'Learning Resources', upload: 'Educational Materials', 'students-activity': 'Student Activity', programmes: 'Programme Management', students: 'Student Management', lecturers: 'Staff', codes: 'Access Codes', academics: 'Academic Administration', records: 'Registers and Imports', invitations: 'Account Invitations', registrations: 'Institution Review', 'catalogue-admin': 'Academic Catalogue', 'recovery-cases': 'Exceptional Recovery Cases',
   exams: 'Examination Centre', research: 'Assignment Research', assignments: 'Assignments', 'case-studies': 'Clinical Case Studies', pharmacology: 'Pharmacology Centre', 'anatomy-lab': 'Anatomy and Physiology Lab', 'ai-tutor': 'AI Nursing Tutor', progress: 'Progress Centre', notifications: 'Notifications', subscription: 'My Subscription', publications: 'Nightingale Publications', shorts: 'Shorts',
   'question-bank': 'Question Bank Management', 'assessment-prep': 'Examination Centre', 'assignment-support': 'Assignment Support', 'teaching-history': 'Teaching Activity History',
