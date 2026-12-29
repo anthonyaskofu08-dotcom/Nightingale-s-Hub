@@ -6,7 +6,7 @@ export const staffAccessProfileLabels: Record<StaffAccessProfile, string> = {
   registrar: 'Receptionist',
   head_of_department: 'Head of Department',
   examinations_officer: 'Examinations Officer',
-  finance_officer: 'Finance Officer',
+  finance_officer: 'Accountant',
   student_affairs_officer: 'Student Affairs Officer',
   matron: 'Matron / Hostel Warden',
   timetable_coordinator: 'Timetable Coordinator',
