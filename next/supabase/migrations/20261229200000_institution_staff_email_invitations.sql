@@ -27,6 +27,16 @@ create table if not exists public.institution_staff_invitations (
   unique(institution_id,normalized_email),
   unique(institution_id,normalized_staff_number)
 );
+alter table public.institution_staff_directory
+  add column if not exists staff_category text not null default 'non_teaching'
+    check (staff_category in ('teaching','non_teaching')),
+  add column if not exists assigned_role text;
+
+update public.institution_staff_directory d
+set staff_category='teaching',
+    assigned_role=case when exists(select 1 from public.role_assignments r where r.user_id=d.user_id and r.institution_id=d.institution_id and r.role='lecturer' and r.status='active') then 'lecturer' else 'tutor' end
+where exists(select 1 from public.role_assignments r where r.user_id=d.user_id and r.institution_id=d.institution_id and r.role in ('lecturer','tutor') and r.status='active');
+
 create index if not exists institution_staff_invitations_pending_idx
   on public.institution_staff_invitations(institution_id,status,created_at desc);
 alter table public.institution_staff_invitations enable row level security;
@@ -84,10 +94,10 @@ begin
     p_staff_category,p_teaching_role,p_access_profile,p_actor_id,p_expires_at
   ) returning id into invitation_id;
   insert into public.institution_staff_directory(
-    institution_id,user_id,staff_number,normalized_staff_number,full_name,department,job_title,status,created_by
+    institution_id,user_id,staff_number,normalized_staff_number,full_name,department,job_title,status,created_by,staff_category,assigned_role
   ) values (
     p_institution_id,p_auth_user_id,staff_no,normalized_no,trim(p_display_name),
-    left(trim(coalesce(p_department,'')),120),left(trim(coalesce(p_job_title,'')),80),'inactive',p_actor_id
+    left(trim(coalesce(p_department,'')),120),left(trim(coalesce(p_job_title,'')),80),'inactive',p_actor_id,p_staff_category,coalesce(p_teaching_role,p_access_profile)
   );
   insert into public.audit_events(actor_id,institution_id,action,target_type,target_id,metadata)
   values(p_actor_id,p_institution_id,'institution_staff_invited','institution_staff_invitations',
@@ -179,3 +189,34 @@ end;
 $function$;
 revoke all on function public.revoke_institution_staff_invitation(uuid,uuid) from public,anon,authenticated;
 grant execute on function public.revoke_institution_staff_invitation(uuid,uuid) to service_role;
+
+
+drop function if exists public.list_institution_staff_directory(uuid);
+create function public.list_institution_staff_directory(p_institution_id uuid)
+returns table(
+  user_id uuid,staff_number text,email text,display_name text,department text,job_title text,
+  status text,responsibilities text[],staff_category text,assigned_role text
+)
+language plpgsql stable security definer
+set search_path=pg_catalog,public,auth
+as $function$
+begin
+  if auth.uid() is null or not public.is_active_institution_admin(p_institution_id) then
+    raise exception 'Only the school administrator can view the staff directory';
+  end if;
+  return query
+    select d.user_id,d.staff_number,u.email,d.full_name,d.department,d.job_title,d.status,
+      coalesce(a.responsibilities,'{}'::text[]),d.staff_category,d.assigned_role
+    from public.institution_staff_directory d
+    join auth.users u on u.id=d.user_id
+    left join lateral (
+      select array_agg(distinct x.role_title order by x.role_title) as responsibilities
+      from public.institution_staff_access x
+      where x.institution_id=d.institution_id and x.user_id=d.user_id and x.status='active'
+    ) a on true
+    where d.institution_id=p_institution_id
+    order by d.staff_category,d.staff_number;
+end;
+$function$;
+revoke all on function public.list_institution_staff_directory(uuid) from public,anon;
+grant execute on function public.list_institution_staff_directory(uuid) to authenticated;
