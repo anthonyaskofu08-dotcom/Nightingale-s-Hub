@@ -305,7 +305,7 @@ export type InstitutionStaffAccess = {
   id: string;
   institution_id: string;
   user_id: string;
-  access_profile: 'registrar' | 'head_of_department' | 'examinations_officer' | 'finance_officer' | 'student_affairs_officer' | 'matron' | 'timetable_coordinator';
+  access_profile: 'registrar' | 'head_of_department' | 'examinations_officer' | 'finance_officer' | 'student_affairs_officer' | 'matron' | 'timetable_coordinator' | 'principal' | 'deputy_principal' | 'clinical_instructor' | 'clinical_placement_coordinator' | 'skills_lab_instructor' | 'research_coordinator' | 'quality_assurance_officer' | 'ict_technician' | 'librarian' | 'procurement_officer' | 'human_resources_officer' | 'secretary' | 'stores_officer' | 'maintenance_officer' | 'security_officer' | 'groundskeeper' | 'driver';
   role_title: string;
   staff_number?: string | null;
   programme_id: string | null;
@@ -415,12 +415,23 @@ export async function manageInstitutionStaffAccess(input: {
   return data;
 }
 
+export type InstitutionStaffAppointmentInput = { appointment: InstitutionStaffAccess['access_profile']; programmeId?: string | null; title?: string };
+
+export async function manageInstitutionStaffAppointment(input: { action: 'grant' | 'revoke'; institutionId: string; userId: string; appointment: InstitutionStaffAccess['access_profile']; roleTitle?: string; programmeId?: string | null }) {
+  const { data, error } = await requireSupabase().rpc('manage_institution_staff_appointment', {
+    p_action: input.action, p_institution_id: input.institutionId, p_user_id: input.userId,
+    p_appointment: input.appointment, p_role_title: input.roleTitle ?? null, p_programme_id: input.programmeId ?? null,
+  });
+  if (error) throw error;
+  return data;
+}
+
 export type InstitutionStaffInvitation = {
   id: string;
   email: string;
   staff_number: string;
   staff_category: 'teaching' | 'non_teaching';
-  teaching_role: 'tutor' | 'lecturer' | null;
+  teaching_role: 'tutor' | null;
   access_profile: InstitutionStaffAccess['access_profile'] | null;
   status: 'pending' | 'accepted' | 'revoked' | 'expired';
   expires_at: string;
@@ -432,8 +443,9 @@ export async function createInstitutionStaffInvitation(input: {
   email: string;
   displayName: string;
   staffCategory: 'teaching' | 'non_teaching';
-  teachingRole?: 'tutor' | 'lecturer';
+  teachingRole?: 'tutor';
   accessProfile?: InstitutionStaffAccess['access_profile'];
+  appointments?: InstitutionStaffAppointmentInput[];
   programmeId?: string;
   department?: string;
   jobTitle?: string;
@@ -464,7 +476,7 @@ export async function revokeInstitutionStaffInvitation(institutionId: string, in
 export async function getInstitutionAdminInstitutions() {
   const client = requireSupabase();
   const [roles, delegated] = await Promise.all([
-    client.from('role_assignments').select('institution_id').eq('role', 'institution_admin').eq('status', 'active'),
+    client.from('role_assignments').select('institution_id').in('role', ['institution_admin','institution_staff','tutor','lecturer']).eq('status', 'active'),
     client.from('institution_staff_access').select('institution_id').eq('status', 'active'),
   ]);
   if (roles.error) throw roles.error;
