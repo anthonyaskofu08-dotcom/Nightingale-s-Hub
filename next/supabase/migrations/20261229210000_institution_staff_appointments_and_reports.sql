@@ -7,7 +7,7 @@ alter table public.institution_staff_access
 alter table public.institution_staff_access
   add constraint institution_staff_access_access_profile_check check (access_profile = any(array[
     'registrar','head_of_department','examinations_officer','finance_officer',
-    'student_affairs_officer','matron','timetable_coordinator',
+    'student_affairs_officer','matron',
     'principal','deputy_principal','clinical_instructor','clinical_placement_coordinator',
     'skills_lab_instructor','research_coordinator','quality_assurance_officer','ict_technician',
     'librarian','procurement_officer','human_resources_officer','secretary','stores_officer',
@@ -20,7 +20,7 @@ create table if not exists public.institution_staff_invitation_appointments (
   invitation_id uuid not null references public.institution_staff_invitations(id) on delete cascade,
   appointment text not null check (appointment = any(array[
     'principal','deputy_principal','head_of_department','examinations_officer',
-    'timetable_coordinator','clinical_instructor','clinical_placement_coordinator',
+    'clinical_instructor','clinical_placement_coordinator',
     'skills_lab_instructor','research_coordinator','quality_assurance_officer','ict_technician',
     'registrar','finance_officer','student_affairs_officer','matron','librarian',
     'procurement_officer','human_resources_officer','secretary','stores_officer',
@@ -70,7 +70,7 @@ begin
     title:=left(trim(coalesce(item->>'title','')),80);
     if appointment_key is null or appointment_key not in (
       'principal','deputy_principal','head_of_department','examinations_officer',
-      'timetable_coordinator','clinical_instructor','clinical_placement_coordinator',
+      'clinical_instructor','clinical_placement_coordinator',
       'skills_lab_instructor','research_coordinator','quality_assurance_officer','ict_technician',
       'registrar','finance_officer','student_affairs_officer','matron','librarian',
       'procurement_officer','human_resources_officer','secretary','stores_officer',
@@ -91,7 +91,7 @@ begin
     ) then raise exception 'Choose a teaching appointment for teaching staff'; end if;
     if invitation.staff_category='non_teaching' and appointment_key in (
       'principal','deputy_principal','head_of_department','examinations_officer',
-      'timetable_coordinator','clinical_instructor','clinical_placement_coordinator',
+      'clinical_instructor','clinical_placement_coordinator',
       'skills_lab_instructor','research_coordinator','quality_assurance_officer'
     ) then raise exception 'Choose a non-teaching appointment for non-teaching staff'; end if;
     if appointment_key=invitation.access_profile then continue; end if;
@@ -184,7 +184,7 @@ begin
   if p_action is null or p_action not in ('grant','revoke') then raise exception 'Unsupported appointment action'; end if;
   if p_appointment not in (
     'principal','deputy_principal','head_of_department','examinations_officer',
-    'timetable_coordinator','clinical_instructor','clinical_placement_coordinator',
+    'clinical_instructor','clinical_placement_coordinator',
     'skills_lab_instructor','research_coordinator','quality_assurance_officer','ict_technician',
     'registrar','finance_officer','student_affairs_officer','matron','librarian',
     'procurement_officer','human_resources_officer','secretary','stores_officer',
@@ -196,7 +196,7 @@ begin
   if staff_category='teaching' and p_appointment in ('registrar','finance_officer','student_affairs_officer','matron','librarian','procurement_officer','human_resources_officer','secretary','stores_officer','maintenance_officer','security_officer','groundskeeper','driver') then
     raise exception 'Choose a teaching appointment for teaching staff';
   end if;
-  if staff_category='non_teaching' and p_appointment in ('principal','deputy_principal','head_of_department','examinations_officer','timetable_coordinator','clinical_instructor','clinical_placement_coordinator','skills_lab_instructor','research_coordinator','quality_assurance_officer') then
+  if staff_category='non_teaching' and p_appointment in ('principal','deputy_principal','head_of_department','examinations_officer','clinical_instructor','clinical_placement_coordinator','skills_lab_instructor','research_coordinator','quality_assurance_officer') then
     raise exception 'Choose a non-teaching appointment for non-teaching staff';
   end if;
   if p_programme_id is not null and p_appointment<>'head_of_department' then
