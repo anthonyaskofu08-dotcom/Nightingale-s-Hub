@@ -144,9 +144,13 @@ export function Sidebar({
   const uniqueItems = candidateItems.filter(([id], index, items) =>
     items.findIndex(([candidate]) => candidate === id) === index
   );
-  const visibleItems = (portal === 'admin' && restrictedProfiles.length > 0) || (portal === 'lecturer' && staffAccessProfiles.includes('institution_lecturer'))
-    ? uniqueItems.filter(([id]) => staffScreens.has(id))
-    : uniqueItems;
+  const visibleItems = portal === 'lecturer'
+    ? staffAccessProfiles.includes('institution_lecturer')
+      ? uniqueItems.filter(([id]) => staffScreens.has(id))
+      : uniqueItems.filter(([id]) => !['students-activity','student-records','staff-reports'].includes(id))
+    : portal === 'admin' && restrictedProfiles.length > 0
+      ? uniqueItems.filter(([id]) => staffScreens.has(id))
+      : uniqueItems;
   const fallback = accountDefaults[portal];
 
   const name = authenticated
