@@ -159,7 +159,7 @@ begin
 
   with ordered as (
     select minimum_percentage, maximum_percentage,
-      lag(maximum_percentage) over (order by sort_order) as prior_max
+      lag(maximum_percentage) over (order by minimum_percentage, maximum_percentage) as prior_max
     from jsonb_to_recordset(p_rules) as r(
       minimum_percentage numeric, maximum_percentage numeric, grade_label text,
       classification text, outcome text, sort_order integer
