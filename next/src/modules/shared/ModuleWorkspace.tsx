@@ -540,6 +540,12 @@ export default function ModuleWorkspace({
   staffAccessProfiles?: string[];
   onNavigate: (screen: ScreenId) => void;
 }) {
+  if (screen === 'audit-log') return <PlatformAuditWorkspace/>;
+  if (screen === 'system-activity') return <PlatformAuditWorkspace activityOnly/>;
+  if (screen === 'support') return <PlatformSupportWorkspace/>;
+  if (screen === 'resource-review' || screen === 'library-admin') return <KnowledgeLibraryAdmin onBack={() => onNavigate('content-management')}/>;
+  if (screen === 'moderation' || screen === 'shorts-admin') return <ShortsWorkspace role="global_admin"/>;
+  if (screen === 'publications-admin') return <PublicationsWorkspace canManage/>;
   if (screen === 'academic-years' || screen === 'intakes' || screen === 'institution-analytics') {
     return <InstitutionOperationsWorkspace screen={screen}/>;
   }
