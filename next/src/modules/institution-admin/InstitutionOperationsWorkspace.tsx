@@ -118,11 +118,14 @@ export default function InstitutionOperationsWorkspace({ screen }: { screen: Scr
     setBusy(true); setError(''); setNotice('');
     try {
       const client = requireSupabase();
+      const selectedOffering = offerings.find(row => row.id === String(data.get('offeringId')));
+      if (!selectedOffering) throw new Error('Choose an active programme offering.');
       const { data: userData, error: userError } = await client.auth.getUser();
       if (userError || !userData.user) throw userError ?? new Error('Sign in again to continue.');
       const { error: saveError } = await client.from('institution_intakes').insert({
         institution_id: institutionId,
-        programme_offering_id: String(data.get('offeringId')),
+        programme_offering_id: selectedOffering.id,
+        programme_id: selectedOffering.programme_id,
         academic_term_id: String(data.get('termId') || '') || null,
         intake_name: String(data.get('intakeName')).trim(),
         starts_on: String(data.get('startsOn') || '') || null,
