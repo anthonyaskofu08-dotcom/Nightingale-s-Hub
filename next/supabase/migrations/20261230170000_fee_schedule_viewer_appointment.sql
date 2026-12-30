@@ -11,7 +11,7 @@ alter table public.institution_staff_access
     'research_coordinator','quality_assurance_officer','ict_technician','librarian',
     'procurement_officer','human_resources_officer','secretary','stores_officer',
     'maintenance_officer','security_officer','groundskeeper','driver','fee_schedule_viewer'
-  ]));
+  ]) or (access_profile='timetable_coordinator' and status='revoked'));
 
 create or replace function public.manage_institution_fee_schedule_viewer(
   p_action text,p_institution_id uuid,p_user_id uuid
