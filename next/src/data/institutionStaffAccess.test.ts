@@ -7,6 +7,7 @@ describe('institution staff access profiles', () => {
     expect([...getStaffAccessAllowedScreens(['registrar'])]).toEqual([
       'overview',
       'students',
+      'academics',
       'records',
       'staff-reports',
     ]);
