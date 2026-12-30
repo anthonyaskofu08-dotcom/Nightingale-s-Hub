@@ -7,7 +7,7 @@ type Announcement = { id: string; institution_id: string; title: string; body: s
 type AdminInstitution = { id: string; name: string };
 const audiences: Record<Announcement['audience'],string> = { students: 'Students', staff: 'Teaching and administration staff', all: 'All institution members' };
 
-export default function AnnouncementsWorkspace({ role }: { role: Portal }) {
+export default function AnnouncementsWorkspace({ role, staffAccessProfiles = [] }: { role: Portal; staffAccessProfiles?: string[] }) {
   const [rows,setRows]=useState<Announcement[]>([]); const [institutions,setInstitutions]=useState<AdminInstitution[]>([]); const [loading,setLoading]=useState(true); const [busy,setBusy]=useState(false); const [error,setError]=useState(''); const [notice,setNotice]=useState('');
   const [canManage,setCanManage]=useState(false);
   const reload=useCallback(async()=>{
@@ -24,7 +24,14 @@ export default function AnnouncementsWorkspace({ role }: { role: Portal }) {
         if(!auth.user)throw new Error('Sign in to manage institution announcements.');
         const {data:roles,error:roleError}=await client.from('role_assignments').select('institution_id').eq('user_id',auth.user.id).eq('role','institution_admin').eq('status','active').not('institution_id','is',null);
         if(roleError)throw roleError;
-        const ids=[...new Set((roles??[]).map((row)=>row.institution_id as string))];
+        const staffRows=staffAccessProfiles.includes('student_affairs_officer')
+          ? await client.from('institution_staff_access').select('institution_id').eq('user_id',auth.user.id).eq('access_profile','student_affairs_officer').eq('status','active')
+          : {data:[],error:null};
+        if(staffRows.error)throw staffRows.error;
+        const ids=[...new Set([
+          ...(roles??[]).map((row)=>row.institution_id as string),
+          ...(staffRows.data??[]).map((row)=>row.institution_id as string),
+        ])];
         manager=ids.length>0;
         if(ids.length){
           const {data:tenants,error:tenantError}=await client.from('institutions').select('id,name').in('id',ids).order('name');
@@ -37,7 +44,7 @@ export default function AnnouncementsWorkspace({ role }: { role: Portal }) {
       setCanManage(false);setInstitutions([]);
       setError(cause instanceof Error?cause.message:'Announcements could not be loaded.');
     }finally{setLoading(false);}
-  },[role]);
+  },[role,staffAccessProfiles]);
   useEffect(()=>{void reload();},[reload]);
   async function create(event:FormEvent<HTMLFormElement>){event.preventDefault();const form=event.currentTarget;const values=new FormData(form);setBusy(true);setError('');setNotice('');try{const client=requireSupabase();const {data:auth,error:authError}=await client.auth.getUser();if(authError)throw authError;if(!auth.user)throw new Error('Sign in to create an announcement.');const {error:insertError}=await client.from('institution_announcements').insert({institution_id:String(values.get('institutionId')),title:String(values.get('title')).trim(),body:String(values.get('body')).trim(),audience:String(values.get('audience')),created_by:auth.user.id,updated_by:auth.user.id});if(insertError)throw insertError;form.reset();setNotice('Announcement draft saved.');await reload();}catch(cause){setError(cause instanceof Error?cause.message:'Announcement could not be saved.');}finally{setBusy(false);}}
   async function publish(row:Announcement){setBusy(true);setError('');setNotice('');try{const client=requireSupabase();const {data:auth,error:authError}=await client.auth.getUser();if(authError)throw authError;if(!auth.user)throw new Error('Sign in to publish this announcement.');const {error:updateError}=await client.from('institution_announcements').update({status:'published',updated_by:auth.user.id}).eq('id',row.id).eq('status','draft');if(updateError)throw updateError;setNotice('Announcement published to its selected audience.');await reload();}catch(cause){setError(cause instanceof Error?cause.message:'Announcement could not be published.');}finally{setBusy(false);}}
