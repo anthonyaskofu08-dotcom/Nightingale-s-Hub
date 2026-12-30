@@ -78,7 +78,8 @@ export default function InstitutionOperationsWorkspace({ screen }: { screen: Scr
   const saveTerm = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!institutionId) return;
-    const data = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const data = new FormData(form);
     setBusy(true); setError(''); setNotice('');
     try {
       const client = requireSupabase();
@@ -94,7 +95,7 @@ export default function InstitutionOperationsWorkspace({ screen }: { screen: Scr
         created_by: userData.user.id,
       });
       if (saveError) throw saveError;
-      event.currentTarget.reset();
+      form.reset();
       setNotice('Academic period created.');
       await reload();
     } catch (cause) { setError(errorText(cause)); } finally { setBusy(false); }
@@ -112,7 +113,8 @@ export default function InstitutionOperationsWorkspace({ screen }: { screen: Scr
   const saveIntake = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!institutionId) return;
-    const data = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const data = new FormData(form);
     setBusy(true); setError(''); setNotice('');
     try {
       const client = requireSupabase();
@@ -129,7 +131,7 @@ export default function InstitutionOperationsWorkspace({ screen }: { screen: Scr
         created_by: userData.user.id,
       });
       if (saveError) throw saveError;
-      event.currentTarget.reset();
+      form.reset();
       setNotice('Intake created.');
       await reload();
     } catch (cause) { setError(errorText(cause)); } finally { setBusy(false); }
