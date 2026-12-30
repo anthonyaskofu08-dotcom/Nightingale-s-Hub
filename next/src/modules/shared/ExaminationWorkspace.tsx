@@ -163,7 +163,7 @@ export default function ExaminationWorkspace({ role }: { role: 'student'|'lectur
     try{
       const offering=selectedTeachingUnit;if(!offering)throw new Error('Choose an active unit offering allocated to your lecturer account.');
       const component=assessmentComponents.find((row)=>row.id===assessmentComponentId);
-      if(kind!=='quiz'&&!component)throw new Error('Choose an approved assessment component from the institution\'s unit weighting plan.');
+      if(kind!=='quiz'&&!component)throw new Error('Choose the matching assessment component from the active unit weighting plan.');
       if(component&&component.component_type!==kind)throw new Error('The selected component must match the assessment type.');
       const {data:created,error:insertError}=await requireSupabase().from('assessments').insert({unit_offering_id:offering.id,institution_id:offering.institution_id,programme_id:offering.programme_id,learning_level_id:offering.learning_level_id,created_by:(await requireSupabase().auth.getUser()).data.user?.id,unit_name:offering.academic_units.name,study_year:String(offering.year_of_study),semester:offering.institution_academic_terms.semester,academic_year:offering.institution_academic_terms.academic_year,title:title.trim(),assessment_type:kind,instructions:instructions.trim(),opens_at:opens?new Date(opens).toISOString():null,closes_at:closes?new Date(closes).toISOString():null,duration_minutes:Number(duration),max_attempts:Number(maxAttempts),total_marks:component?.maximum_marks??0,status:'draft'}).select('id').single();
       if(insertError)throw insertError;
@@ -286,6 +286,7 @@ export default function ExaminationWorkspace({ role }: { role: 'student'|'lectur
         <div className="panel">
           <h3>Review paper</h3>
           <p>{pickedQuestions.length} questions · {selectedMarks} marks · {selected.duration_minutes} minutes</p>
+          {selectedQuestions.map((question,index)=><div className="list-row" key={question.id}><div><b>Question {index+1}</b><p>{question.prompt}</p><small>{question.marks} marks</small></div></div>)}
           <label className="field-label">Pass mark (optional)<input style={inputStyle} type="number" min="0" max={selectedMarks} step="0.01" value={passMark} onChange={(event)=>setPassMark(event.target.value)} /></label>
           <Button variant="secondary" disabled={busy||selected.status!=='draft'||!passMark} onClick={()=>void savePassMark(selected)}>Save pass mark</Button>
           <Button variant="primary" disabled={busy||selected.status!=='draft'||!bankLoaded||pickedQuestions.length===0||!questionSetSaved} onClick={()=>void publishAssessment(selected)}>Commit &amp; publish</Button>
@@ -310,6 +311,6 @@ export default function ExaminationWorkspace({ role }: { role: 'student'|'lectur
       {markingAttempts.map((row)=><div className="list-row" key={row.id}><div><b>Attempt {row.attempt_number}</b><small>{row.status} · {row.submitted_at?localDate(row.submitted_at):'Not submitted'}</small></div><Button onClick={()=>void openMarking(row)}>Review answers</Button></div>)}
       {markItems.length>0&&<><h3>Manual marking</h3>{markItems.filter((item)=>['short_answer','structured','essay','clinical_scenario'].includes(item.question_type)).map((item)=><div className="panel" key={item.question_id}><strong>{item.prompt}</strong><p>{String(markResponses[item.question_id]?.response??'No response submitted')}</p><input style={inputStyle} type="number" min="0" max={item.marks} step="0.01" placeholder={'Mark up to '+item.marks} value={markInputs[item.question_id]?.marks??''} onChange={(event)=>setMarkInputs((current)=>({...current,[item.question_id]:{marks:event.target.value,feedback:current[item.question_id]?.feedback??''}}))}/><textarea style={inputStyle} rows={3} placeholder="Feedback" value={markInputs[item.question_id]?.feedback??''} onChange={(event)=>setMarkInputs((current)=>({...current,[item.question_id]:{marks:current[item.question_id]?.marks??'',feedback:event.target.value}}))}/><Button disabled={busy||!markInputs[item.question_id]?.marks} onClick={()=>void grade(item)}>Save mark</Button></div>)}</>}
     </Card>}
-    <PhysicalMarksWorkspace/>
+    {lecturerView==='manage'&&<PhysicalMarksWorkspace/>}
   </div>;
 }
