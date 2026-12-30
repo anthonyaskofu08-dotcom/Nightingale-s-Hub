@@ -7,9 +7,21 @@ describe('institution staff access profiles', () => {
     expect([...getStaffAccessAllowedScreens(['registrar'])]).toEqual([
       'overview',
       'students',
+      'academics',
       'records',
       'staff-reports',
     ]);
+  });
+
+  it('combines every active appointment without losing permissions from another appointment', () => {
+    const allowed = getStaffAccessAllowedScreens(['registrar', 'head_of_department', 'institution_lecturer']);
+    expect(allowed.has('students')).toBe(true);
+    expect(allowed.has('records')).toBe(true);
+    expect(allowed.has('academics')).toBe(true);
+    expect(allowed.has('timetable')).toBe(true);
+    expect(allowed.has('assessment-prep')).toBe(true);
+    expect(allowed.has('student-records')).toBe(true);
+    expect(allowed.has('finance')).toBe(false);
   });
 
   it('gives department heads programme-scoped academic and timetable access', () => {
