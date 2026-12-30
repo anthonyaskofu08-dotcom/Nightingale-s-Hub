@@ -38,6 +38,14 @@ begin
   ) then
     raise exception 'Finance access is not restricted to an active Accountant appointment';
   end if;
+  if not exists(
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='manage_institution_staff_appointment'
+      and pg_get_functiondef(p.oid) ilike '%export%'
+      and pg_get_functiondef(p.oid) ilike '%manage_access%'
+  ) then
+    raise exception 'Accountant appointment does not receive complete operational finance permissions';
+  end if;
   if not exists(select 1 from pg_constraint where conrelid='public.institution_finance_journal_lines'::regclass and contype='f') then
     raise exception 'Institution-scoped ledger foreign keys missing';
   end if;
