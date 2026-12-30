@@ -532,10 +532,12 @@ export function hasModuleWorkspace(screen: ScreenId) {
 export default function ModuleWorkspace({
   screen,
   portal,
+  staffAccessProfiles = [],
   onNavigate,
 }: {
   screen: ScreenId;
   portal: Portal;
+  staffAccessProfiles?: string[];
   onNavigate: (screen: ScreenId) => void;
 }) {
   if (screen === 'timetable') {
@@ -571,7 +573,8 @@ export default function ModuleWorkspace({
   }
 
   if (screen === 'shorts') {
-    return <ShortsWorkspace role={portal === 'lecturer' ? 'lecturer' : 'student'} />;
+    const teachingStaff = portal === 'lecturer' || (portal === 'admin' && staffAccessProfiles.includes('institution_lecturer'));
+    return <ShortsWorkspace role={teachingStaff ? 'lecturer' : 'student'} />;
   }
 
   if (screen === 'shorts-admin') {
