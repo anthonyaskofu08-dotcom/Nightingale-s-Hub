@@ -7,6 +7,7 @@ import { requireSupabase } from '../../services/supabase/client';
 import InstitutionAcademicManagement from './InstitutionAcademicManagement';
 import InstitutionGradingSettings from './InstitutionGradingSettings';
 import HeadOfDepartmentResults from './HeadOfDepartmentResults';
+import RegistrarFeeStatements from './RegistrarFeeStatements';
 
 type InstitutionChoice = { id: string; name: string };
 export default function InstitutionAdministration({ screen, notify, staffAccessProfiles = [] }: { screen: ScreenId; notify: (message: string) => void; staffAccessProfiles?: string[] }) {
