@@ -234,23 +234,9 @@ export default function ExaminationWorkspace({ role }: { role: 'student'|'lectur
     }catch(cause){setError(cause instanceof Error?cause.message:'Mark could not be saved.');}
     finally{setBusy(false);}
   }
-  async function releaseResults(item:Assessment){
-    setBusy(true);setError('');setNotice('');
-    try{
-      const {error:callError}=await requireSupabase().rpc('publish_assessment_results',{p_assessment_id:item.id});
-      if(callError)throw callError;
-      setNotice('Results released to students.');
-      await reload();
-      const refreshed=assessments.find((row)=>row.id===item.id);
-      if(refreshed)await loadMarking(refreshed);
-    }catch(cause){setError(cause instanceof Error?cause.message:'Results could not be released. Confirm all attempts have been submitted and marked.');}
-    finally{setBusy(false);}
-  }
-
   const pendingMarkingCount=markingAttempts.filter((row)=>['in_progress','needs_marking'].includes(row.status)).length;
   const manualQuestions=markItems.filter((item)=>['short_answer','structured','essay','clinical_scenario'].includes(item.question_type));
   const completedManualCount=manualQuestions.filter((item)=>markResponses[item.question_id]?.manual_marks!==null&&markResponses[item.question_id]?.manual_marks!==undefined).length;
-  const readyToRelease=markingAttempts.length>0&&pendingMarkingCount===0;
 
   if(role==='student'){
     if(attempt&&current){const mm=Math.floor(secondsLeft/60),ss=secondsLeft%60;const response=responses[current.question_id];const setResponse=(next:unknown)=>setResponses((existing)=>({...existing,[current.question_id]:next}));
@@ -374,10 +360,7 @@ export default function ExaminationWorkspace({ role }: { role: 'student'|'lectur
         })}
       </section>}
       <div className="panel">
-        {selected.results_published_at?<strong>Results released {localDate(selected.results_published_at)}</strong>:<>
-          <p>{readyToRelease?'All attempts are ready for result release.':'Results can be released after every attempt is submitted and all written answers are marked.'}</p>
-          <Button variant="primary" disabled={busy||!readyToRelease} onClick={()=>void releaseResults(selected)}>Release results to students</Button>
-        </>}
+        {selected.results_published_at?<strong>Results released {localDate(selected.results_published_at)}</strong>:pendingMarkingCount===0&&markingAttempts.length>0?<strong>Marking complete. Results are ready for HOD review and publication.</strong>:<p>Complete all written responses after students submit. Results move to the assigned HOD results queue when marking is complete.</p>}
       </div>
     </Card>}
     {lecturerView==='manage'&&<PhysicalMarksWorkspace/>}
