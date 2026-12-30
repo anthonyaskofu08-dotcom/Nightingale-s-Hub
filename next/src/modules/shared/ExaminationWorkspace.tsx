@@ -12,6 +12,7 @@ type Attempt = { attempt_id: string; started_at: string; deadline_at: string; qu
 type AttemptRow = { id:string; assessment_id:string; attempt_number:number; started_at:string; deadline_at:string; submitted_at:string|null; status:string };
 type Result = { attempt_id:string; assessment_id:string; title:string; unit_name:string; assessment_type:string; started_at:string; submitted_at:string|null; status:string; score:number|null; total_marks:number; passed:boolean|null; feedback:string|null; published_at:string|null; result_status:string|null; grade_percentage:number|null; grade_label:string|null; grade_classification:string|null; grade_outcome:string|null; grading_scheme_id:string|null; grading_scheme_version:number|null };
 type AnswerReview = { question_id:string; prompt:string; response:unknown; correct_answer:unknown; explanation:string|null; auto_marks:number|null; manual_marks:number|null };
+type MarkResponse = {response:unknown;manual_marks:number|null;feedback:string};
 type AssessmentComponent = {id:string;component_name:string;component_type:'cat'|'examination';weighting_percentage:number;maximum_marks:number};
 
 const inputStyle: React.CSSProperties = { width:'100%', margin:'6px 0 12px', padding:'10px', border:'1px solid var(--border)', borderRadius:8 };
@@ -67,7 +68,7 @@ export default function ExaminationWorkspace({ role }: { role: 'student'|'lectur
   const [markingAttempts,setMarkingAttempts] = useState<AttemptRow[]>([]);
   const [markingAttemptId,setMarkingAttemptId] = useState('');
   const [markItems,setMarkItems] = useState<AttemptQuestion[]>([]);
-  const [markResponses,setMarkResponses] = useState<Record<string,{response:unknown;manual_marks:number|null;feedback:string}>>({});
+  const [markResponses,setMarkResponses] = useState<Record<string,MarkResponse>>({});
   const [markInputs,setMarkInputs] = useState<Record<string,{marks:string;feedback:string}>>({});
 
   const reload = useCallback(async () => {
@@ -198,16 +199,58 @@ export default function ExaminationWorkspace({ role }: { role: 'student'|'lectur
   async function setStatus(item:Assessment,status:string){setBusy(true);setError('');try{const {error:callError}=await requireSupabase().rpc('set_assessment_status',{p_assessment_id:item.id,p_status:status});if(callError)throw callError;setNotice(`Assessment status updated to ${status}.`);await reload();}catch(cause){setError(cause instanceof Error?cause.message:'Assessment status could not be updated.');}finally{setBusy(false);}}
   async function savePassMark(item:Assessment){setBusy(true);setError('');try{const {error:queryError}=await requireSupabase().from('assessments').update({pass_marks:Number(passMark)}).eq('id',item.id).eq('status','draft');if(queryError)throw queryError;setNotice('Pass mark saved.');await reload();}catch(cause){setError(cause instanceof Error?cause.message:'Pass mark could not be saved.');}finally{setBusy(false);}}
   async function loadMarking(item:Assessment){
-    setSelectedAssessment(item.id);setMarkingAttemptId('');setError('');
+    setSelectedAssessment(item.id);setMarkingAttemptId('');setMarkItems([]);setMarkResponses({});setMarkInputs({});setError('');
     try{const {data,error:queryError}=await requireSupabase().from('assessment_attempts').select('id,assessment_id,attempt_number,started_at,deadline_at,submitted_at,status').eq('assessment_id',item.id).order('started_at',{ascending:false});if(queryError)throw queryError;setMarkingAttempts((data??[]) as AttemptRow[]);}
     catch(cause){setError(cause instanceof Error?cause.message:'Submitted attempts could not be loaded.');}
   }
   async function openMarking(row:AttemptRow){
     setMarkingAttemptId(row.id);setError('');
-    try{const client=requireSupabase();const [q,r]=await Promise.all([client.from('assessment_attempt_items').select('question_id,position,question_type,prompt,options,marks').eq('attempt_id',row.id).order('position'),client.from('assessment_attempt_responses').select('question_id,response').eq('attempt_id',row.id)]);if(q.error)throw q.error;if(r.error)throw r.error;setMarkItems((q.data??[]) as AttemptQuestion[]);setMarkResponses(Object.fromEntries((r.data??[]).map((item)=>[item.question_id,{response:item.response,manual_marks:null,feedback:''}])));}
-    catch(cause){setError(cause instanceof Error?cause.message:'Attempt answers could not be loaded.');}
+    try{
+      const client=requireSupabase();
+      const [q,r]=await Promise.all([
+        client.from('assessment_attempt_items').select('question_id,position,question_type,prompt,options,marks').eq('attempt_id',row.id).order('position'),
+        client.from('assessment_attempt_responses').select('question_id,response,manual_marks,feedback').eq('attempt_id',row.id)
+      ]);
+      if(q.error)throw q.error;if(r.error)throw r.error;
+      const responseRows=(r.data??[]) as {question_id:string;response:unknown;manual_marks:number|null;feedback:string|null}[];
+      setMarkItems((q.data??[]) as AttemptQuestion[]);
+      setMarkResponses(Object.fromEntries(responseRows.map((item)=>[item.question_id,{response:item.response,manual_marks:item.manual_marks,feedback:item.feedback??''}])));
+      setMarkInputs(Object.fromEntries(responseRows.filter((item)=>item.manual_marks!==null).map((item)=>[item.question_id,{marks:String(item.manual_marks),feedback:item.feedback??''}])));
+    }catch(cause){setError(cause instanceof Error?cause.message:'Attempt answers could not be loaded.');}
   }
-  async function grade(item:AttemptQuestion){const input=markInputs[item.question_id];if(!input)return;setBusy(true);setError('');try{const {error:callError}=await requireSupabase().rpc('grade_assessment_response',{p_attempt_id:markingAttemptId,p_question_id:item.question_id,p_marks:Number(input.marks),p_feedback:input.feedback});if(callError)throw callError;setNotice('Manual mark saved and recorded.');if(selected)await loadMarking(selected);}catch(cause){setError(cause instanceof Error?cause.message:'Mark could not be saved.');}finally{setBusy(false);}}
+  async function grade(item:AttemptQuestion){
+    const input=markInputs[item.question_id];
+    if(!input||input.marks.trim()==='')return;
+    const mark=Number(input.marks);
+    if(!Number.isFinite(mark)||mark<0||mark>item.marks){setError(`Enter a mark from 0 to ${item.marks}.`);return;}
+    setBusy(true);setError('');
+    try{
+      const {error:callError}=await requireSupabase().rpc('grade_assessment_response',{p_attempt_id:markingAttemptId,p_question_id:item.question_id,p_marks:mark,p_feedback:input.feedback});
+      if(callError)throw callError;
+      setNotice('Mark saved.');
+      const attemptRow=markingAttempts.find((row)=>row.id===markingAttemptId);
+      if(selected)await loadMarking(selected);
+      if(attemptRow)await openMarking(attemptRow);
+    }catch(cause){setError(cause instanceof Error?cause.message:'Mark could not be saved.');}
+    finally{setBusy(false);}
+  }
+  async function releaseResults(item:Assessment){
+    setBusy(true);setError('');setNotice('');
+    try{
+      const {error:callError}=await requireSupabase().rpc('publish_assessment_results',{p_assessment_id:item.id});
+      if(callError)throw callError;
+      setNotice('Results released to students.');
+      await reload();
+      const refreshed=assessments.find((row)=>row.id===item.id);
+      if(refreshed)await loadMarking(refreshed);
+    }catch(cause){setError(cause instanceof Error?cause.message:'Results could not be released. Confirm all attempts have been submitted and marked.');}
+    finally{setBusy(false);}
+  }
+
+  const pendingMarkingCount=markingAttempts.filter((row)=>['in_progress','needs_marking'].includes(row.status)).length;
+  const manualQuestions=markItems.filter((item)=>['short_answer','structured','essay','clinical_scenario'].includes(item.question_type));
+  const completedManualCount=manualQuestions.filter((item)=>markResponses[item.question_id]?.manual_marks!==null&&markResponses[item.question_id]?.manual_marks!==undefined).length;
+  const readyToRelease=markingAttempts.length>0&&pendingMarkingCount===0;
 
   if(role==='student'){
     if(attempt&&current){const mm=Math.floor(secondsLeft/60),ss=secondsLeft%60;const response=responses[current.question_id];const setResponse=(next:unknown)=>setResponses((existing)=>({...existing,[current.question_id]:next}));
@@ -307,9 +350,35 @@ export default function ExaminationWorkspace({ role }: { role: 'student'|'lectur
     </Card>}
 
     {selected&&lecturerView==='manage'&&<Card>
-      <h2>Attempts for {selected.title}</h2>
-      {markingAttempts.map((row)=><div className="list-row" key={row.id}><div><b>Attempt {row.attempt_number}</b><small>{row.status} · {row.submitted_at?localDate(row.submitted_at):'Not submitted'}</small></div><Button onClick={()=>void openMarking(row)}>Review answers</Button></div>)}
-      {markItems.length>0&&<><h3>Manual marking</h3>{markItems.filter((item)=>['short_answer','structured','essay','clinical_scenario'].includes(item.question_type)).map((item)=><div className="panel" key={item.question_id}><strong>{item.prompt}</strong><p>{String(markResponses[item.question_id]?.response??'No response submitted')}</p><input style={inputStyle} type="number" min="0" max={item.marks} step="0.01" placeholder={'Mark up to '+item.marks} value={markInputs[item.question_id]?.marks??''} onChange={(event)=>setMarkInputs((current)=>({...current,[item.question_id]:{marks:event.target.value,feedback:current[item.question_id]?.feedback??''}}))}/><textarea style={inputStyle} rows={3} placeholder="Feedback" value={markInputs[item.question_id]?.feedback??''} onChange={(event)=>setMarkInputs((current)=>({...current,[item.question_id]:{marks:current[item.question_id]?.marks??'',feedback:event.target.value}}))}/><Button disabled={busy||!markInputs[item.question_id]?.marks} onClick={()=>void grade(item)}>Save mark</Button></div>)}</>}
+      <h2>Marking · {selected.title}</h2>
+      <p className="muted">{markingAttempts.length} attempt(s) · {pendingMarkingCount} awaiting submission or marking</p>
+      {markingAttempts.length===0?<EmptyState title="No student attempts yet">Submitted attempts will appear here for marking.</EmptyState>:markingAttempts.map((row)=><div className="list-row" key={row.id}><div><b>Attempt {row.attempt_number}</b><small>{row.status.replaceAll('_',' ')} · {row.submitted_at?localDate(row.submitted_at):'Not submitted'}</small></div><Button onClick={()=>void openMarking(row)}>Mark attempt</Button></div>)}
+      {markingAttemptId&&<section aria-label="Selected attempt marking">
+        <h3>Attempt marking</h3>
+        <p className="muted">{completedManualCount} of {manualQuestions.length} written responses marked</p>
+        {markItems.map((item,index)=>{
+          const isManual=['short_answer','structured','essay','clinical_scenario'].includes(item.question_type);
+          const response=markResponses[item.question_id];
+          return <div className="panel" key={item.question_id}>
+            <strong>Question {index+1} · {item.marks} marks</strong>
+            <p>{item.prompt}</p>
+            <p><b>Student response</b></p>
+            <p>{response?.response===null||response?.response===undefined?'No response submitted':typeof response.response==='string'?response.response:JSON.stringify(response.response)}</p>
+            {isManual?<>
+              <label className="field-label">Mark (out of {item.marks})<input style={inputStyle} type="number" min="0" max={item.marks} step="0.01" value={markInputs[item.question_id]?.marks??''} onChange={(event)=>setMarkInputs((current)=>({...current,[item.question_id]:{marks:event.target.value,feedback:current[item.question_id]?.feedback??''}}))}/></label>
+              <label className="field-label">Feedback<textarea style={inputStyle} rows={2} value={markInputs[item.question_id]?.feedback??''} onChange={(event)=>setMarkInputs((current)=>({...current,[item.question_id]:{marks:current[item.question_id]?.marks??'',feedback:event.target.value}}))}/></label>
+              <Button disabled={busy||markInputs[item.question_id]?.marks===undefined||markInputs[item.question_id]?.marks.trim()===''} onClick={()=>void grade(item)}>Save mark</Button>
+              {response?.manual_marks!==null&&response?.manual_marks!==undefined&&<small>Saved: {response.manual_marks} / {item.marks}</small>}
+            </>:<p className="muted">Automatically marked · {response?.manual_marks??'Score calculated on submission'} / {item.marks}</p>}
+          </div>;
+        })}
+      </section>}
+      <div className="panel">
+        {selected.results_published_at?<strong>Results released {localDate(selected.results_published_at)}</strong>:<>
+          <p>{readyToRelease?'All attempts are ready for result release.':'Results can be released after every attempt is submitted and all written answers are marked.'}</p>
+          <Button variant="primary" disabled={busy||!readyToRelease} onClick={()=>void releaseResults(selected)}>Release results to students</Button>
+        </>}
+      </div>
     </Card>}
     {lecturerView==='manage'&&<PhysicalMarksWorkspace/>}
   </div>;
