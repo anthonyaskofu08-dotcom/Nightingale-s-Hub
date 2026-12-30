@@ -87,7 +87,7 @@ export default function InstitutionCourseFeeSchedules({portal,staffAccessProfile
 
   const chooseSchedule=(id:string)=>{setSelectedId(id);setError('');setNotice('');};
   const startNew=()=>{
-    setSelectedId('');setTitle('');setOfferingId(offerings[0]?.id??'');setSemesters([]);setItems([]);setError('');setNotice('');
+    setSelectedId('');setTitle('');setOfferingId(availableOfferings[0]?.id??'');setSemesters([]);setItems([]);setError('');setNotice('');
   };
   const addSemester=()=>{
     if(termToAdd&&!semesters.some(x=>x.academic_term_id===termToAdd)){
@@ -132,7 +132,7 @@ export default function InstitutionCourseFeeSchedules({portal,staffAccessProfile
       {!schedules.length&&!canManage&&<EmptyState title="No published fee structures">Published programme fee schedules will appear here.</EmptyState>}
       {canManage&&<div className="fee-schedule-editor"><Card>
         <div className="section-heading"><h2>{selectedId?'Maintain fee structure':'Create fee structure'}</h2>{selected&&<span>Version {selected.version}</span>}</div>
-        <label className="field-label">Programme<select value={offeringId} onChange={e=>setOfferingId(e.target.value)}><option value="">Choose programme</option>{availableOfferings.map(o=><option key={o.id} value={o.id}>{programmeName(o)}</option>)}</select></label>
+        <label className="field-label">Programme<select value={offeringId} disabled={Boolean(selectedId)} onChange={e=>setOfferingId(e.target.value)}><option value="">Choose programme</option>{availableOfferings.map(o=><option key={o.id} value={o.id}>{programmeName(o)}</option>)}</select></label>
         <label className="field-label">Fee structure title<input value={title} onChange={e=>setTitle(e.target.value)} maxLength={160} placeholder="e.g. Diploma in Nursing fee structure"/></label>
         <h3>Academic semesters</h3>
         <div className="grid two"><label className="field-label">Academic term<select value={termToAdd} onChange={e=>setTermToAdd(e.target.value)}><option value="">Choose academic term</option>{terms.filter(t=>!semesters.some(s=>s.academic_term_id===t.id)).map(t=><option key={t.id} value={t.id}>{t.academic_year} · {t.semester}</option>)}</select></label><label className="field-label">Course year<select value={yearToAdd} onChange={e=>setYearToAdd(Number(e.target.value))}>{Array.from({length:10},(_,i)=>i+1).map(y=><option key={y} value={y}>Year {y}</option>)}</select></label></div>
