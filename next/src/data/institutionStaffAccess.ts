@@ -38,14 +38,14 @@ export const staffAccessProfileLabels: Record<StaffAccessProfile, string> = {
 };
 
 export const staffAccessProfileScreens: Record<StaffAccessProfile, ScreenId[]> = {
-  registrar: ['overview', 'students', 'academics', 'records', 'staff-reports'],
+  registrar: ['overview', 'students', 'academics', 'records', 'fee-structure', 'staff-reports'],
   head_of_department: ['overview', 'academics', 'timetable', 'staff-reports'],
   examinations_officer: ['overview', 'assessment-prep', 'records', 'timetable', 'staff-reports'],
-  finance_officer: ['finance', 'staff-reports'],
+  finance_officer: ['finance', 'fee-structure', 'staff-reports'],
   student_affairs_officer: ['overview', 'students', 'announcements', 'notifications', 'staff-reports'],
   matron: ['overview', 'hostels', 'staff-reports'],
-  principal: ['overview', 'results-oversight', 'finance', 'staff-reports'],
-  deputy_principal: ['overview', 'results-oversight', 'staff-reports'],
+  principal: ['overview', 'results-oversight', 'finance', 'fee-structure', 'staff-reports'],
+  deputy_principal: ['overview', 'results-oversight', 'fee-structure', 'staff-reports'],
   clinical_instructor: ['overview', 'subjects', 'timetable', 'staff-reports'],
   clinical_placement_coordinator: ['overview', 'staff-reports'],
   skills_lab_instructor: ['overview', 'subjects', 'staff-reports'],
