@@ -304,7 +304,7 @@ begin
       coalesce((select jsonb_object_agg(t.academic_term_id::text,a.amount) from public.institution_course_fee_amounts a
         join public.institution_course_fee_semesters t on t.id=a.semester_id where a.item_id=i.id),'{}'::jsonb))
       order by i.display_order) from public.institution_course_fee_items i where i.schedule_id=s.id),'[]'::jsonb)
-  ) into new_snapshot from public.institution_course_fee_schedules s where s.id=institution_course_fee_amounts.schedule_id;
+  ) into new_snapshot from public.institution_course_fee_schedules s where s.id=v_schedule_id;
 
   insert into public.institution_course_fee_audit(institution_id,schedule_id,actor_id,action,before_record,after_record)
   values(p_institution_id,v_schedule_id,actor,action_name,old_snapshot,new_snapshot);
