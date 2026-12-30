@@ -88,6 +88,7 @@ describe('portal navigation', () => {
       'progress',
       'materials',
       'timetable',
+      'fee-structure',
       'subscription',
     ]);
 
