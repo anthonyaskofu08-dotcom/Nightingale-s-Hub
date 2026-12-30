@@ -64,6 +64,18 @@ describe('portal navigation', () => {
     ]);
   });
 
+  it('provides institution operations and governance workspaces without expanding the main sidebar', () => {
+    expect(hasModuleWorkspace('academic-years')).toBe(true);
+    expect(hasModuleWorkspace('intakes')).toBe(true);
+    expect(hasModuleWorkspace('institution-analytics')).toBe(true);
+    expect(hasModuleWorkspace('audit-log')).toBe(true);
+    expect(hasModuleWorkspace('system-activity')).toBe(true);
+    expect(hasModuleWorkspace('support')).toBe(true);
+    expect(hasModuleWorkspace('resource-review')).toBe(true);
+    expect(hasModuleWorkspace('moderation')).toBe(true);
+    expect(hasModuleWorkspace('publications-admin')).toBe(true);
+  });
+
   it('keeps the agreed student destinations and study materials accessible', () => {
     const studentScreens = navigation.student.items.map(([screen]) => screen);
 
