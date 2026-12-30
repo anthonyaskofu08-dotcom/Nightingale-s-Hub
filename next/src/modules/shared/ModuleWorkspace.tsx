@@ -540,6 +540,9 @@ export default function ModuleWorkspace({
   staffAccessProfiles?: string[];
   onNavigate: (screen: ScreenId) => void;
 }) {
+  if (screen === 'academic-years' || screen === 'intakes' || screen === 'institution-analytics') {
+    return <InstitutionOperationsWorkspace screen={screen}/>;
+  }
   if (screen === 'timetable') {
     return <TimetableWorkspace role={portal}/>;
   }
