@@ -16,6 +16,39 @@ create table if not exists public.institution_intakes (
   check (starts_on is null or ends_on is null or ends_on >= starts_on)
 );
 
+
+create or replace function private.validate_institution_intake_scope()
+returns trigger
+language plpgsql
+set search_path = public, private
+as $
+begin
+  if not exists (
+    select 1 from public.institution_programme_offerings po
+    where po.id = new.programme_offering_id
+      and po.institution_id = new.institution_id
+      and po.status = 'active'
+  ) then
+    raise exception 'Intake programme offering must be active and belong to this institution.';
+  end if;
+
+  if new.academic_term_id is not null and not exists (
+    select 1 from public.institution_academic_terms term
+    where term.id = new.academic_term_id
+      and term.institution_id = new.institution_id
+  ) then
+    raise exception 'Intake academic period must belong to this institution.';
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists institution_intakes_validate_scope on public.institution_intakes;
+create trigger institution_intakes_validate_scope
+before insert or update of institution_id,programme_offering_id,academic_term_id
+on public.institution_intakes
+for each row execute function private.validate_institution_intake_scope();
+
 create index if not exists institution_intakes_institution_status_idx
   on public.institution_intakes(institution_id,status,starts_on desc);
 
@@ -115,8 +148,7 @@ drop policy if exists student_enrolments_update_scoped on public.student_enrolme
 create policy student_enrolments_update_scoped
 on public.student_enrolments for update to authenticated
 using (
-  user_id = (select auth.uid())
-  or is_global_admin()
+  is_global_admin()
   or (institution_id is not null and private.has_institution_permission(institution_id,'students.manage'))
 )
 with check (
