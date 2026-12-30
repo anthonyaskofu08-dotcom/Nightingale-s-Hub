@@ -12,7 +12,7 @@ type InstitutionChoice = { id: string; name: string };
 export default function InstitutionAdministration({ screen, notify, staffAccessProfiles = [] }: { screen: ScreenId; notify: (message: string) => void; staffAccessProfiles?: string[] }) {
   const [institutions, setInstitutions] = useState<InstitutionChoice[]>([]); const [institutionId, setInstitutionId] = useState(''); const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
   const [profile, setProfile] = useState<{ id: string; name: string; institution_type: string; location: string; official_contact: string; school_code: string; status: string } | null>(null);
-  const [programmes, setProgrammes] = useState<{ catalogue: { id: string; name: string }[]; offerings: { id: string; programme_id: string; status: string; programmes: { name: string }[] }[] }>({ catalogue: [], offerings: [] });
+  const [programmes, setProgrammes] = useState<{ catalogue: { id: string; name: string }[]; offerings: { id: string; programme_id: string; status: string; programmes: { name: string } | { name: string }[] | null }[] }>({ catalogue: [], offerings: [] });
   const [levels, setLevels] = useState<{ id: string; name: string; sort_order: number; active: boolean }[]>([]);
   const [summary, setSummary] = useState<{ students: number | null; tutors: number | null; programmes: number | null }>({ students: 0, tutors: 0, programmes: 0 });
   const canSeeStudentCount = staffAccessProfiles.length === 0 || staffAccessProfiles.includes('registrar') || staffAccessProfiles.includes('student_affairs_officer');
