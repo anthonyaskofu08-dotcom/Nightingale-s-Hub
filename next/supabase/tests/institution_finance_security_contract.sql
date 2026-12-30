@@ -19,6 +19,33 @@ begin
   if not exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='post_institution_finance_journal') then
     raise exception 'Transactional journal posting RPC missing';
   end if;
+  if not exists(select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname='get_institution_finance_account_balances') then
+    raise exception 'Institution account balance RPC missing';
+  end if;
+  if not exists(
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='has_institution_finance_permission'
+      and pg_get_functiondef(p.oid) ilike '%institution_staff_access%'
+      and pg_get_functiondef(p.oid) ilike '%principal%'
+  ) then
+    raise exception 'Principal read-only finance permission path missing';
+  end if;
+  if not exists(
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='grant_institution_finance_access'
+      and pg_get_functiondef(p.oid) ilike '%finance_officer%'
+      and pg_get_functiondef(p.oid) ilike '%institution_staff_access%'
+  ) then
+    raise exception 'Finance access is not restricted to an active Accountant appointment';
+  end if;
+  if not exists(
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+    where n.nspname='public' and p.proname='manage_institution_staff_appointment'
+      and pg_get_functiondef(p.oid) ilike '%export%'
+      and pg_get_functiondef(p.oid) ilike '%manage_access%'
+  ) then
+    raise exception 'Accountant appointment does not receive complete operational finance permissions';
+  end if;
   if not exists(select 1 from pg_constraint where conrelid='public.institution_finance_journal_lines'::regclass and contype='f') then
     raise exception 'Institution-scoped ledger foreign keys missing';
   end if;

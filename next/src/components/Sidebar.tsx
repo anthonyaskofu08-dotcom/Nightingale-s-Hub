@@ -137,8 +137,11 @@ export function Sidebar({
 }: Props) {
   const menu = navigation[portal];
   const staffScreens = getStaffAccessAllowedScreens(staffAccessProfiles);
-  const candidateItems = portal === 'admin' && (staffAccessProfiles.includes('independent_lecturer') || staffAccessProfiles.includes('institution_lecturer'))
-    ? [...menu.items, ...navigation.lecturer.items]
+  const candidateItems = portal === 'admin'
+    ? [
+        ...menu.items.filter(([id]) => id !== 'finance' || staffScreens.has('finance')),
+        ...(staffAccessProfiles.includes('independent_lecturer') || staffAccessProfiles.includes('institution_lecturer') ? navigation.lecturer.items : []),
+      ]
     : menu.items;
   const restrictedProfiles = staffAccessProfiles.filter((profile) => profile !== 'independent_lecturer' && profile !== 'institution_lecturer');
   const uniqueItems = candidateItems.filter(([id], index, items) =>

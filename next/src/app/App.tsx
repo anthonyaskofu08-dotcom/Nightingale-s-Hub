@@ -309,7 +309,7 @@ function ApplicationShell({ authenticated = false, userId, displayName, onLogout
       <div className="content">
 
         {screen === 'overview' && <HeroCarousel />}
-        {hasModuleWorkspace(screen) && <ModuleWorkspace screen={screen} portal={portal} onNavigate={navigate}/>}
+        {hasModuleWorkspace(screen) && <ModuleWorkspace screen={screen} portal={portal} staffAccessProfiles={staffAccessProfiles} onNavigate={navigate}/>}
         {!hasModuleWorkspace(screen) && portal === 'student' && authenticated && ['overview','workspace','profile','activity'].includes(screen) && <StudentAccountScreens screen={screen} pathway={pathway} displayName={displayName ?? 'Student'} notify={notify}/>}
         {!hasModuleWorkspace(screen) && portal === 'student' && (!authenticated || !['overview','workspace','profile','activity'].includes(screen)) && <StudentScreens screen={screen} programme={programme} pathway={pathway} bookmarks={bookmarks} selected={selected} setProgramme={setProgramme} setScreen={navigate} openResource={(id) => { setSelected(id); navigate('learning'); }} toggleBookmark={toggleBookmark} notify={notify} fileName={fileName} setFileName={setFileName}/>}
         {!hasModuleWorkspace(screen) && portal === 'lecturer' && (!authenticated || !['overview','subjects','students-activity','student-records','profile','resources','upload'].includes(screen)) && <LecturerScreens screen={screen} notify={notify} fileName={fileName} setFileName={setFileName}/>}
@@ -322,7 +322,7 @@ function ApplicationShell({ authenticated = false, userId, displayName, onLogout
            canBulkImport={staffAccessProfiles.every((profile) => profile === 'independent_lecturer' || profile === 'institution_lecturer') || staffAccessProfiles.includes('registrar')}
            allowedAccountTypes={screen === 'invitations' ? ['tutor'] : staffAccessProfiles.includes('registrar') ? ['student'] : staffAccessProfiles.includes('head_of_department') ? ['tutor'] : ['student','tutor']}
          />}
-        {!hasModuleWorkspace(screen) && portal === 'admin' && authenticated && ['overview','profile','programmes','academics'].includes(screen) && <InstitutionAdministration screen={screen} notify={notify} staffAccessProfiles={staffAccessProfiles.filter((profile) => profile !== 'independent_lecturer' && profile !== 'institution_lecturer')}/>}
+        {!hasModuleWorkspace(screen) && portal === 'admin' && authenticated && ['overview','profile','programmes','academics'].includes(screen) && <InstitutionAdministration screen={screen} notify={notify} onNavigate={navigate} staffAccessProfiles={staffAccessProfiles.filter((profile) => profile !== 'independent_lecturer' && profile !== 'institution_lecturer')}/>}
         {!hasModuleWorkspace(screen) && portal === 'global_admin' && authenticated && <GlobalAdminScreens screen={screen} notify={notify}/>}
         {!hasModuleWorkspace(screen) && portal === 'admin' && authenticated && !['overview','profile','programmes','students','lecturers','academics','records','invitations','subjects','students-activity','student-records','resources','upload'].includes(screen) && <section className="panel callout-card"><h2>Workspace not yet connected</h2><p className="muted">This section is not currently connected to live institutional records. No sample records or simulated changes are shown here.</p></section>}
       </div>

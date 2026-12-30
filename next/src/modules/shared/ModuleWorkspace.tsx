@@ -20,6 +20,9 @@ import InstitutionStaffReports from '../institution-admin/InstitutionStaffReport
 import InstitutionAcademicResults from '../institution-admin/InstitutionAcademicResults';
 import StudentSubscriptionWorkspace from '../student/StudentSubscriptionWorkspace';
 import PlatformSubscriptionWorkspace from '../global-admin/PlatformSubscriptionWorkspace';
+import InstitutionOperationsWorkspace from '../institution-admin/InstitutionOperationsWorkspace';
+import KnowledgeLibraryAdmin from '../global-admin/KnowledgeLibraryAdmin';
+import { PlatformAuditWorkspace, PlatformSupportWorkspace } from '../global-admin/PlatformGovernanceWorkspace';
 import type { Portal, ScreenId } from '../../data/models';
 import { Button, Card, EmptyState, Eyebrow } from '../../components/ui/Primitives';
 import '../../styles/module-workspace.css';
@@ -532,12 +535,23 @@ export function hasModuleWorkspace(screen: ScreenId) {
 export default function ModuleWorkspace({
   screen,
   portal,
+  staffAccessProfiles = [],
   onNavigate,
 }: {
   screen: ScreenId;
   portal: Portal;
+  staffAccessProfiles?: string[];
   onNavigate: (screen: ScreenId) => void;
 }) {
+  if (screen === 'audit-log') return <PlatformAuditWorkspace/>;
+  if (screen === 'system-activity') return <PlatformAuditWorkspace activityOnly/>;
+  if (screen === 'support') return <PlatformSupportWorkspace/>;
+  if (screen === 'resource-review' || screen === 'library-admin') return <KnowledgeLibraryAdmin onBack={() => onNavigate('content-management')}/>;
+  if (screen === 'moderation' || screen === 'shorts-admin') return <ShortsWorkspace role="global_admin"/>;
+  if (screen === 'publications-admin') return <PublicationsWorkspace canManage/>;
+  if (screen === 'academic-years' || screen === 'intakes' || screen === 'institution-analytics') {
+    return <InstitutionOperationsWorkspace screen={screen}/>;
+  }
   if (screen === 'timetable') {
     return <TimetableWorkspace role={portal}/>;
   }
@@ -545,7 +559,7 @@ export default function ModuleWorkspace({
     return <InstitutionHostelsWorkspace />;
   }
   if (screen === 'announcements') {
-    return <AnnouncementsWorkspace role={portal}/>;
+    return <AnnouncementsWorkspace role={portal} staffAccessProfiles={staffAccessProfiles}/>;
   }
   if (screen === 'finance' && portal === 'global_admin') {
     return <PlatformSubscriptionWorkspace />;
@@ -571,11 +585,8 @@ export default function ModuleWorkspace({
   }
 
   if (screen === 'shorts') {
-    return <ShortsWorkspace role={portal === 'lecturer' ? 'lecturer' : 'student'} />;
-  }
-
-  if (screen === 'shorts-admin') {
-    return <ShortsWorkspace role="global_admin" />;
+    const teachingStaff = portal === 'lecturer' || (portal === 'admin' && staffAccessProfiles.includes('institution_lecturer'));
+    return <ShortsWorkspace role={teachingStaff ? 'lecturer' : 'student'} />;
   }
 
   if (screen === 'research' && portal === 'student') {

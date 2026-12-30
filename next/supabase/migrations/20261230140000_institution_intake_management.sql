@@ -1,0 +1,156 @@
+alter table public.institution_programme_offerings
+  add constraint institution_programme_offerings_id_institution_programme_key
+  unique (id,institution_id,programme_id);
+
+alter table public.institution_academic_terms
+  add constraint institution_academic_terms_id_institution_key
+  unique (id,institution_id);
+
+alter table public.student_enrolments
+  add column if not exists intake_id uuid;
+
+create table if not exists public.institution_intakes (
+  id uuid primary key default gen_random_uuid(),
+  institution_id uuid not null references public.institutions(id) on delete cascade,
+  programme_offering_id uuid not null,
+  programme_id uuid not null,
+  academic_term_id uuid,
+  intake_name text not null check (length(btrim(intake_name)) between 2 and 120),
+  starts_on date,
+  ends_on date,
+  status text not null default 'planned' check (status in ('planned','open','active','completed','cancelled')),
+  created_by uuid not null references auth.users(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check (starts_on is null or ends_on is null or ends_on >= starts_on),
+  constraint institution_intakes_offering_scope_fk
+    foreign key (programme_offering_id,institution_id,programme_id)
+    references public.institution_programme_offerings(id,institution_id,programme_id) on delete restrict,
+  constraint institution_intakes_term_scope_fk
+    foreign key (academic_term_id,institution_id)
+    references public.institution_academic_terms(id,institution_id) on delete restrict,
+  constraint institution_intakes_id_institution_programme_key
+    unique (id,institution_id,programme_id)
+);
+
+alter table public.student_enrolments
+  add constraint student_enrolments_intake_scope_fk
+  foreign key (intake_id,institution_id,programme_id)
+  references public.institution_intakes(id,institution_id,programme_id)
+  on delete restrict;
+
+create index if not exists institution_intakes_institution_status_idx
+  on public.institution_intakes(institution_id,status,starts_on desc);
+
+create index if not exists student_enrolments_intake_idx
+  on public.student_enrolments(intake_id) where intake_id is not null;
+
+alter table public.institution_intakes enable row level security;
+
+drop policy if exists institution_intakes_read_scoped on public.institution_intakes;
+create policy institution_intakes_read_scoped
+on public.institution_intakes for select to authenticated
+using (
+  is_global_admin()
+  or private.has_institution_permission(institution_id,'academics.read')
+  or private.has_institution_permission(institution_id,'students.read')
+);
+
+drop policy if exists institution_intakes_insert_scoped on public.institution_intakes;
+create policy institution_intakes_insert_scoped
+on public.institution_intakes for insert to authenticated
+with check (
+  created_by = (select auth.uid())
+  and (
+    is_global_admin()
+    or private.has_institution_permission(institution_id,'academics.manage')
+    or private.has_institution_permission(institution_id,'students.manage')
+  )
+);
+
+drop policy if exists institution_intakes_update_scoped on public.institution_intakes;
+create policy institution_intakes_update_scoped
+on public.institution_intakes for update to authenticated
+using (
+  is_global_admin()
+  or private.has_institution_permission(institution_id,'academics.manage')
+  or private.has_institution_permission(institution_id,'students.manage')
+)
+with check (
+  is_global_admin()
+  or private.has_institution_permission(institution_id,'academics.manage')
+  or private.has_institution_permission(institution_id,'students.manage')
+);
+
+drop policy if exists institution_intakes_delete_scoped on public.institution_intakes;
+create policy institution_intakes_delete_scoped
+on public.institution_intakes for delete to authenticated
+using (
+  is_global_admin()
+  or private.has_institution_permission(institution_id,'academics.manage')
+  or private.has_institution_permission(institution_id,'students.manage')
+);
+
+drop policy if exists student_enrolments_update_scoped on public.student_enrolments;
+create policy student_enrolments_update_scoped
+on public.student_enrolments for update to authenticated
+using (
+  is_global_admin()
+  or (institution_id is not null and private.has_institution_permission(institution_id,'students.manage'))
+)
+with check (
+  is_global_admin()
+  or (institution_id is not null and private.has_institution_permission(institution_id,'students.manage'))
+);
+
+grant select,insert,update,delete on public.institution_intakes to authenticated;
+
+create table if not exists public.platform_support_cases (
+  id uuid primary key default gen_random_uuid(),
+  institution_id uuid references public.institutions(id) on delete set null,
+  created_by uuid not null references auth.users(id),
+  assigned_to uuid references auth.users(id),
+  subject text not null check (length(btrim(subject)) between 4 and 180),
+  description text not null check (length(btrim(description)) between 10 and 8000),
+  priority text not null default 'normal' check (priority in ('low','normal','high','urgent')),
+  status text not null default 'open' check (status in ('open','in_progress','waiting','resolved','closed')),
+  resolution text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  closed_at timestamptz,
+  check (status not in ('resolved','closed') or length(btrim(coalesce(resolution,''))) >= 5)
+);
+
+create index if not exists platform_support_cases_status_created_idx
+  on public.platform_support_cases(status,created_at desc);
+
+create table if not exists public.platform_support_case_events (
+  id uuid primary key default gen_random_uuid(),
+  case_id uuid not null references public.platform_support_cases(id) on delete cascade,
+  actor_id uuid not null references auth.users(id),
+  action text not null,
+  details jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+alter table public.platform_support_cases enable row level security;
+alter table public.platform_support_case_events enable row level security;
+
+drop policy if exists platform_support_cases_admin_all on public.platform_support_cases;
+create policy platform_support_cases_admin_all
+on public.platform_support_cases for all to authenticated
+using (is_global_admin())
+with check (is_global_admin());
+
+drop policy if exists platform_support_events_admin_read on public.platform_support_case_events;
+create policy platform_support_events_admin_read
+on public.platform_support_case_events for select to authenticated
+using (is_global_admin());
+
+drop policy if exists platform_support_events_admin_insert on public.platform_support_case_events;
+create policy platform_support_events_admin_insert
+on public.platform_support_case_events for insert to authenticated
+with check (is_global_admin() and actor_id = (select auth.uid()));
+
+grant select,insert,update on public.platform_support_cases to authenticated;
+grant select,insert on public.platform_support_case_events to authenticated;

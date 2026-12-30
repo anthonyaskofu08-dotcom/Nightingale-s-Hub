@@ -162,7 +162,7 @@ begin
     values(p_institution_id,auth.uid(),'institution_finance_settings',p_institution_id,'accounts_configured',
       jsonb_build_object('receivables_account_id',p_receivables_account_id,'tuition_income_account_id',p_tuition_income_account_id));
 end;
-$;
+$$;
 revoke all on function public.configure_institution_fee_accounts(uuid,uuid,uuid) from public,anon;
 grant execute on function public.configure_institution_fee_accounts(uuid,uuid,uuid) to authenticated;
 
@@ -239,7 +239,7 @@ begin
   update public.institution_fee_invoices set status='awaiting_posting',journal_id=v_journal_id,updated_at=now() where id=i.id;
   return v_journal_id;
 end;
-$;
+$$;
 revoke all on function public.issue_institution_fee_invoice(uuid) from public,anon;
 grant execute on function public.issue_institution_fee_invoice(uuid) to authenticated;
 

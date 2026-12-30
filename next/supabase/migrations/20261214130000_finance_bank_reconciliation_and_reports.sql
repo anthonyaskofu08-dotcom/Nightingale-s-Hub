@@ -167,7 +167,7 @@ grant execute on function public.get_institution_finance_trial_balance(uuid,uuid
 
 create or replace function public.get_institution_fee_aging(p_institution_id uuid)
 returns table(invoice_id uuid,invoice_number text,student_id uuid,student_name text,due_date date,balance numeric,days_overdue integer,aging_bucket text)
-language plpgsql stable security definer set search_path=pg_catalog,public as $
+language plpgsql stable security definer set search_path=pg_catalog,public as $$
 begin
   if not public.has_institution_finance_permission(p_institution_id,'view') then raise exception 'Institution finance view permission required'; end if;
   return query select i.id,i.invoice_number,i.student_id,
@@ -182,7 +182,7 @@ begin
   where i.institution_id=p_institution_id and i.status in ('issued','partially_paid')
   order by i.due_date;
 end;
-$;
+$$;
 revoke all on function public.get_institution_fee_aging(uuid) from public,anon;
 grant execute on function public.get_institution_fee_aging(uuid) to authenticated;
 
