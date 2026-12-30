@@ -132,32 +132,32 @@ create policy institution_course_fee_schedules_read on public.institution_course
 drop policy if exists institution_course_fee_semesters_read on public.institution_course_fee_semesters;
 create policy institution_course_fee_semesters_read on public.institution_course_fee_semesters
   for select to authenticated using (exists (
-    select 1 from public.institution_course_fee_schedules s where s.id=schedule_id
-      and s.institution_id=institution_id and s.status='published'
+    select 1 from public.institution_course_fee_schedules s where s.id=v_schedule_id
+      and s.institution_id=institution_course_fee_semesters.institution_id and s.status='published'
       and private.has_institution_course_fee_schedule_access(s.institution_id)
   ) or exists (
-    select 1 from public.institution_course_fee_schedules s where s.id=schedule_id
-      and s.institution_id=institution_id and public.has_institution_finance_permission(s.institution_id,'record')
+    select 1 from public.institution_course_fee_schedules s where s.id=v_schedule_id
+      and s.institution_id=institution_course_fee_semesters.institution_id and public.has_institution_finance_permission(s.institution_id,'record')
   ));
 drop policy if exists institution_course_fee_items_read on public.institution_course_fee_items;
 create policy institution_course_fee_items_read on public.institution_course_fee_items
   for select to authenticated using (exists (
-    select 1 from public.institution_course_fee_schedules s where s.id=schedule_id
-      and s.institution_id=institution_id and s.status='published'
+    select 1 from public.institution_course_fee_schedules s where s.id=v_schedule_id
+      and s.institution_id=institution_course_fee_semesters.institution_id and s.status='published'
       and private.has_institution_course_fee_schedule_access(s.institution_id)
   ) or exists (
-    select 1 from public.institution_course_fee_schedules s where s.id=schedule_id
-      and s.institution_id=institution_id and public.has_institution_finance_permission(s.institution_id,'record')
+    select 1 from public.institution_course_fee_schedules s where s.id=v_schedule_id
+      and s.institution_id=institution_course_fee_semesters.institution_id and public.has_institution_finance_permission(s.institution_id,'record')
   ));
 drop policy if exists institution_course_fee_amounts_read on public.institution_course_fee_amounts;
 create policy institution_course_fee_amounts_read on public.institution_course_fee_amounts
   for select to authenticated using (exists (
-    select 1 from public.institution_course_fee_schedules s where s.id=schedule_id
-      and s.institution_id=institution_id and s.status='published'
+    select 1 from public.institution_course_fee_schedules s where s.id=v_schedule_id
+      and s.institution_id=institution_course_fee_semesters.institution_id and s.status='published'
       and private.has_institution_course_fee_schedule_access(s.institution_id)
   ) or exists (
-    select 1 from public.institution_course_fee_schedules s where s.id=schedule_id
-      and s.institution_id=institution_id and public.has_institution_finance_permission(s.institution_id,'record')
+    select 1 from public.institution_course_fee_schedules s where s.id=v_schedule_id
+      and s.institution_id=institution_course_fee_semesters.institution_id and public.has_institution_finance_permission(s.institution_id,'record')
   ));
 drop policy if exists institution_course_fee_audit_read on public.institution_course_fee_audit;
 create policy institution_course_fee_audit_read on public.institution_course_fee_audit
@@ -179,7 +179,7 @@ set search_path=pg_catalog,public,private,auth
 as $function$
 declare
   actor uuid := auth.uid();
-  schedule_id uuid := p_schedule_id;
+  v_schedule_id uuid := p_schedule_id;
   programme_id uuid;
   existing public.institution_course_fee_schedules%rowtype;
   old_snapshot jsonb;
@@ -220,11 +220,11 @@ begin
     insert into public.institution_course_fee_schedules(
       institution_id,programme_offering_id,programme_id,title,status,version,created_by,updated_by
     ) values(p_institution_id,p_programme_offering_id,programme_id,btrim(p_title),'draft',1,actor,actor)
-    returning id into schedule_id;
+    returning id into v_schedule_id;
     action_name := 'created';
   else
     select * into existing from public.institution_course_fee_schedules
-      where id=schedule_id and institution_id=p_institution_id for update;
+      where id=v_schedule_id and institution_id=p_institution_id for update;
     if not found then raise exception 'Fee schedule not found'; end if;
     if existing.programme_offering_id<>p_programme_offering_id or existing.programme_id<>programme_id then
       raise exception 'A fee schedule cannot be moved to another course';
@@ -232,7 +232,7 @@ begin
     select jsonb_build_object(
       'title',existing.title,'status',existing.status,'version',existing.version,
       'semesters',coalesce((select jsonb_agg(jsonb_build_object('academic_term_id',s.academic_term_id,'year_of_study',s.year_of_study) order by s.year_of_study,s.display_order)
-        from public.institution_course_fee_semesters s where s.schedule_id=schedule_id),'[]'::jsonb),
+        from public.institution_course_fee_semesters s where s.schedule_id=v_schedule_id),'[]'::jsonb),
       'items',coalesce((select jsonb_agg(jsonb_build_object('code',i.code,'name',i.name,'amounts',
         coalesce((select jsonb_object_agg(t.academic_term_id::text,a.amount) from public.institution_course_fee_amounts a
           join public.institution_course_fee_semesters t on t.id=a.semester_id where a.item_id=i.id),'{}'::jsonb))
@@ -240,12 +240,12 @@ begin
     ) into old_snapshot;
     update public.institution_course_fee_schedules set title=btrim(p_title),status='draft',
       published_at=null,version=version+1,updated_by=actor,updated_at=now()
-      where id=schedule_id;
+      where id=v_schedule_id;
     action_name := 'updated';
   end if;
 
-  delete from public.institution_course_fee_semesters where schedule_id=schedule_id;
-  delete from public.institution_course_fee_items where schedule_id=schedule_id;
+  delete from public.institution_course_fee_semesters where schedule_id=v_schedule_id;
+  delete from public.institution_course_fee_items where schedule_id=v_schedule_id;
 
   for semester_item in select value from jsonb_array_elements(p_semesters)
   loop
@@ -256,7 +256,7 @@ begin
     ) then raise exception 'Each semester must belong to this institution'; end if;
     insert into public.institution_course_fee_semesters(
       schedule_id,institution_id,academic_term_id,year_of_study,display_order
-    ) values(schedule_id,p_institution_id,term_id,
+    ) values(v_schedule_id,p_institution_id,term_id,
       (semester_item->>'year_of_study')::smallint,
       coalesce(nullif(semester_item->>'display_order','')::smallint,semester_count+1));
     semester_count := semester_count+1;
@@ -268,7 +268,7 @@ begin
     item_name := left(btrim(coalesce(fee_item->>'name','')),160);
     if length(item_code)<2 or length(item_name)<2 then raise exception 'Every fee item needs a code and name'; end if;
     insert into public.institution_course_fee_items(schedule_id,institution_id,code,name,display_order)
-      values(schedule_id,p_institution_id,item_code,item_name,
+      values(v_schedule_id,p_institution_id,item_code,item_name,
         coalesce(nullif(fee_item->>'display_order','')::smallint,item_count+1))
       returning id into fee_item_id;
     if jsonb_typeof(coalesce(fee_item->'amounts','{}'::jsonb))<>'object' then
@@ -278,20 +278,20 @@ begin
     loop
       term_id := amount_entry.key::uuid;
       select id into semester_row_id from public.institution_course_fee_semesters
-        where schedule_id=schedule_id and academic_term_id=term_id;
+        where schedule_id=v_schedule_id and academic_term_id=term_id;
       if semester_row_id is null then raise exception 'A fee amount refers to a semester outside this schedule'; end if;
       if amount_entry.value::numeric<0 or amount_entry.value::numeric<>round(amount_entry.value::numeric,2) then
         raise exception 'Fee amounts must be zero or a positive amount with at most two decimal places';
       end if;
       insert into public.institution_course_fee_amounts(schedule_id,semester_id,item_id,institution_id,amount)
-        values(schedule_id,semester_row_id,fee_item_id,p_institution_id,amount_entry.value::numeric);
+        values(v_schedule_id,semester_row_id,fee_item_id,p_institution_id,amount_entry.value::numeric);
     end loop;
     item_count := item_count+1;
   end loop;
 
   if p_publish then
     update public.institution_course_fee_schedules set status='published',published_at=now(),
-      updated_by=actor,updated_at=now() where id=schedule_id;
+      updated_by=actor,updated_at=now() where id=v_schedule_id;
     action_name := 'published';
   end if;
 
@@ -304,11 +304,11 @@ begin
       coalesce((select jsonb_object_agg(t.academic_term_id::text,a.amount) from public.institution_course_fee_amounts a
         join public.institution_course_fee_semesters t on t.id=a.semester_id where a.item_id=i.id),'{}'::jsonb))
       order by i.display_order) from public.institution_course_fee_items i where i.schedule_id=s.id),'[]'::jsonb)
-  ) into new_snapshot from public.institution_course_fee_schedules s where s.id=schedule_id;
+  ) into new_snapshot from public.institution_course_fee_schedules s where s.id=v_schedule_id;
 
   insert into public.institution_course_fee_audit(institution_id,schedule_id,actor_id,action,before_record,after_record)
   values(p_institution_id,schedule_id,actor,action_name,old_snapshot,new_snapshot);
-  return schedule_id;
+  return v_schedule_id;
 end;
 $function$;
 revoke all on function public.save_institution_course_fee_schedule(uuid,uuid,uuid,text,jsonb,jsonb,boolean) from public,anon;
