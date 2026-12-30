@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { Portal } from '../../data/models';
 import { Button, Card, EmptyState, Eyebrow } from '../../components/ui/Primitives';
 import { requireSupabase } from '../../services/supabase/client';
 import '../../styles/institution-course-fee-schedules.css';
@@ -16,7 +15,7 @@ type DraftItem = { code: string; name: string; display_order: number; amounts: R
 const money = (v:number) => new Intl.NumberFormat('en-KE',{style:'currency',currency:'KES'}).format(Number(v||0));
 const programmeName = (o:Offering|undefined) => { const p=o?.programmes; return (Array.isArray(p)?p[0]?.name:p?.name)??'Programme'; };
 
-export default function InstitutionCourseFeeSchedules({portal,staffAccessProfiles=[]}:{portal:Portal;staffAccessProfiles?:string[]}) {
+export default function InstitutionCourseFeeSchedules({staffAccessProfiles=[]}:{staffAccessProfiles?:string[]}) {
   const canManage=staffAccessProfiles.includes('finance_officer');
   const [institutions,setInstitutions]=useState<Institution[]>([]),[institutionId,setInstitutionId]=useState('');
   const [offerings,setOfferings]=useState<Offering[]>([]),[terms,setTerms]=useState<AcademicTerm[]>([]);
