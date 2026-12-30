@@ -7,7 +7,7 @@ export type StaffAccessProfile =
   | 'skills_lab_instructor' | 'research_coordinator' | 'quality_assurance_officer' | 'ict_technician'
   | 'librarian' | 'procurement_officer' | 'human_resources_officer' | 'secretary' | 'stores_officer'
   | 'maintenance_officer' | 'security_officer' | 'groundskeeper' | 'driver'
-  | 'independent_lecturer' | 'institution_lecturer';
+  | 'fee_schedule_viewer' | 'independent_lecturer' | 'institution_lecturer';
 
 export const staffAccessProfileLabels: Record<StaffAccessProfile, string> = {
   registrar: 'Registrar / Receptionist',
@@ -33,6 +33,7 @@ export const staffAccessProfileLabels: Record<StaffAccessProfile, string> = {
   security_officer: 'Security Officer',
   groundskeeper: 'Groundskeeper',
   driver: 'Driver',
+  fee_schedule_viewer: 'Fee Schedule Viewer',
   independent_lecturer: 'Independent Lecturer',
   institution_lecturer: 'Tutor',
 };
@@ -61,6 +62,7 @@ export const staffAccessProfileScreens: Record<StaffAccessProfile, ScreenId[]> =
   security_officer: ['overview', 'staff-reports'],
   groundskeeper: ['overview', 'staff-reports'],
   driver: ['overview', 'staff-reports'],
+  fee_schedule_viewer: ['overview', 'fee-structure'],
   independent_lecturer: ['overview', 'subjects', 'timetable', 'catalogue', 'assignment-support', 'shorts', 'profile'],
   institution_lecturer: ['overview', 'subjects', 'students-activity', 'student-records', 'assessment-prep', 'timetable', 'catalogue', 'resources', 'assignment-support', 'shorts', 'subscription', 'profile', 'staff-reports'],
 };
