@@ -207,8 +207,8 @@ begin
   if length(btrim(coalesce(p_title,''))) not between 2 and 160 then
     raise exception 'Enter a fee schedule title';
   end if;
-  if jsonb_typeof(p_semesters)<>'array' or jsonb_array_length(p_semesters)=0
-    or jsonb_typeof(p_items)<>'array' or jsonb_array_length(p_items)=0 then
+  if coalesce(jsonb_typeof(p_semesters),'')<>'array' or coalesce(jsonb_array_length(p_semesters),0)=0
+    or coalesce(jsonb_typeof(p_items),'')<>'array' or coalesce(jsonb_array_length(p_items),0)=0 then
     raise exception 'Add at least one semester and one fee item';
   end if;
   select o.programme_id into programme_id
