@@ -23,7 +23,7 @@ begin
   if auth.uid() is null or not public.is_active_institution_admin(p_institution_id) then
     raise exception 'Only the School Administrator can manage exceptional fee schedule viewing access';
   end if;
-  if p_action not in ('grant','revoke') then raise exception 'Unsupported fee schedule access action'; end if;
+  if p_action is null or p_action not in ('grant','revoke') then raise exception 'Unsupported fee schedule access action'; end if;
   if p_user_id=auth.uid() then raise exception 'Administrators cannot grant this access to themselves'; end if;
   if not exists(
     select 1 from public.institution_staff_directory d
