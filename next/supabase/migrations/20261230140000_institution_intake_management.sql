@@ -126,3 +126,94 @@ with check (
 );
 
 grant select,insert,update,delete on public.institution_intakes to authenticated;
+
+create table if not exists public.platform_support_cases (
+  id uuid primary key default gen_random_uuid(),
+  institution_id uuid references public.institutions(id) on delete set null,
+  created_by uuid not null references auth.users(id),
+  assigned_to uuid references auth.users(id),
+  subject text not null check (length(btrim(subject)) between 4 and 180),
+  description text not null check (length(btrim(description)) between 10 and 8000),
+  priority text not null default 'normal' check (priority in ('low','normal','high','urgent')),
+  status text not null default 'open' check (status in ('open','in_progress','waiting','resolved','closed')),
+  resolution text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  closed_at timestamptz,
+  check (status not in ('resolved','closed') or length(btrim(coalesce(resolution,''))) >= 5)
+);
+
+create index if not exists platform_support_cases_status_created_idx
+  on public.platform_support_cases(status,created_at desc);
+
+create table if not exists public.platform_support_case_events (
+  id uuid primary key default gen_random_uuid(),
+  case_id uuid not null references public.platform_support_cases(id) on delete cascade,
+  actor_id uuid not null references auth.users(id),
+  action text not null,
+  details jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+alter table public.platform_support_cases enable row level security;
+alter table public.platform_support_case_events enable row level security;
+
+drop policy if exists platform_support_cases_admin_all on public.platform_support_cases;
+create policy platform_support_cases_admin_all
+on public.platform_support_cases for all to authenticated
+using (is_global_admin())
+with check (is_global_admin());
+
+drop policy if exists platform_support_events_admin_read on public.platform_support_case_events;
+create policy platform_support_events_admin_read
+on public.platform_support_case_events for select to authenticated
+using (is_global_admin());
+
+drop policy if exists platform_support_events_admin_insert on public.platform_support_case_events;
+create policy platform_support_events_admin_insert
+on public.platform_support_case_events for insert to authenticated
+with check (is_global_admin() and actor_id = (select auth.uid()));
+
+create or replace function private.log_platform_support_case_change()
+returns trigger
+language plpgsql
+set search_path = public, private
+as $$
+declare
+  actor uuid := (select auth.uid());
+  action_name text;
+  details_json jsonb;
+begin
+  if tg_op = 'INSERT' then
+    action_name := 'case_created';
+    details_json := jsonb_build_object('status',new.status,'priority',new.priority,'subject',new.subject);
+    insert into public.platform_support_case_events(case_id,actor_id,action,details)
+    values(new.id,actor,action_name,details_json);
+    return new;
+  end if;
+
+  action_name := case
+    when old.status is distinct from new.status then 'status_changed'
+    when old.assigned_to is distinct from new.assigned_to then 'assignment_changed'
+    when old.resolution is distinct from new.resolution then 'resolution_updated'
+    else 'case_updated'
+  end;
+  details_json := jsonb_build_object(
+    'previous_status',old.status,
+    'status',new.status,
+    'previous_assignee',old.assigned_to,
+    'assignee',new.assigned_to
+  );
+  insert into public.platform_support_case_events(case_id,actor_id,action,details)
+  values(new.id,actor,action_name,details_json);
+  return new;
+end;
+$$;
+
+drop trigger if exists platform_support_case_audit on public.platform_support_cases;
+create trigger platform_support_case_audit
+after insert or update on public.platform_support_cases
+for each row execute function private.log_platform_support_case_change();
+
+grant select,insert,update on public.platform_support_cases to authenticated;
+grant select,insert on public.platform_support_case_events to authenticated;
