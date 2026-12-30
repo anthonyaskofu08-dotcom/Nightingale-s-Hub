@@ -88,6 +88,8 @@ export function PlatformSupportWorkspace() {
         institution_id: String(data.get('institutionId') || '') || null,
       }).select('id').single();
       if (insertError) throw insertError;
+      const { error: eventError } = await client.from('platform_support_case_events').insert({ case_id: created.id, actor_id: userData.user.id, action: 'case_created', details: { priority: String(data.get('priority')), institution_id: String(data.get('institutionId') || '') || null } });
+      if (eventError) throw new Error('The case was created, but its history event could not be recorded: ' + eventError.message);
       form.reset();
       setSelectedId(created.id);
       setNotice('Support case created.');
@@ -106,13 +108,19 @@ export function PlatformSupportWorkspace() {
     }
     setBusy(true); setError(''); setNotice('');
     try {
-      const { error: updateError } = await requireSupabase().from('platform_support_cases').update({
+      const client = requireSupabase();
+      const { data: userData, error: userError } = await client.auth.getUser();
+      if (userError || !userData.user) throw userError ?? new Error('Sign in again to continue.');
+      const { error: updateError } = await client.from('platform_support_cases').update({
         status,
         priority: String(data.get('priority')),
         resolution: resolution || null,
         closed_at: ['resolved','closed'].includes(status) ? new Date().toISOString() : null,
+        updated_at: new Date().toISOString(),
       }).eq('id',selectedId);
       if (updateError) throw updateError;
+      const { error: eventError } = await client.from('platform_support_case_events').insert({ case_id: selectedId, actor_id: userData.user.id, action: 'case_updated', details: { status, priority: String(data.get('priority')), has_resolution: Boolean(resolution) } });
+      if (eventError) throw new Error('The case was updated, but its history event could not be recorded: ' + eventError.message);
       setNotice('Support case updated and recorded in its event history.');
       await reload();
     } catch (cause) { setError(message(cause)); } finally { setBusy(false); }
