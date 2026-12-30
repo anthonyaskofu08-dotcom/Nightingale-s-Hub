@@ -32,8 +32,8 @@ export default function InstitutionFinanceWorkspace({role}:{role:'student'|'lect
       const grants=(rows??[]) as unknown as FinancePermission[];setPermissions(grants);
       const institutions=[...new Map(grants.filter((row)=>row.permission==='view').map((row)=>[row.institution_id,row.institutions])).values()];
       if(!institutionId&&institutions.length)setInstitutionId(institutions[0].id);
-      if(institutionId&&!institutions.some((row)=>row.institution_id===institutionId)){
-        setInstitutionId(institutions[0]?.institution_id??'');
+      if(institutionId&&!institutions.some((row)=>row.id===institutionId)){
+        setInstitutionId(institutions[0]?.id??'');
         setAccounts([]);setAccountBalances([]);setPeriods([]);setJournals([]);setDashboard(null);
       }
     }catch(cause){setError(cause instanceof Error?cause.message:'Finance access could not be loaded.');}
