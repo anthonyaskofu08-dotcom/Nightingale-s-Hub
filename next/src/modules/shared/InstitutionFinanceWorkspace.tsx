@@ -7,7 +7,6 @@ import InstitutionFinanceReports from './InstitutionFinanceReports';
 import InstitutionBankReconciliation from './InstitutionBankReconciliation';
 
 type FinancePermission = { institution_id: string; user_id: string; permission: string; institutions: { id: string; name: string } };
-type AdminTenant = { id:string; name:string };
 type Account = { id: string; code: string; name: string; account_type: string; cash_equivalent: boolean; active: boolean };
 type AccountBalance = { account_id: string; code: string; name: string; account_type: string; cash_equivalent: boolean; active: boolean; debit_total: number; credit_total: number; net_balance: number };
 type Period = { id: string; name: string; starts_on: string; ends_on: string; status: 'open'|'closed' };
@@ -20,7 +19,6 @@ const money = (value: number) => new Intl.NumberFormat('en-KE',{style:'currency'
 
 export default function InstitutionFinanceWorkspace({role}:{role:'student'|'lecturer'|'admin'|'finance'|'global_admin'}) {
   const [permissions,setPermissions]=useState<FinancePermission[]>([]); const [institutionId,setInstitutionId]=useState(''); const [userId,setUserId]=useState('');
-  const [adminTenants,setAdminTenants]=useState<AdminTenant[]>([]);
   const [accounts,setAccounts]=useState<Account[]>([]); const [accountBalances,setAccountBalances]=useState<AccountBalance[]>([]); const [periods,setPeriods]=useState<Period[]>([]); const [journals,setJournals]=useState<Journal[]>([]); const [dashboard,setDashboard]=useState<Dashboard|null>(null);
   const [tab,setTab]=useState<Tab>('overview'); const [loading,setLoading]=useState(true); const [busy,setBusy]=useState(false); const [error,setError]=useState(''); const [notice,setNotice]=useState('');
   const permissionSet=useMemo(()=>new Set(permissions.filter((row)=>row.institution_id===institutionId).map((row)=>row.permission)),[permissions,institutionId]);
@@ -33,13 +31,14 @@ export default function InstitutionFinanceWorkspace({role}:{role:'student'|'lect
       const {data:rows,error:permissionError}=await client.from('institution_finance_permissions').select('institution_id,user_id,permission,institutions(id,name)').eq('user_id',auth.user.id).is('revoked_at',null);if(permissionError)throw permissionError;
       const grants=(rows??[]) as unknown as FinancePermission[];setPermissions(grants);
       const institutions=[...new Map(grants.filter((row)=>row.permission==='view').map((row)=>[row.institution_id,row.institutions])).values()];
-      let adminScopes:AdminTenant[]=[];
-      if(role==='admin'){const {data:roles,error:roleError}=await client.from('role_assignments').select('institution_id').eq('user_id',auth.user.id).eq('role','institution_admin').eq('status','active').not('institution_id','is',null);if(roleError)throw roleError;const ids=[...new Set((roles??[]).map((row)=>row.institution_id as string))];if(ids.length){const {data:tenants,error:tenantError}=await client.from('institutions').select('id,name').in('id',ids).order('name');if(tenantError)throw tenantError;adminScopes=(tenants??[]) as AdminTenant[];}}setAdminTenants(adminScopes);
-      const scopes=institutions.length?institutions:adminScopes;if(!institutionId&&scopes.length)setInstitutionId(scopes[0].id);
-      if(institutionId&&!scopes.some((row)=>row.id===institutionId)){setInstitutionId(scopes[0]?.id??'');setAccounts([]);setAccountBalances([]);setPeriods([]);setJournals([]);setDashboard(null);}
+      if(!institutionId&&institutions.length)setInstitutionId(institutions[0].id);
+      if(institutionId&&!institutions.some((row)=>row.institution_id===institutionId)){
+        setInstitutionId(institutions[0]?.institution_id??'');
+        setAccounts([]);setAccountBalances([]);setPeriods([]);setJournals([]);setDashboard(null);
+      }
     }catch(cause){setError(cause instanceof Error?cause.message:'Finance access could not be loaded.');}
     finally{setLoading(false);}
-  },[institutionId,role]);
+  },[institutionId]);
   useEffect(()=>{void reload();},[reload]);
 
   const loadInstitution=useCallback(async()=>{
@@ -84,9 +83,8 @@ export default function InstitutionFinanceWorkspace({role}:{role:'student'|'lect
   const tabs: [Tab,string][]=[['overview','Finance Overview'],['fees','Student Fees'],['accounts','Chart of Accounts'],['periods','Financial Periods'],['journals','Journal Entries'],['reconciliation','Bank Reconciliation'],['reports','Financial Reports']];
   return <div className="module-workspace"><Eyebrow>INSTITUTIONAL FINANCE</Eyebrow><div className="section-heading"><div><h1>Finance and Accounting</h1><p className="muted">Institution-scoped double-entry ledger. Platform subscriptions are managed separately.</p></div><Button onClick={()=>void reload()} disabled={loading}>Refresh</Button></div>
     {error&&<p role="alert" className="identity-error">{error}</p>}{notice&&<p role="status" className="identity-success">{notice}</p>}
-    {(permissions.some((row)=>row.permission==='view')||adminTenants.length>0)&&<label className="field-label">Institution<select value={institutionId} onChange={(event)=>setInstitutionId(event.target.value)}>{[...new Map([...permissions.filter((row)=>row.permission==='view').map((row)=>[row.institution_id,row.institutions] as const),...adminTenants.map((tenant)=>[tenant.id,tenant] as const)]).values()].map((institution)=><option key={institution.id} value={institution.id}>{institution.name}</option>)}</select></label>}
-    {role==='admin'&&adminTenants.some((row)=>row.id===institutionId)&&<Card><h2>Accountant appointments</h2><p>Assign or remove the Accountant appointment in Staff Directory and Responsibilities. School Administrators do not view or change institutional accounts or transactions.</p></Card>}
-    {loading?<Card><p role="status">Loading finance permissions…</p></Card>:!permissions.some((row)=>row.permission==='view')?<>{role!=='admin'&&<EmptyState title="Finance access is not assigned">An institution administrator must grant your finance permissions. Global administrator status alone does not grant access.</EmptyState>}</>:<>
+    {permissions.some((row)=>row.permission==='view')&&<label className="field-label">Institution<select value={institutionId} onChange={(event)=>setInstitutionId(event.target.value)}>{[...new Map(permissions.filter((row)=>row.permission==='view').map((row)=>[row.institution_id,row.institutions] as const)).values()].map((institution)=><option key={institution.id} value={institution.id}>{institution.name}</option>)}</select></label>}
+    {loading?<Card><p role="status">Loading finance permissions…</p></Card>:!permissions.some((row)=>row.permission==='view')?<><EmptyState title="Finance access is not assigned">{role==='admin'?'Financial records are restricted to the Accountant and Principal. School Administrators manage Accountant appointments in Staff Directory and Responsibilities.':'An institution administrator must assign the Accountant appointment. Global administrator status alone does not grant access.'}</EmptyState></>:<>
       <nav className="button-row" aria-label="Finance sections">{tabs.map(([id,label])=><Button key={id} variant={tab===id?'primary':'secondary'} onClick={()=>setTab(id)}>{label}</Button>)}</nav>
       {tab==='fees'&&<InstitutionFeesWorkspace institutionId={institutionId} accounts={accounts} periods={periods} canRecord={has('record')} canManage={has('manage_access')} onRefresh={loadInstitution}/>}
        {tab==='reconciliation'&&<InstitutionBankReconciliation institutionId={institutionId} accounts={accounts} periods={periods} canReconcile={has('reconcile')}/>}
