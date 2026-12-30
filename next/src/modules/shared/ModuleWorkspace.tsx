@@ -562,7 +562,7 @@ export default function ModuleWorkspace({
   if (screen === 'announcements') {
     return <AnnouncementsWorkspace role={portal} staffAccessProfiles={staffAccessProfiles}/>;
   }
-  if (screen === 'fee-structure') return <InstitutionCourseFeeSchedules portal={portal} staffAccessProfiles={staffAccessProfiles}/>;
+  if (screen === 'fee-structure') return <InstitutionCourseFeeSchedules staffAccessProfiles={staffAccessProfiles}/>;
 
   if (screen === 'finance' && portal === 'global_admin') {
     return <PlatformSubscriptionWorkspace />;
