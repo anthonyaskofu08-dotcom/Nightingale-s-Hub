@@ -25,6 +25,7 @@ export default function InstitutionCourseFeeSchedules({portal,staffAccessProfile
   const [termToAdd,setTermToAdd]=useState(''),[yearToAdd,setYearToAdd]=useState(1);
   const [newCode,setNewCode]=useState(''),[newName,setNewName]=useState('');
   const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState('');
+  const [audit,setAudit]=useState<{action:string;actor_id:string;created_at:string}[]>([]);
   const selected=schedules.find(s=>s.id===selectedId);
   const offeringMap=useMemo(()=>new Map(offerings.map(o=>[o.id,o])),[offerings]);
   const termMap=useMemo(()=>new Map(terms.map(t=>[t.id,t])),[terms]);
@@ -39,12 +40,14 @@ export default function InstitutionCourseFeeSchedules({portal,staffAccessProfile
   const loadDetail=useCallback(async(id:string)=>{
     if(!id){setSemesters([]);setItems([]);return;}
     const c=requireSupabase();
-    const [s,i,a]=await Promise.all([
+    const [s,i,a,h]=await Promise.all([
       c.from('institution_course_fee_semesters').select('id,academic_term_id,year_of_study,display_order').eq('schedule_id',id).order('year_of_study').order('display_order'),
       c.from('institution_course_fee_items').select('id,code,name,display_order').eq('schedule_id',id).order('display_order'),
-      c.from('institution_course_fee_amounts').select('semester_id,item_id,amount').eq('schedule_id',id)
+      c.from('institution_course_fee_amounts').select('semester_id,item_id,amount').eq('schedule_id',id),
+      c.from('institution_course_fee_audit').select('action,actor_id,created_at').eq('schedule_id',id).order('created_at',{ascending:false}).limit(20)
     ]);
-    for(const r of [s,i,a])if(r.error)throw r.error;
+    for(const r of [s,i,a,h])if(r.error)throw r.error;
+    setAudit((h.data??[]) as {action:string;actor_id:string;created_at:string}[]);
     const ss=(s.data??[]) as Semester[],ii=(i.data??[]) as FeeItem[],aa=(a.data??[]) as Amount[];
     setSemesters(ss.map(({academic_term_id,year_of_study,display_order})=>({academic_term_id,year_of_study,display_order})));
     setItems(ii.map(item=>({code:item.code,name:item.name,display_order:item.display_order,amounts:Object.fromEntries(aa.filter(x=>x.item_id===item.id).map(x=>[ss.find(y=>y.id===x.semester_id)?.academic_term_id??'',Number(x.amount)]).filter(x=>Boolean(x[0])))})));
@@ -113,9 +116,9 @@ export default function InstitutionCourseFeeSchedules({portal,staffAccessProfile
     finally{setBusy(false);}
   };
 
-  return <div className="module-workspace">
+  return <div className="module-workspace fee-schedule-print">
     <Eyebrow>INSTITUTIONAL ACADEMICS · FEES</Eyebrow>
-    <div className="section-heading"><div><h1>School Fee Structure</h1><p className="muted">Programme fees by academic year and semester.</p></div><Button variant="secondary" onClick={()=>window.print()}>Print</Button></div>
+    <div className="section-heading"><div><h1>School Fee Structure</h1><p className="muted">{institutions.find(x=>x.id===institutionId)?.name??'Institution'} · Programme fees by academic year and semester.</p></div><Button variant="secondary" onClick={()=>window.print()}>Print</Button></div>
     {error&&<p className="identity-error" role="alert">{error}</p>}{notice&&<p className="identity-success" role="status">{notice}</p>}
     {institutions.length>1&&<label className="field-label">Institution<select value={institutionId} onChange={e=>{setInstitutionId(e.target.value);setSelectedId('');}}>{institutions.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
     {loading?<Card><p role="status">Loading fee structures…</p></Card>:!institutionId?<EmptyState title="Institution membership not found">Your institution must activate your account before fee schedules are available.</EmptyState>:<>
@@ -137,9 +140,10 @@ export default function InstitutionCourseFeeSchedules({portal,staffAccessProfile
         <div className="stats"><div className="stat"><small>Whole course total</small><strong>{money(courseTotal)}</strong></div>{years.map(y=><div className="stat" key={y}><small>Year {y} total</small><strong>{money(yearTotal(y))}</strong></div>)}</div>
         <div className="button-row"><Button variant="secondary" disabled={busy} onClick={()=>void save(false)}>{busy?'Saving…':'Save draft'}</Button><Button variant="primary" disabled={busy} onClick={()=>void save(true)}>{busy?'Saving…':'Publish fee structure'}</Button></div>
       </Card>}
-      {!canManage&&selected&&<Card><div className="section-heading"><div><h2>{selected.title}</h2><p className="muted">{programmeName(offeringMap.get(selected.programme_offering_id))} · Version {selected.version}</p></div><span>Published</span></div>
+      {selected&&<Card><div className="section-heading"><div><h2>{selected.title}</h2><p className="muted">{institutions.find(x=>x.id===institutionId)?.name??'Institution'} · {programmeName(offeringMap.get(selected.programme_offering_id))} · Version {selected.version}</p></div><span>{selected.status==='published'?'Published':'Draft preview'}</span></div>
         <div className="table-scroll" role="region" aria-label="Published course fee structure" tabIndex={0}><table><thead><tr><th>Fee item</th>{ordered.map(s=><th key={s.academic_term_id}>{termLabel(s.academic_term_id)}<small>Year {s.year_of_study}</small></th>)}</tr></thead><tbody>{items.map(item=><tr key={item.code}><td>{item.name}</td>{ordered.map(s=><td key={s.academic_term_id}>{money(amount(item,s.academic_term_id))}</td>)}</tr>)}</tbody><tfoot><tr><th>Semester total</th>{ordered.map(s=><th key={s.academic_term_id}>{money(semesterTotal(s.academic_term_id))}</th>)}</tr><tr><th colSpan={ordered.length+1}>Academic year totals</th></tr>{years.map(y=><tr key={y}><th colSpan={ordered.length+1}>Year {y}: {money(yearTotal(y))}</th></tr>)}<tr><th colSpan={ordered.length}>Whole course total</th><th>{money(courseTotal)}</th></tr></tfoot></table></div>
       </Card>}
+      {canManage&&selected&&<Card><h2>Change history</h2>{audit.length===0?<p className="muted">No schedule changes recorded.</p>:audit.map((entry,index)=><div className="list-row" key={entry.created_at+index}><div><strong>{entry.action.replace('_',' ')}</strong><small>{new Date(entry.created_at).toLocaleString()} · {entry.actor_id}</small></div></div>)}</Card>}
       {canManage&&selected&&<Card><h2>Publication status</h2><p>{selected.status==='published'?'Published. Saving changes creates a new draft version until republished.':selected.status==='draft'?'Draft. Students and authorised staff cannot see it until published.':'Archived fee schedule.'}</p></Card>}
     </>}
   </div>;
