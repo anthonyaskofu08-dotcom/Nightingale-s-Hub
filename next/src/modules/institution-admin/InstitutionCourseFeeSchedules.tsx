@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Portal } from '../../data/models';
 import { Button, Card, EmptyState, Eyebrow } from '../../components/ui/Primitives';
 import { requireSupabase } from '../../services/supabase/client';
+import '../../styles/institution-course-fee-schedules.css';
 
 type Institution = { id: string; name: string };
 type Offering = { id: string; programme_id: string; programmes: { name: string } | { name: string }[] | null };
