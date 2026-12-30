@@ -100,7 +100,7 @@ grant select on public.institution_course_fee_schedules,public.institution_cours
   public.institution_course_fee_items,public.institution_course_fee_amounts,
   public.institution_course_fee_audit to authenticated;
 
-create or replace function private.has_institution_course_fee_schedule_access(target_institution uuid)
+create or replace function private.has_institution_course_fee_schedule_access(target_institution uuid,target_programme uuid)
 returns boolean
 language sql stable security definer
 set search_path=pg_catalog,public,private,auth
@@ -110,7 +110,9 @@ as $function$
     or exists (
       select 1 from public.institution_memberships m
       join public.role_assignments r on r.user_id=m.user_id and r.institution_id=m.institution_id
+      join public.student_enrolments e on e.user_id=m.user_id and e.institution_id=m.institution_id
       where m.user_id=(select auth.uid()) and m.institution_id=target_institution
+        and e.programme_id=target_programme and e.status='active'
         and m.status='active' and r.status='active' and r.role='institutional_student'
     )
     or exists (
@@ -122,13 +124,13 @@ as $function$
     )
   );
 $function$;
-revoke all on function private.has_institution_course_fee_schedule_access(uuid) from public,anon;
+revoke all on function private.has_institution_course_fee_schedule_access(uuid,uuid) from public,anon;
 grant execute on function private.has_institution_course_fee_schedule_access(uuid) to authenticated;
 
 drop policy if exists institution_course_fee_schedules_read on public.institution_course_fee_schedules;
 create policy institution_course_fee_schedules_read on public.institution_course_fee_schedules
   for select to authenticated using (
-    private.has_institution_course_fee_schedule_access(institution_id)
+    private.has_institution_course_fee_schedule_access(institution_id,programme_id)
     and (status='published' or public.has_institution_finance_permission(institution_id,'record'))
   );
 drop policy if exists institution_course_fee_semesters_read on public.institution_course_fee_semesters;
@@ -136,7 +138,7 @@ create policy institution_course_fee_semesters_read on public.institution_course
   for select to authenticated using (exists (
     select 1 from public.institution_course_fee_schedules s where s.id=institution_course_fee_semesters.schedule_id
       and s.institution_id=institution_course_fee_semesters.institution_id and s.status='published'
-      and private.has_institution_course_fee_schedule_access(s.institution_id)
+      and private.has_institution_course_fee_schedule_access(s.institution_id,s.programme_id)
   ) or exists (
     select 1 from public.institution_course_fee_schedules s where s.id=institution_course_fee_semesters.schedule_id
       and s.institution_id=institution_course_fee_semesters.institution_id and public.has_institution_finance_permission(s.institution_id,'record')
