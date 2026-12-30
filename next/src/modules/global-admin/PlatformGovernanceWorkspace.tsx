@@ -91,9 +91,9 @@ export function PlatformSupportWorkspace() {
       const { error: eventError } = await client.from('platform_support_case_events').insert({ case_id: created.id, actor_id: userData.user.id, action: 'case_created', details: { priority: String(data.get('priority')), institution_id: String(data.get('institutionId') || '') || null } });
       if (eventError) throw new Error('The case was created, but its history event could not be recorded: ' + eventError.message);
       form.reset();
-      setSelectedId(created.id);
       setNotice('Support case created.');
       await reload();
+      setSelectedId(created.id);
     } catch (cause) { setError(message(cause)); } finally { setBusy(false); }
   };
 
