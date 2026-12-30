@@ -102,7 +102,7 @@ export default function App() {
         role === 'institution_finance'
         && (delegatedProfiles.length === 0 || delegatedProfiles.every((profile) => profile === 'finance_officer'))
       ) {
-        setStaffAccessProfiles([]);
+        setStaffAccessProfiles(delegatedProfiles as StaffAccessProfile[]);
         setPortal('finance');
         setPathway('independent');
       } else if (delegatedProfiles.length > 0) {
