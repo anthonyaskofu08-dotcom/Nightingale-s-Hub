@@ -94,6 +94,7 @@ export default function InstitutionCourseFeeSchedules({portal,staffAccessProfile
       setSemesters(current=>[...current,{academic_term_id:termToAdd,year_of_study:yearToAdd,display_order:current.length+1}]);setTermToAdd('');
     }
   };
+  const removeSemester=(termId:string)=>{setSemesters(current=>current.filter(x=>x.academic_term_id!==termId));setItems(current=>current.map(item=>{const amounts={...item.amounts};delete amounts[termId];return {...item,amounts};}));};
   const addItem=()=>{
     if(newCode.trim().length<2||newName.trim().length<2)return;
     setItems(current=>[...current,{code:newCode.trim().toUpperCase(),name:newName.trim(),display_order:current.length+1,amounts:{}}]);setNewCode('');setNewName('');
@@ -108,6 +109,7 @@ export default function InstitutionCourseFeeSchedules({portal,staffAccessProfile
       if(!institutionId||!offeringId||title.trim().length<2)throw new Error('Choose a programme and enter a fee structure title.');
       if(!semesters.length||!items.length)throw new Error('Add at least one semester and one fee item.');
       if(items.some(x=>!x.code.trim()||!x.name.trim()||Object.values(x.amounts).some(v=>!Number.isFinite(v)||v<0)))throw new Error('Check all fee item names, codes and amounts.');
+      if(new Set(items.map(x=>x.code.trim().toUpperCase())).size!==items.length)throw new Error('Each fee item must have a unique code.');
       const {data,error:e}=await requireSupabase().rpc('save_institution_course_fee_schedule',{p_institution_id:institutionId,p_schedule_id:selectedId||null,p_programme_offering_id:offeringId,p_title:title,p_semesters:semesters,p_items:items,p_publish:publish});
       if(e)throw e;
       const id=String(data);setSelectedId(id);setNotice(publish?'Fee structure published.':'Fee structure saved as a draft.');
@@ -126,21 +128,21 @@ export default function InstitutionCourseFeeSchedules({portal,staffAccessProfile
       <div className="section-heading"><h2>Available programmes</h2>{canManage&&<Button onClick={startNew}>New fee structure</Button>}</div>
       {schedules.length>0&&<label className="field-label">Fee structure<select value={selectedId} onChange={e=>void chooseSchedule(e.target.value)}>{schedules.map(s=><option key={s.id} value={s.id}>{programmeName(offeringMap.get(s.programme_offering_id))} · {s.title} · {s.status}</option>)}</select></label>}
       {!schedules.length&&!canManage&&<EmptyState title="No published fee structures">Published programme fee schedules will appear here.</EmptyState>}
-      {canManage&&<Card>
+      {canManage&&<div className="fee-schedule-editor"><Card>
         <div className="section-heading"><h2>{selectedId?'Maintain fee structure':'Create fee structure'}</h2>{selected&&<span>Version {selected.version}</span>}</div>
         <label className="field-label">Programme<select value={offeringId} onChange={e=>setOfferingId(e.target.value)}><option value="">Choose programme</option>{offerings.map(o=><option key={o.id} value={o.id}>{programmeName(o)}</option>)}</select></label>
         <label className="field-label">Fee structure title<input value={title} onChange={e=>setTitle(e.target.value)} maxLength={160} placeholder="e.g. Diploma in Nursing fee structure"/></label>
         <h3>Academic semesters</h3>
         <div className="grid two"><label className="field-label">Academic term<select value={termToAdd} onChange={e=>setTermToAdd(e.target.value)}><option value="">Choose academic term</option>{terms.filter(t=>!semesters.some(s=>s.academic_term_id===t.id)).map(t=><option key={t.id} value={t.id}>{t.academic_year} · {t.semester}</option>)}</select></label><label className="field-label">Course year<select value={yearToAdd} onChange={e=>setYearToAdd(Number(e.target.value))}>{Array.from({length:10},(_,i)=>i+1).map(y=><option key={y} value={y}>Year {y}</option>)}</select></label></div>
         <Button variant="secondary" onClick={addSemester} disabled={!termToAdd}>Add semester</Button>
-        {semesters.length>0&&<div className="list-row">{ordered.map(s=><span key={s.academic_term_id}>{termLabel(s.academic_term_id)} · Year {s.year_of_study} <button type="button" className="text-button" onClick={()=>setSemesters(current=>current.filter(x=>x.academic_term_id!==s.academic_term_id))}>Remove</button></span>)}</div>}
+        {semesters.length>0&&<div className="list-row">{ordered.map(s=><span key={s.academic_term_id}>{termLabel(s.academic_term_id)} · Year {s.year_of_study} <button type="button" className="text-button" onClick={()=>removeSemester(s.academic_term_id)}>Remove</button></span>)}</div>}
         <h3>Fee items and semester amounts</h3>
         <div className="grid two"><label className="field-label">Fee code<input value={newCode} onChange={e=>setNewCode(e.target.value)} maxLength={40} placeholder="TUITION"/></label><label className="field-label">Fee item<input value={newName} onChange={e=>setNewName(e.target.value)} maxLength={160} placeholder="Tuition fees"/></label></div>
         <Button variant="secondary" onClick={addItem}>Add fee item</Button>
         {items.length>0&&<div className="table-scroll" role="region" aria-label="Editable course fee matrix" tabIndex={0}><table><thead><tr><th>Fee item</th>{ordered.map(s=><th key={s.academic_term_id}>{termLabel(s.academic_term_id)}<small>Year {s.year_of_study}</small></th>)}</tr></thead><tbody>{items.map((item,index)=><tr key={item.code}><td><strong>{item.name}</strong><small>{item.code}</small><button type="button" className="text-button" onClick={()=>setItems(current=>current.filter((_,i)=>i!==index))}>Remove</button></td>{ordered.map(s=><td key={s.academic_term_id}><input aria-label={item.name+' '+termLabel(s.academic_term_id)+' amount'} type="number" min="0" step="0.01" value={item.amounts[s.academic_term_id]??''} onChange={e=>updateAmount(index,s.academic_term_id,e.target.value)} placeholder="0.00"/></td>)}</tr>)}</tbody><tfoot><tr><th>Semester total</th>{ordered.map(s=><th key={s.academic_term_id}>{money(semesterTotal(s.academic_term_id))}</th>)}</tr></tfoot></table></div>}
         <div className="stats"><div className="stat"><small>Whole course total</small><strong>{money(courseTotal)}</strong></div>{years.map(y=><div className="stat" key={y}><small>Year {y} total</small><strong>{money(yearTotal(y))}</strong></div>)}</div>
         <div className="button-row"><Button variant="secondary" disabled={busy} onClick={()=>void save(false)}>{busy?'Saving…':'Save draft'}</Button><Button variant="primary" disabled={busy} onClick={()=>void save(true)}>{busy?'Saving…':'Publish fee structure'}</Button></div>
-      </Card>}
+      </Card></div>}
       {selected&&<Card><div className="section-heading"><div><h2>{selected.title}</h2><p className="muted">{institutions.find(x=>x.id===institutionId)?.name??'Institution'} · {programmeName(offeringMap.get(selected.programme_offering_id))} · Version {selected.version}</p></div><span>{selected.status==='published'?'Published':'Draft preview'}</span></div>
         <div className="table-scroll" role="region" aria-label="Published course fee structure" tabIndex={0}><table><thead><tr><th>Fee item</th>{ordered.map(s=><th key={s.academic_term_id}>{termLabel(s.academic_term_id)}<small>Year {s.year_of_study}</small></th>)}</tr></thead><tbody>{items.map(item=><tr key={item.code}><td>{item.name}</td>{ordered.map(s=><td key={s.academic_term_id}>{money(amount(item,s.academic_term_id))}</td>)}</tr>)}</tbody><tfoot><tr><th>Semester total</th>{ordered.map(s=><th key={s.academic_term_id}>{money(semesterTotal(s.academic_term_id))}</th>)}</tr><tr><th colSpan={ordered.length+1}>Academic year totals</th></tr>{years.map(y=><tr key={y}><th colSpan={ordered.length+1}>Year {y}: {money(yearTotal(y))}</th></tr>)}<tr><th colSpan={ordered.length}>Whole course total</th><th>{money(courseTotal)}</th></tr></tfoot></table></div>
       </Card>}
