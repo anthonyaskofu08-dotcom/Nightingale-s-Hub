@@ -101,11 +101,14 @@ describe('institution staff access profiles', () => {
     const principal = getStaffAccessAllowedScreens(['principal']);
     const deputy = getStaffAccessAllowedScreens(['deputy_principal']);
     const other = getStaffAccessAllowedScreens(['matron']);
+    const expresslyAuthorised = getStaffAccessAllowedScreens(['fee_schedule_viewer']);
     expect(accountant.has('fee-structure')).toBe(true);
     expect(registrar.has('fee-structure')).toBe(true);
     expect(principal.has('fee-structure')).toBe(true);
     expect(deputy.has('fee-structure')).toBe(true);
     expect(other.has('fee-structure')).toBe(false);
+    expect(expresslyAuthorised.has('fee-structure')).toBe(true);
+    expect(expresslyAuthorised.has('finance')).toBe(false);
   });
 
   it('shows fee structures to students and finance users but not the School Administrator by default', () => {
