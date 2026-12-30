@@ -17,7 +17,7 @@ const money = (v:number) => new Intl.NumberFormat('en-KE',{style:'currency',curr
 const programmeName = (o:Offering|undefined) => { const p=o?.programmes; return (Array.isArray(p)?p[0]?.name:p?.name)??'Programme'; };
 
 export default function InstitutionCourseFeeSchedules({portal,staffAccessProfiles=[]}:{portal:Portal;staffAccessProfiles?:string[]}) {
-  const canManage=portal==='finance'||staffAccessProfiles.includes('finance_officer');
+  const canManage=staffAccessProfiles.includes('finance_officer');
   const [institutions,setInstitutions]=useState<Institution[]>([]),[institutionId,setInstitutionId]=useState('');
   const [offerings,setOfferings]=useState<Offering[]>([]),[terms,setTerms]=useState<AcademicTerm[]>([]);
   const [schedules,setSchedules]=useState<Schedule[]>([]),[selectedId,setSelectedId]=useState('');
