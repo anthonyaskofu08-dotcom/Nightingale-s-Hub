@@ -142,6 +142,7 @@ export function Sidebar({
   const candidateItems = portal === 'admin'
     ? [
         ...menu.items.filter(([id]) => id !== 'finance' || staffScreens.has('finance')),
+        ...(staffScreens.has('fee-structure') ? [['fee-structure', 'School Fee Structure'] as [ScreenId, string]] : []),
         ...(staffAccessProfiles.includes('independent_lecturer') || staffAccessProfiles.includes('institution_lecturer') ? navigation.lecturer.items : []),
       ]
     : menu.items;
