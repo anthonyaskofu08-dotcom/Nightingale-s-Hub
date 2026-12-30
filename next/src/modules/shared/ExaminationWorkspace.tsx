@@ -12,7 +12,7 @@ type Attempt = { attempt_id: string; started_at: string; deadline_at: string; qu
 type AttemptRow = { id:string; assessment_id:string; attempt_number:number; started_at:string; deadline_at:string; submitted_at:string|null; status:string };
 type Result = { attempt_id:string; assessment_id:string; title:string; unit_name:string; assessment_type:string; started_at:string; submitted_at:string|null; status:string; score:number|null; total_marks:number; passed:boolean|null; feedback:string|null; published_at:string|null; result_status:string|null; grade_percentage:number|null; grade_label:string|null; grade_classification:string|null; grade_outcome:string|null; grading_scheme_id:string|null; grading_scheme_version:number|null };
 type AnswerReview = { question_id:string; prompt:string; response:unknown; correct_answer:unknown; explanation:string|null; auto_marks:number|null; manual_marks:number|null };
-type MarkResponse = {response:unknown;manual_marks:number|null;feedback:string};
+type MarkResponse = {response:unknown;auto_marks:number|null;manual_marks:number|null;feedback:string};
 type AssessmentComponent = {id:string;component_name:string;component_type:'cat'|'examination';weighting_percentage:number;maximum_marks:number};
 
 const inputStyle: React.CSSProperties = { width:'100%', margin:'6px 0 12px', padding:'10px', border:'1px solid var(--border)', borderRadius:8 };
@@ -209,12 +209,12 @@ export default function ExaminationWorkspace({ role }: { role: 'student'|'lectur
       const client=requireSupabase();
       const [q,r]=await Promise.all([
         client.from('assessment_attempt_items').select('question_id,position,question_type,prompt,options,marks').eq('attempt_id',row.id).order('position'),
-        client.from('assessment_attempt_responses').select('question_id,response,manual_marks,feedback').eq('attempt_id',row.id)
+        client.from('assessment_attempt_responses').select('question_id,response,auto_marks,manual_marks,feedback').eq('attempt_id',row.id)
       ]);
       if(q.error)throw q.error;if(r.error)throw r.error;
-      const responseRows=(r.data??[]) as {question_id:string;response:unknown;manual_marks:number|null;feedback:string|null}[];
+      const responseRows=(r.data??[]) as {question_id:string;response:unknown;auto_marks:number|null;manual_marks:number|null;feedback:string|null}[];
       setMarkItems((q.data??[]) as AttemptQuestion[]);
-      setMarkResponses(Object.fromEntries(responseRows.map((item)=>[item.question_id,{response:item.response,manual_marks:item.manual_marks,feedback:item.feedback??''}])));
+      setMarkResponses(Object.fromEntries(responseRows.map((item)=>[item.question_id,{response:item.response,auto_marks:item.auto_marks,manual_marks:item.manual_marks,feedback:item.feedback??''}])));
       setMarkInputs(Object.fromEntries(responseRows.filter((item)=>item.manual_marks!==null).map((item)=>[item.question_id,{marks:String(item.manual_marks),feedback:item.feedback??''}])));
     }catch(cause){setError(cause instanceof Error?cause.message:'Attempt answers could not be loaded.');}
   }
@@ -369,7 +369,7 @@ export default function ExaminationWorkspace({ role }: { role: 'student'|'lectur
               <label className="field-label">Feedback<textarea style={inputStyle} rows={2} value={markInputs[item.question_id]?.feedback??''} onChange={(event)=>setMarkInputs((current)=>({...current,[item.question_id]:{marks:current[item.question_id]?.marks??'',feedback:event.target.value}}))}/></label>
               <Button disabled={busy||markInputs[item.question_id]?.marks===undefined||markInputs[item.question_id]?.marks.trim()===''} onClick={()=>void grade(item)}>Save mark</Button>
               {response?.manual_marks!==null&&response?.manual_marks!==undefined&&<small>Saved: {response.manual_marks} / {item.marks}</small>}
-            </>:<p className="muted">Automatically marked · {response?.manual_marks??'Score calculated on submission'} / {item.marks}</p>}
+            </>:<p className="muted">Automatically marked · {response?.auto_marks??0} / {item.marks}</p>}
           </div>;
         })}
       </section>}
