@@ -125,7 +125,7 @@ as $function$
   );
 $function$;
 revoke all on function private.has_institution_course_fee_schedule_access(uuid,uuid) from public,anon;
-grant execute on function private.has_institution_course_fee_schedule_access(uuid) to authenticated;
+grant execute on function private.has_institution_course_fee_schedule_access(uuid,uuid) to authenticated;
 
 drop policy if exists institution_course_fee_schedules_read on public.institution_course_fee_schedules;
 create policy institution_course_fee_schedules_read on public.institution_course_fee_schedules
@@ -148,7 +148,7 @@ create policy institution_course_fee_items_read on public.institution_course_fee
   for select to authenticated using (exists (
     select 1 from public.institution_course_fee_schedules s where s.id=institution_course_fee_items.schedule_id
       and s.institution_id=institution_course_fee_items.institution_id and s.status='published'
-      and private.has_institution_course_fee_schedule_access(s.institution_id)
+      and private.has_institution_course_fee_schedule_access(s.institution_id,s.programme_id)
   ) or exists (
     select 1 from public.institution_course_fee_schedules s where s.id=institution_course_fee_items.schedule_id
       and s.institution_id=institution_course_fee_items.institution_id and public.has_institution_finance_permission(s.institution_id,'record')
@@ -158,7 +158,7 @@ create policy institution_course_fee_amounts_read on public.institution_course_f
   for select to authenticated using (exists (
     select 1 from public.institution_course_fee_schedules s where s.id=institution_course_fee_amounts.schedule_id
       and s.institution_id=institution_course_fee_amounts.institution_id and s.status='published'
-      and private.has_institution_course_fee_schedule_access(s.institution_id)
+      and private.has_institution_course_fee_schedule_access(s.institution_id,s.programme_id)
   ) or exists (
     select 1 from public.institution_course_fee_schedules s where s.id=institution_course_fee_amounts.schedule_id
       and s.institution_id=institution_course_fee_amounts.institution_id and public.has_institution_finance_permission(s.institution_id,'record')
