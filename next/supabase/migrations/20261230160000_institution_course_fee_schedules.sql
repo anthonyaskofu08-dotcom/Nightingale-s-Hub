@@ -21,6 +21,8 @@ create table if not exists public.institution_course_fee_schedules (
 );
 create index if not exists institution_course_fee_schedules_lookup_idx
   on public.institution_course_fee_schedules(institution_id,programme_id,status,updated_at desc);
+create unique index if not exists institution_course_fee_one_schedule_per_offering_idx
+  on public.institution_course_fee_schedules(institution_id,programme_offering_id);
 
 create table if not exists public.institution_course_fee_semesters (
   id uuid primary key default gen_random_uuid(),
