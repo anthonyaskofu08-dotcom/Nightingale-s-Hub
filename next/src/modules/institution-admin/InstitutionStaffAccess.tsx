@@ -24,7 +24,7 @@ const nonTeachingRoles: [Appointment,string][] = [
   ['procurement_officer','Procurement Officer'], ['human_resources_officer','Human Resource Officer'],
   ['secretary','Secretary'], ['stores_officer','Stores Officer'],
   ['maintenance_officer','Maintenance Officer'], ['security_officer','Security Officer'],
-  ['groundskeeper','Groundskeeper'], ['driver','Driver'],
+  ['groundskeeper','Groundskeeper'], ['driver','Driver'], ['fee_schedule_viewer','Fee Schedule Viewer'],
 ];
 
 const teachingAppointments: [Appointment,string][] = [
@@ -33,7 +33,7 @@ const teachingAppointments: [Appointment,string][] = [
   ['clinical_instructor','Clinical Instructor'],
   ['clinical_placement_coordinator','Clinical Placement Coordinator'],
   ['skills_lab_instructor','Skills Laboratory Instructor'], ['research_coordinator','Research Coordinator'],
-  ['quality_assurance_officer','Quality Assurance Officer'], ['ict_technician','ICT Technician'],
+  ['quality_assurance_officer','Quality Assurance Officer'], ['ict_technician','ICT Technician'], ['fee_schedule_viewer','Fee Schedule Viewer'],
 ];
 
 export default function InstitutionStaffAccess({ institutionId, notify }: Props) {
@@ -104,7 +104,7 @@ export default function InstitutionStaffAccess({ institutionId, notify }: Props)
     if(appointment==='head_of_department'&&!scope){setError('Choose a programme for the Head of Department appointment.');return;}
     setBusy(true);setError('');
     try {
-      await manageInstitutionStaffAppointment({action:'grant',institutionId,userId:item.user_id,appointment,programmeId:scope||null});
+      if(appointment==='fee_schedule_viewer'){const {error:e}=await requireSupabase().rpc('manage_institution_fee_schedule_viewer',{p_action:'grant',p_institution_id:institutionId,p_user_id:item.user_id});if(e)throw e;}else{await manageInstitutionStaffAppointment({action:'grant',institutionId,userId:item.user_id,appointment,programmeId:scope||null});}
       notify('Staff appointment assigned.');
       setAssignedAppointment(current=>({...current,[item.user_id]:''}));
       setAssignedProgramme(current=>({...current,[item.user_id]:''}));
@@ -117,7 +117,7 @@ export default function InstitutionStaffAccess({ institutionId, notify }: Props)
     if(!window.confirm('Remove '+row.role_title+' from this staff member?'))return;
     setBusy(true);setError('');
     try {
-      await manageInstitutionStaffAppointment({action:'revoke',institutionId,userId:row.user_id,appointment:row.access_profile});
+      if(row.access_profile==='fee_schedule_viewer'){const {error:e}=await requireSupabase().rpc('manage_institution_fee_schedule_viewer',{p_action:'revoke',p_institution_id:institutionId,p_user_id:row.user_id});if(e)throw e;}else{await manageInstitutionStaffAppointment({action:'revoke',institutionId,userId:row.user_id,appointment:row.access_profile});}
       notify('Staff appointment removed.');
       await reload();
     } catch(cause) { setError(cause instanceof Error ? cause.message : 'Appointment could not be removed.'); }
@@ -136,7 +136,7 @@ export default function InstitutionStaffAccess({ institutionId, notify }: Props)
   const nonTeachingStaff=directory.filter((item)=>item.staff_category==='non_teaching'&&item.status==='active');
   const pendingTeaching=invitations.filter((item)=>item.staff_category==='teaching'&&item.status==='pending');
   const pendingNonTeaching=invitations.filter((item)=>item.staff_category==='non_teaching'&&item.status==='pending');
-  const choices=staffCategory==='teaching'?teachingAppointments:nonTeachingRoles;
+  const choices=(staffCategory==='teaching'?teachingAppointments:nonTeachingRoles).filter(([key])=>key!=='fee_schedule_viewer');
 
   const staffList=(title:string,rows:InstitutionStaffDirectoryEntry[],pending:InstitutionStaffInvitation[]) => (
     <Card><h2>{title}</h2>
@@ -169,7 +169,7 @@ export default function InstitutionStaffAccess({ institutionId, notify }: Props)
       <label className="field-label">Full name<input value={displayName} onChange={(event)=>setDisplayName(event.target.value)} autoComplete="name" required maxLength={160}/></label>
       <label className="field-label">Email address<input type="email" value={email} onChange={(event)=>setEmail(event.target.value)} autoComplete="email" required/></label>
       <label className="field-label">Staff category<select value={staffCategory} onChange={(event)=>{setStaffCategory(event.target.value as 'teaching'|'non_teaching');setSelectedAppointments([]);setProgrammeId('');}}><option value="teaching">Teaching Staff</option><option value="non_teaching">Non-Teaching Staff</option></select></label>
-      {staffCategory==='teaching'?<p className="field-label">Primary role <b>Tutor</b></p>:<label className="field-label">Primary appointment<select value={accessProfile} onChange={(event)=>setAccessProfile(event.target.value as Appointment)}>{nonTeachingRoles.map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>}
+      {staffCategory==='teaching'?<p className="field-label">Primary role <b>Tutor</b></p>:<label className="field-label">Primary appointment<select value={accessProfile} onChange={(event)=>setAccessProfile(event.target.value as Appointment)}>{nonTeachingRoles.filter(([value])=>value!=='fee_schedule_viewer').map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>}
       <fieldset className="field-label"><legend>Additional appointments</legend>
         {choices.map(([value,label])=><label className="checkbox-row" key={value}><input type="checkbox" checked={selectedAppointments.includes(value)} onChange={(event)=>setSelectedAppointments(current=>event.target.checked?[...current,value]:current.filter((item)=>item!==value))}/>{label}</label>)}
       </fieldset>

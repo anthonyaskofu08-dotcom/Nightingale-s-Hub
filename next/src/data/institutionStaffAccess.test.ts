@@ -9,6 +9,7 @@ describe('institution staff access profiles', () => {
       'students',
       'academics',
       'records',
+      'fee-structure',
       'staff-reports',
     ]);
   });
@@ -46,7 +47,7 @@ describe('institution staff access profiles', () => {
 
   it('keeps finance delegation in the finance workspace only', () => {
     const allowed = getStaffAccessAllowedScreens(['finance_officer']);
-    expect([...allowed]).toEqual(['overview', 'finance', 'staff-reports']);
+    expect([...allowed]).toEqual(['overview', 'finance', 'fee-structure', 'staff-reports']);
     expect(allowed.has('students')).toBe(false);
     expect(allowed.has('records')).toBe(false);
   });
@@ -89,8 +90,31 @@ describe('institution staff access profiles', () => {
     const allowed = getStaffAccessAllowedScreens(['principal']);
     expect(allowed.has('results-oversight')).toBe(true);
     expect(allowed.has('finance')).toBe(true);
+    expect(allowed.has('fee-structure')).toBe(true);
     expect(allowed.has('staff-reports')).toBe(true);
     expect(allowed.has('students')).toBe(false);
+  });
+
+  it('limits fee schedule maintenance to the Accountant while granting the requested read-only appointments', () => {
+    const accountant = getStaffAccessAllowedScreens(['finance_officer']);
+    const registrar = getStaffAccessAllowedScreens(['registrar']);
+    const principal = getStaffAccessAllowedScreens(['principal']);
+    const deputy = getStaffAccessAllowedScreens(['deputy_principal']);
+    const other = getStaffAccessAllowedScreens(['matron']);
+    const expresslyAuthorised = getStaffAccessAllowedScreens(['fee_schedule_viewer']);
+    expect(accountant.has('fee-structure')).toBe(true);
+    expect(registrar.has('fee-structure')).toBe(true);
+    expect(principal.has('fee-structure')).toBe(true);
+    expect(deputy.has('fee-structure')).toBe(true);
+    expect(other.has('fee-structure')).toBe(false);
+    expect(expresslyAuthorised.has('fee-structure')).toBe(true);
+    expect(expresslyAuthorised.has('finance')).toBe(false);
+  });
+
+  it('shows fee structures to students and finance users but not the School Administrator by default', () => {
+    expect(navigation.student.items.some(([screen]) => screen === 'fee-structure')).toBe(true);
+    expect(navigation.finance.items.some(([screen]) => screen === 'fee-structure')).toBe(true);
+    expect(navigation.admin.items.some(([screen]) => screen === 'fee-structure')).toBe(false);
   });
 
   it('keeps each full portal menu free of duplicate destinations', () => {

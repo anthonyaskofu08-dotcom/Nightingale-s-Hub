@@ -1,0 +1,23 @@
+@page { size: A4 landscape; margin: 12mm; }
+@media print {
+  body { background: #fff !important; color: #111 !important; }
+  .sidebar, .topbar, .sidebar-backdrop, .close-menu, .fee-schedule-print button,
+  .fee-schedule-print input, .fee-schedule-print select, .fee-schedule-print .field-label,
+  .fee-schedule-print .button-row, .fee-schedule-print .section-heading button,
+  .fee-schedule-print > .section-heading > button, .fee-schedule-print .identity-error,
+  .fee-schedule-print .identity-success, .fee-schedule-print .eyebrow,
+  .fee-schedule-print > .section-heading:first-of-type button { display: none !important; }
+  .main-content { margin: 0 !important; width: 100% !important; }
+  .content { padding: 0 !important; max-width: none !important; }
+  .fee-schedule-print { width: 100% !important; max-width: none !important; }
+  .fee-schedule-print > .section-heading { display: block !important; margin-bottom: 8mm !important; }
+  .fee-schedule-print .fee-schedule-editor { display: none !important; }
+  .fee-schedule-print .card { box-shadow: none !important; border: 0 !important; padding: 0 !important; }
+  .fee-schedule-print .table-scroll { overflow: visible !important; }
+  .fee-schedule-print table { width: 100% !important; border-collapse: collapse !important; font-size: 9pt !important; }
+  .fee-schedule-print th, .fee-schedule-print td { border: 1px solid #777 !important; padding: 5px !important; color: #111 !important; }
+  .fee-schedule-print h1 { font-size: 20pt !important; }
+  .fee-schedule-print h2 { font-size: 13pt !important; }
+  .fee-schedule-print .muted { color: #333 !important; }
+  .fee-schedule-print tr { break-inside: avoid; }
+}

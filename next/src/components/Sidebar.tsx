@@ -29,6 +29,7 @@ export const navigation: Record<
       ['progress', 'Progress Centre'],
       ['materials', 'My Study Materials'],
       ['timetable', 'Timetable and Classroom'],
+      ['fee-structure', 'School Fee Structure'],
       ['subscription', 'My Subscription'],
     ],
   },
@@ -77,6 +78,7 @@ export const navigation: Record<
     label: 'INSTITUTION FINANCE',
     items: [
       ['finance', 'Finance Overview'],
+      ['fee-structure', 'School Fee Structure'],
       ['staff-reports', 'Institutional Reports'],
     ],
   },
@@ -140,6 +142,7 @@ export function Sidebar({
   const candidateItems = portal === 'admin'
     ? [
         ...menu.items.filter(([id]) => id !== 'finance' || staffScreens.has('finance')),
+        ...(staffScreens.has('fee-structure') ? [['fee-structure', 'School Fee Structure'] as [ScreenId, string]] : []),
         ...(staffAccessProfiles.includes('independent_lecturer') || staffAccessProfiles.includes('institution_lecturer') ? navigation.lecturer.items : []),
       ]
     : menu.items;
@@ -274,7 +277,7 @@ function sectionFor(portal: Portal, id: ScreenId) {
   if (portal === 'admin') {
     return ['students', 'lecturers', 'records', 'invitations'].includes(id)
       ? 'PEOPLE AND ACCESS'
-      : ['timetable', 'hostels', 'finance', 'profile'].includes(id)
+      : ['timetable', 'hostels', 'finance', 'fee-structure', 'profile'].includes(id)
         ? 'SCHOOL OPERATIONS'
         : ['announcements', 'notifications'].includes(id)
         ? 'STUDENT AND STAFF COMMUNICATION'
