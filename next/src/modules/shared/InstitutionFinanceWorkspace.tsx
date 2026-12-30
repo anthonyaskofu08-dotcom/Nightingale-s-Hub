@@ -8,7 +8,6 @@ import InstitutionBankReconciliation from './InstitutionBankReconciliation';
 
 type FinancePermission = { institution_id: string; user_id: string; permission: string; institutions: { id: string; name: string } };
 type AdminTenant = { id:string; name:string };
-type StaffChoice = { user_id:string; identifier:string; name:string };
 type Account = { id: string; code: string; name: string; account_type: string; cash_equivalent: boolean; active: boolean };
 type AccountBalance = { account_id: string; code: string; name: string; account_type: string; cash_equivalent: boolean; active: boolean; debit_total: number; credit_total: number; net_balance: number };
 type Period = { id: string; name: string; starts_on: string; ends_on: string; status: 'open'|'closed' };
@@ -21,7 +20,7 @@ const money = (value: number) => new Intl.NumberFormat('en-KE',{style:'currency'
 
 export default function InstitutionFinanceWorkspace({role}:{role:'student'|'lecturer'|'admin'|'finance'|'global_admin'}) {
   const [permissions,setPermissions]=useState<FinancePermission[]>([]); const [institutionId,setInstitutionId]=useState(''); const [userId,setUserId]=useState('');
-  const [adminTenants,setAdminTenants]=useState<AdminTenant[]>([]);const [staffChoices,setStaffChoices]=useState<StaffChoice[]>([]);const [financeGrants,setFinanceGrants]=useState<FinancePermission[]>([]);const [newPermissions,setNewPermissions]=useState<string[]>(['view']);
+  const [adminTenants,setAdminTenants]=useState<AdminTenant[]>([]);
   const [accounts,setAccounts]=useState<Account[]>([]); const [accountBalances,setAccountBalances]=useState<AccountBalance[]>([]); const [periods,setPeriods]=useState<Period[]>([]); const [journals,setJournals]=useState<Journal[]>([]); const [dashboard,setDashboard]=useState<Dashboard|null>(null);
   const [tab,setTab]=useState<Tab>('overview'); const [loading,setLoading]=useState(true); const [busy,setBusy]=useState(false); const [error,setError]=useState(''); const [notice,setNotice]=useState('');
   const permissionSet=useMemo(()=>new Set(permissions.filter((row)=>row.institution_id===institutionId).map((row)=>row.permission)),[permissions,institutionId]);
