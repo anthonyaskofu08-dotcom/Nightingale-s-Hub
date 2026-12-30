@@ -547,7 +547,7 @@ export default function ModuleWorkspace({
     return <InstitutionHostelsWorkspace />;
   }
   if (screen === 'announcements') {
-    return <AnnouncementsWorkspace role={portal}/>;
+    return <AnnouncementsWorkspace role={portal} staffAccessProfiles={staffAccessProfiles}/>;
   }
   if (screen === 'finance' && portal === 'global_admin') {
     return <PlatformSubscriptionWorkspace />;
