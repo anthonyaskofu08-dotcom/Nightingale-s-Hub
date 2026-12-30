@@ -15,6 +15,7 @@ import AccountManagement from './AccountManagement';
 import InstitutionManagement from './InstitutionManagement';
 import RegisteredUsers from './RegisteredUsers';
 import ModuleWorkspace from '../shared/ModuleWorkspace';
+import { PlatformAuditWorkspace, PlatformSupportWorkspace } from './PlatformGovernanceWorkspace';
 
 type Registration = {
   id: string;
@@ -889,9 +890,13 @@ function ContentManagement() {
     );
   }
 
-  if (activeArea === 'catalogue') {
+  if (activeArea === 'catalogue' || activeArea === 'resource-review') {
     return <KnowledgeLibraryAdmin onBack={() => setActiveArea(null)} />;
   }
+
+  if (activeArea === 'audit-log') return <PlatformAuditWorkspace/>;
+  if (activeArea === 'system-activity') return <PlatformAuditWorkspace activityOnly/>;
+  if (activeArea === 'support') return <PlatformSupportWorkspace/>;
 
   if (activeArea === 'ai-engine' || activeArea === 'questions') {
     return <AIAcademicContentWorkspace onBack={() => setActiveArea(null)} />;
