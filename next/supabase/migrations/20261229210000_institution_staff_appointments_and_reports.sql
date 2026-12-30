@@ -154,7 +154,7 @@ begin
         on conflict do nothing;
       end if;
       perform public.grant_institution_finance_access(
-        invitation.institution_id,p_auth_user_id,array['view','record','edit_draft','approve','post','reverse','reconcile']
+        invitation.institution_id,p_auth_user_id,array['view','record','edit_draft','approve','post','reverse','reconcile','export','manage_access']
       );
     end if;
     insert into public.audit_events(actor_id,institution_id,action,target_type,target_id,metadata)
@@ -245,7 +245,7 @@ begin
         values(p_user_id,'institution_finance',p_institution_id,'active',actor) on conflict do nothing;
       end if;
       perform public.grant_institution_finance_access(
-        p_institution_id,p_user_id,array['view','record','edit_draft','approve','post','reverse','reconcile']
+        p_institution_id,p_user_id,array['view','record','edit_draft','approve','post','reverse','reconcile','export','manage_access']
       );
     end if;
     insert into public.audit_events(actor_id,institution_id,action,target_type,target_id,metadata)
@@ -269,7 +269,7 @@ begin
     if exists(select 1 from public.institution_staff_access a where a.institution_id=p_institution_id and a.user_id=p_user_id and a.access_profile='principal' and a.status='active') then
       perform public.revoke_institution_finance_access(p_institution_id,p_user_id,array['record','edit_draft','approve','post','reverse','reconcile']);
     else
-      perform public.revoke_institution_finance_access(p_institution_id,p_user_id,array['view','record','edit_draft','approve','post','reverse','reconcile']);
+      perform public.revoke_institution_finance_access(p_institution_id,p_user_id,array['view','record','edit_draft','approve','post','reverse','reconcile','export','manage_access']);
     end if;
     update public.role_assignments set status='revoked'
       where institution_id=p_institution_id and user_id=p_user_id and role='institution_finance' and status='active';
