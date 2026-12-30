@@ -11,6 +11,7 @@
   .content { padding: 0 !important; max-width: none !important; }
   .fee-schedule-print { width: 100% !important; max-width: none !important; }
   .fee-schedule-print > .section-heading { display: block !important; margin-bottom: 8mm !important; }
+  .fee-schedule-print .fee-schedule-editor { display: none !important; }
   .fee-schedule-print .card { box-shadow: none !important; border: 0 !important; padding: 0 !important; }
   .fee-schedule-print .table-scroll { overflow: visible !important; }
   .fee-schedule-print table { width: 100% !important; border-collapse: collapse !important; font-size: 9pt !important; }
