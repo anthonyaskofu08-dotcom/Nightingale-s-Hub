@@ -267,7 +267,7 @@ begin
   end if;
   if p_appointment='finance_officer' then
     if exists(select 1 from public.institution_staff_access a where a.institution_id=p_institution_id and a.user_id=p_user_id and a.access_profile='principal' and a.status='active') then
-      perform public.revoke_institution_finance_access(p_institution_id,p_user_id,array['record','edit_draft','approve','post','reverse','reconcile']);
+      perform public.revoke_institution_finance_access(p_institution_id,p_user_id,array['record','edit_draft','approve','post','reverse','reconcile','export','manage_access']);
     else
       perform public.revoke_institution_finance_access(p_institution_id,p_user_id,array['view','record','edit_draft','approve','post','reverse','reconcile','export','manage_access']);
     end if;
