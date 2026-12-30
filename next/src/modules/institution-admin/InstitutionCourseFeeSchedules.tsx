@@ -68,20 +68,20 @@ export default function InstitutionCourseFeeSchedules({portal,staffAccessProfile
       for(const r of [o,t,f])if(r.error)throw r.error;
       setOfferings((o.data??[]) as unknown as Offering[]);setTerms((t.data??[]) as AcademicTerm[]);
       const fs=(f.data??[]) as Schedule[];setSchedules(fs);
-      const keep=fs.some(x=>x.id===selectedId)?selectedId:fs[0]?.id??'';
-      if(keep!==selectedId)setSelectedId(keep);
-      if(keep){const current=fs.find(x=>x.id===keep);setTitle(current?.title??'');setOfferingId(current?.programme_offering_id??'');await loadDetail(keep);}
-      else{setTitle('');setOfferingId('');setSemesters([]);setItems([]);}
+      const keep=fs[0]?.id??'';
+      setSelectedId(keep);
     }catch(e){setError(e instanceof Error?e.message:'Fee structures could not be loaded.');}
     finally{setLoading(false);}
-  },[institutionId,selectedId,loadDetail]);
+  },[institutionId]);
   useEffect(()=>{void reload();},[reload]);
+  useEffect(()=>{
+    const row=schedules.find(item=>item.id===selectedId);
+    if(!row){if(!selectedId){setSemesters([]);setItems([]);}return;}
+    setTitle(row.title);setOfferingId(row.programme_offering_id);
+    void loadDetail(row.id).catch(cause=>setError(cause instanceof Error?cause.message:'Schedule details could not be loaded.'));
+  },[selectedId,schedules,loadDetail]);
 
-  const chooseSchedule=async(id:string)=>{
-    setSelectedId(id);setError('');setNotice('');
-    const row=schedules.find(x=>x.id===id);setTitle(row?.title??'');setOfferingId(row?.programme_offering_id??'');
-    try{await loadDetail(id);}catch(e){setError(e instanceof Error?e.message:'Schedule details could not be loaded.');}
-  };
+  const chooseSchedule=(id:string)=>{setSelectedId(id);setError('');setNotice('');};
   const startNew=()=>{
     setSelectedId('');setTitle('');setOfferingId(offerings[0]?.id??'');setSemesters([]);setItems([]);setError('');setNotice('');
   };
