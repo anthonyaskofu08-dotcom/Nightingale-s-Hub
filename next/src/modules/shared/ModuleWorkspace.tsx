@@ -20,6 +20,9 @@ import InstitutionStaffReports from '../institution-admin/InstitutionStaffReport
 import InstitutionAcademicResults from '../institution-admin/InstitutionAcademicResults';
 import StudentSubscriptionWorkspace from '../student/StudentSubscriptionWorkspace';
 import PlatformSubscriptionWorkspace from '../global-admin/PlatformSubscriptionWorkspace';
+import InstitutionOperationsWorkspace from '../institution-admin/InstitutionOperationsWorkspace';
+import KnowledgeLibraryAdmin from '../global-admin/KnowledgeLibraryAdmin';
+import { PlatformAuditWorkspace, PlatformSupportWorkspace } from '../global-admin/PlatformGovernanceWorkspace';
 import type { Portal, ScreenId } from '../../data/models';
 import { Button, Card, EmptyState, Eyebrow } from '../../components/ui/Primitives';
 import '../../styles/module-workspace.css';
@@ -584,10 +587,6 @@ export default function ModuleWorkspace({
   if (screen === 'shorts') {
     const teachingStaff = portal === 'lecturer' || (portal === 'admin' && staffAccessProfiles.includes('institution_lecturer'));
     return <ShortsWorkspace role={teachingStaff ? 'lecturer' : 'student'} />;
-  }
-
-  if (screen === 'shorts-admin') {
-    return <ShortsWorkspace role="global_admin" />;
   }
 
   if (screen === 'research' && portal === 'student') {
